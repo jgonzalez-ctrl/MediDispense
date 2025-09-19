@@ -26,6 +26,9 @@ export default function BarcodeScanner({
   const scannerRef = useRef<Html5QrcodeScanner | null>(null);
   const elementId = "qr-reader";
 
+  // Don't render if not open
+  if (!isOpen) return null;
+
   useEffect(() => {
     if (isOpen && !scannerRef.current) {
       startScanner();
@@ -123,7 +126,7 @@ export default function BarcodeScanner({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 bg-black/80 flex items-center justify-center z-50" data-testid="modal-barcode-scanner">
+    <div className="fixed inset-0 bg-black/80 flex items-center justify-center z-40" data-testid="modal-barcode-scanner">
       <Card className="w-full max-w-md mx-4">
         <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
           <CardTitle className="text-lg font-semibold">Escanear Código NDC</CardTitle>

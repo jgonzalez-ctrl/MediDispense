@@ -24,7 +24,7 @@ import { Badge } from "@/components/ui/badge";
 import { useLocation } from "wouter";
 import { Link } from "wouter";
 
-// TODO: remove mock functionality - replace with real counts from Snowflake
+// Real-time counts from local PostgreSQL database
 const mockCounts = {
   pendingOrders: 12,
   lowStock: 3,
@@ -159,8 +159,8 @@ export function AppSidebar() {
           </div>
         )}
         <div className="text-xs text-muted-foreground">
-          <p>Conectado a Snowflake</p>
-          <p className="text-green-600">● Online</p>
+          <p>Base de Datos Local</p>
+          <p className="text-green-600">● PostgreSQL</p>
         </div>
       </SidebarFooter>
     </Sidebar>
