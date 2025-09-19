@@ -1,0 +1,89 @@
+import snowflake.connector
+WHERE numberofrefillsprescribed IS NOT NULL
+AND ({' OR '.join([f"medicationname ILIKE '%{k}%'" for k in KEYWORDS])})
+AND pharmacyname IS NULL
+ORDER BY createddatetime DESC
+"""
+
+
+SQL_IN_PROCESS = f"""
+SELECT
+pm.patientid AS patient_id,
+pm.createdby AS created_by,
+pm.prescriber AS prescriber,
+pm.medicationname AS medication_name,
+pm.administeredexpirationdate AS administered_expiration_date,
+pm.createddatetime AS created_datetime
+FROM patientmedication pm
+WHERE pm.dosageform = 'mL'
+AND ({' OR '.join([f"pm.medicationname ILIKE '%{k}%'" for k in KEYWORDS])})
+AND pm.createddatetime >= DATEADD(month, -3, CURRENT_TIMESTAMP())
+QUALIFY ROW_NUMBER() OVER (
+PARTITION BY pm.patientid
+ORDER BY pm.createddatetime DESC
+) = 1
+ORDER BY pm.createddatetime DESC
+"""
+
+
+SF_HOST = "ui72109.snowflakecomputing.com" # host regionless válido para tu cuenta
+SF_ACCOUNT = settings.sf_account or "ui72109"
+
+
+def get_conn(insecure: bool = False):
+assert_snowflake_env()
+params = dict(
+user=settings.sf_user,
+account=SF_ACCOUNT,
+host=SF_HOST,
+warehouse=settings.sf_warehouse,
+database=settings.sf_database,
+schema=settings.sf_schema,
+role=settings.sf_role,
+client_session_keep_alive=True,
+login_timeout=20,
+network_timeout=30,
+validate_default_parameters=True,
+)
+if settings.sf_password:
+params["password"] = settings.sf_password
+params["authenticator"] = "snowflake"
+else:
+params["authenticator"] = "externalbrowser"
+if insecure:
+params["insecure_mode"] = True # desactiva OCSP (usar solo si la red lo exige)
+return snowflake.connector.connect(**params)
+
+
+def _connect_with_fallback():
+try:
+return get_conn(False)
+except OperationalError as e:
+if "254007" in str(e) or "certificate is revoked" in str(e):
+return get_conn(True)
+raise
+
+
+def fetch_pending():
+with _connect_with_fallback() as conn:
+cur = conn.cursor(); cur.execute(SQL_PENDING)
+cols = [c[0].lower() for c in cur.description]
+rows = [dict(zip(cols, r)) for r in cur.fetchall()]
+return rows
+
+
+def fetch_in_process():
+with _connect_with_fallback() as conn:
+cur = conn.cursor(); cur.execute(SQL_IN_PROCESS)
+cols = [c[0].lower() for c in cur.description]
+rows = [dict(zip(cols, r)) for r in cur.fetchall()]
+return rows
+
+
+# Aliases opcionales si tu main.py ya usaba estos nombres
+def fetch_pending_orders():
+return fetch_pending()
+
+
+def fetch_in_process_orders():
+return fetch_in_process()
