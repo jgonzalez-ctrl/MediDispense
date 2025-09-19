@@ -82,12 +82,18 @@ export class DatabaseStorage implements IStorage {
   async getExternalOrders(): Promise<Order[]> {
     // Return cached external orders if cache is still valid
     const now = Date.now();
-    if (this.externalOrdersCache.length > 0 && (now - this.lastSyncTime) < this.cacheValidityMs) {
+    const cacheAge = now - this.lastSyncTime;
+    const cacheValid = this.externalOrdersCache.length > 0 && cacheAge < this.cacheValidityMs;
+    
+    console.log(`CACHE DEBUG: cache length=${this.externalOrdersCache.length}, cacheAge=${cacheAge}ms, valid=${cacheValid}`);
+    
+    if (cacheValid) {
+      console.log(`CACHE HIT: Returning ${this.externalOrdersCache.length} cached external orders`);
       return this.externalOrdersCache;
     }
     
     // If cache is invalid or empty, return empty array and let explicit sync populate it
-    console.log('External orders cache is empty or expired, returning empty array');
+    console.log('CACHE MISS: External orders cache is empty or expired, returning empty array');
     return [];
   }
 
@@ -181,15 +187,16 @@ export class DatabaseStorage implements IStorage {
       const externalData = await snowflakeClient.syncExternalOrders();
       const newOrders = [...externalData.pending, ...externalData.inProcess];
       
-      // Update cache
+      // Update cache - always refresh completely
       const previousCount = this.externalOrdersCache.length;
       this.externalOrdersCache = newOrders;
       this.lastSyncTime = Date.now();
       
       const totalExternal = newOrders.length;
-      const newOrdersCreated = Math.max(0, totalExternal - previousCount);
+      // When forcing fresh sync, consider all orders as new to reflect complete refresh
+      const newOrdersCreated = totalExternal;
       
-      console.log(`Synced ${totalExternal} external orders from Snowflake (${newOrdersCreated} new)`);
+      console.log(`Synced ${totalExternal} external orders from Snowflake (forced refresh)`);
       
       return {
         newOrdersCreated,

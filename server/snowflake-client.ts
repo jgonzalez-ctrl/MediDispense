@@ -131,9 +131,9 @@ export class SnowflakeClient {
   // Transform Snowflake data to our local Order schema
   transformToLocalOrder(snowflakeRow: any, status: string = 'pending'): any {
     // Create deterministic ID based on patient ID and creation date
-    const patientId = snowflakeRow.PATIENTID || snowflakeRow.patient_id || 'unknown';
-    const createdDate = snowflakeRow.CREATEDDATETIME || snowflakeRow.created_datetime;
-    const medicationName = snowflakeRow.MEDICATIONNAME || snowflakeRow.medication_name || 'unknown';
+    const patientId = snowflakeRow.PATIENT_ID || snowflakeRow.patient_id || 'unknown';
+    const createdDate = snowflakeRow.CREATED_DATETIME || snowflakeRow.created_datetime;
+    const medicationName = snowflakeRow.MEDICATION_NAME || snowflakeRow.medication_name || 'unknown';
     
     // Create more robust deterministic ID
     const timestamp = createdDate ? new Date(createdDate).getTime() : Date.now();
@@ -143,19 +143,19 @@ export class SnowflakeClient {
     return {
       // Use deterministic ID to maintain identity across fetches
       id: deterministicId,
-      patientName: snowflakeRow.PATIENTID || snowflakeRow.patient_id,
-      patientId: snowflakeRow.PATIENTID || snowflakeRow.patient_id,
-      vaccineName: snowflakeRow.MEDICATIONNAME || snowflakeRow.medication_name,
-      ndc: this.extractNDC(snowflakeRow.MEDICATIONNAME || snowflakeRow.medication_name),
+      patientName: `Patient ${patientId}`,
+      patientId: String(patientId),
+      vaccineName: medicationName,
+      ndc: this.extractNDC(medicationName),
       quantity: 1, // Default for vaccines
       refillsRemaining: 0, // Usually single dose for these medications
       status: status,
-      prescriber: snowflakeRow.PRESCRIBER || snowflakeRow.prescriber,
-      orderDate: new Date(snowflakeRow.CREATEDDATETIME || snowflakeRow.created_datetime),
-      dueDate: snowflakeRow.ADMINISTEREDEXPIRATIONDATE ? 
-        new Date(snowflakeRow.ADMINISTEREDEXPIRATIONDATE || snowflakeRow.administered_expiration_date) : 
+      prescriber: snowflakeRow.PRESCRIBER || snowflakeRow.prescriber || 'External Provider',
+      orderDate: new Date(createdDate),
+      dueDate: snowflakeRow.ADMINISTERED_EXPIRATION_DATE ? 
+        new Date(snowflakeRow.ADMINISTERED_EXPIRATION_DATE) : 
         null,
-      notes: `Orden externa desde Snowflake - Medicamento: ${snowflakeRow.MEDICATIONNAME || snowflakeRow.medication_name}`,
+      notes: `Orden externa desde Snowflake - Medicamento: ${medicationName}`,
       isExternal: true // Flag to identify external orders
     };
   }
