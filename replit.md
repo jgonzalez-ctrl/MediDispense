@@ -1,0 +1,77 @@
+# PharmDispense - Pharmaceutical Vaccine Dispensing System
+
+## Overview
+
+PharmDispense is a comprehensive pharmaceutical dispensing system specifically designed for vaccine management in healthcare environments. The application provides a complete workflow for pharmacists to manage vaccine orders, perform NDC (National Drug Code) scanning for verification, and track dispensing activities. The system integrates with Snowflake databases to sync prescription orders and maintains local storage for operational efficiency.
+
+The platform features a modern React-based frontend with TypeScript, Express.js backend, and PostgreSQL database with Drizzle ORM. It includes barcode scanning capabilities, real-time order synchronization, and a healthcare-focused design system optimized for mission-critical pharmaceutical operations.
+
+## User Preferences
+
+Preferred communication style: Simple, everyday language.
+
+## System Architecture
+
+### Frontend Architecture
+The client-side application is built with React 18 and TypeScript, utilizing a component-based architecture with functional components and hooks. The UI framework leverages Radix UI primitives with shadcn/ui components for consistency and accessibility. State management is handled through React Query (TanStack Query) for server state and React hooks for local state. The application uses Wouter for lightweight client-side routing and supports both light and dark themes through a custom theme provider.
+
+### Backend Architecture
+The server follows a RESTful API design pattern built on Express.js with TypeScript. The application uses a layered architecture separating concerns between routes, business logic, and data access. The storage layer implements an interface-based approach allowing for flexible data source management. Session handling and middleware are configured for secure API operations with proper error handling and logging.
+
+### Database Design
+The application uses PostgreSQL as the primary database with Drizzle ORM for type-safe database operations. The schema includes three main entities: users for authentication, orders for managing vaccine prescriptions, and scan_logs for tracking NDC verification activities. The database design supports UUID primary keys, proper foreign key relationships, and includes audit fields for tracking operational activities.
+
+### Barcode Scanning Integration
+NDC barcode scanning is implemented using the ZXing library (@zxing/browser and @zxing/library) providing cross-platform barcode reading capabilities. The scanning component supports real-time camera input with overlay guides and validation against expected NDC codes. The system logs all scan attempts for audit purposes and provides immediate feedback for valid/invalid scans.
+
+### External Data Synchronization
+The application integrates with Snowflake databases for prescription order management using the snowflake-sdk. The system implements periodic synchronization to fetch pending vaccine orders and in-process medications. Data transformation logic converts Snowflake schema to local database format, with conflict resolution for existing orders. The sync process filters specifically for vaccine-related medications using predefined keywords.
+
+### Design System and Styling
+The UI implements a healthcare-focused design system using Tailwind CSS with custom CSS variables for theming. The design follows Material Design principles adapted for medical environments, emphasizing clarity, efficiency, and accessibility. Color schemes are specifically chosen for medical contexts with semantic color coding for order statuses, alerts, and actions. Typography uses Inter font for optimal readability of medical data and NDC codes.
+
+### Development and Build Configuration
+The project uses Vite for fast development builds and hot module replacement. TypeScript configuration supports path mapping for clean imports and includes shared type definitions between frontend and backend. The build process uses esbuild for production optimization and includes development-specific tooling for Replit environment integration.
+
+## External Dependencies
+
+### Database and ORM
+- **PostgreSQL**: Primary database using Neon serverless PostgreSQL for scalable data storage
+- **Drizzle ORM**: Type-safe database toolkit with migrations support via drizzle-kit
+- **@neondatabase/serverless**: Serverless PostgreSQL client with WebSocket support
+
+### External Data Sources
+- **Snowflake**: Enterprise data warehouse integration for prescription order synchronization
+- **snowflake-sdk**: Official Snowflake connector for Node.js applications
+
+### Frontend Libraries
+- **React Query (@tanstack/react-query)**: Server state management and caching
+- **Radix UI**: Unstyled, accessible UI primitives for component foundation
+- **shadcn/ui**: Pre-styled component library built on Radix UI
+- **Wouter**: Minimalist routing library for React applications
+- **Tailwind CSS**: Utility-first CSS framework with custom healthcare theming
+
+### Barcode and Scanning
+- **@zxing/browser**: Browser-based barcode scanning capabilities
+- **@zxing/library**: Core ZXing barcode reading library
+- **html5-qrcode**: HTML5 QR code and barcode scanner integration
+
+### Development Tools
+- **Vite**: Modern build tool with fast development server
+- **TypeScript**: Type-safe JavaScript development
+- **ESBuild**: Fast JavaScript bundler for production builds
+- **Replit Integration**: Development environment specific tooling and plugins
+
+### Authentication and Security
+- **connect-pg-simple**: PostgreSQL session store for Express sessions
+- **Session Management**: Built-in Express session handling for user authentication
+
+### Validation and Forms
+- **Zod**: TypeScript-first schema validation library
+- **React Hook Form**: Performant forms with easy validation
+- **@hookform/resolvers**: Validation resolvers for React Hook Form
+
+### Utility Libraries
+- **date-fns**: Modern JavaScript date utility library
+- **clsx**: Conditional className utility
+- **class-variance-authority**: Utility for creating variant-based component APIs

@@ -68,6 +68,14 @@ interface SnowflakeConfig {
 
 function assertSnowflakeEnv() {
   const required = ['SNOWFLAKE_USER', 'SNOWFLAKE_ACCOUNT', 'SNOWFLAKE_WAREHOUSE', 'SNOWFLAKE_DATABASE', 'SNOWFLAKE_SCHEMA', 'SNOWFLAKE_ROLE'];
+  
+  // Debug log environment variables
+  console.log('Checking Snowflake environment variables:');
+  required.forEach(key => {
+    const value = process.env[key];
+    console.log(`  ${key}: ${value ? '[SET]' : '[MISSING]'}`);
+  });
+  
   const missing = required.filter(key => !process.env[key]);
   
   if (missing.length > 0) {
@@ -78,37 +86,44 @@ function assertSnowflakeEnv() {
 function getConnection(insecure: boolean = false): Promise<snowflake.Connection> {
   assertSnowflakeEnv();
   
-  const config: SnowflakeConfig = {
+  // Use the exact format expected by Snowflake SDK
+  const config = {
     user: process.env.SNOWFLAKE_USER!,
-    account: SF_ACCOUNT,
-    host: SF_HOST,
+    password: process.env.SNOWFLAKE_PASSWORD!,
+    account: process.env.SNOWFLAKE_ACCOUNT!,
     warehouse: process.env.SNOWFLAKE_WAREHOUSE!,
     database: process.env.SNOWFLAKE_DATABASE!,
     schema: process.env.SNOWFLAKE_SCHEMA!,
     role: process.env.SNOWFLAKE_ROLE!,
     clientSessionKeepAlive: true,
-    loginTimeout: 20000,
-    networkTimeout: 30000,
+    loginTimeout: 60000,
+    networkTimeout: 60000,
     validateDefaultParameters: true,
   };
-
-  if (process.env.SNOWFLAKE_PASSWORD) {
-    config.password = process.env.SNOWFLAKE_PASSWORD;
-    config.authenticator = 'snowflake';
-  } else {
-    config.authenticator = 'externalbrowser';
-  }
 
   if (insecure) {
     config.insecureMode = true;
   }
 
+  console.log('Snowflake config (sanitized):', {
+    user: config.user ? '[SET]' : '[MISSING]',
+    password: config.password ? '[SET]' : '[MISSING]',
+    account: config.account ? '[SET]' : '[MISSING]',
+    warehouse: config.warehouse ? '[SET]' : '[MISSING]',
+    database: config.database ? '[SET]' : '[MISSING]',
+    schema: config.schema ? '[SET]' : '[MISSING]',
+    role: config.role ? '[SET]' : '[MISSING]'
+  });
+
   return new Promise((resolve, reject) => {
+    console.log('Creating Snowflake connection...');
     const connection = snowflake.createConnection(config);
     connection.connect((err, conn) => {
       if (err) {
+        console.error('Snowflake connection failed:', err);
         reject(err);
       } else {
+        console.log('Snowflake connection successful!');
         resolve(conn);
       }
     });
