@@ -1,7 +1,6 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { fetchPendingOrders, fetchInProcessOrders, testConnection, transformSnowflakeOrder } from "./snowflake-client";
 import { insertOrderSchema, insertScanLogSchema } from "@shared/schema";
 import { z } from "zod";
 
@@ -9,13 +8,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Health check endpoint
   app.get("/api/health", async (req, res) => {
     try {
-      const dbHealthy = true; // DB is always available with our setup
-      const snowflakeHealthy = await testConnection();
+      const dbHealthy = true; // Local PostgreSQL DB is always available
       
       res.json({
         status: "healthy",
         database: dbHealthy ? "connected" : "disconnected",
-        snowflake: snowflakeHealthy ? "connected" : "disconnected",
         timestamp: new Date().toISOString()
       });
     } catch (error) {
@@ -26,40 +23,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Get all orders (local + Snowflake sync)
+  // Get all orders (local database only)
   app.get("/api/orders", async (req, res) => {
     try {
-      // Get local orders first
-      const localOrders = await storage.getOrders();
-      
-      // Try to fetch and sync new orders from Snowflake
-      try {
-        const snowflakeOrders = await fetchPendingOrders();
-        
-        // Transform and create new orders that don't exist locally
-        for (const sfOrder of snowflakeOrders) {
-          const transformedOrder = transformSnowflakeOrder(sfOrder);
-          
-          // Check if order already exists (by patient_id + ndc combination)
-          const existingOrders = await storage.searchOrders(transformedOrder.patientId);
-          const exists = existingOrders.some(order => 
-            order.patientId === transformedOrder.patientId && 
-            order.ndc === transformedOrder.ndc &&
-            order.status !== 'dispensed'
-          );
-          
-          if (!exists) {
-            await storage.createOrder(transformedOrder);
-          }
-        }
-        
-        // Return updated local orders
-        const updatedOrders = await storage.getOrders();
-        res.json(updatedOrders);
-      } catch (snowflakeError) {
-        console.warn("Snowflake sync failed, returning local orders:", snowflakeError);
-        res.json(localOrders);
-      }
+      const orders = await storage.getOrders();
+      res.json(orders);
     } catch (error) {
       console.error("Error fetching orders:", error);
       res.status(500).json({ error: "Failed to fetch orders" });
@@ -195,42 +163,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Sync with Snowflake manually
-  app.post("/api/sync/snowflake", async (req, res) => {
-    try {
-      const pendingOrders = await fetchPendingOrders();
-      const inProcessOrders = await fetchInProcessOrders();
-      
-      let createdCount = 0;
-      
-      // Process pending orders
-      for (const sfOrder of pendingOrders) {
-        const transformedOrder = transformSnowflakeOrder(sfOrder);
-        
-        const existingOrders = await storage.searchOrders(transformedOrder.patientId);
-        const exists = existingOrders.some(order => 
-          order.patientId === transformedOrder.patientId && 
-          order.ndc === transformedOrder.ndc &&
-          order.status !== 'dispensed'
-        );
-        
-        if (!exists) {
-          await storage.createOrder(transformedOrder);
-          createdCount++;
-        }
-      }
-      
-      res.json({
-        message: "Snowflake sync completed",
-        pendingOrders: pendingOrders.length,
-        inProcessOrders: inProcessOrders.length,
-        newOrdersCreated: createdCount
-      });
-    } catch (error) {
-      console.error("Error syncing with Snowflake:", error);
-      res.status(500).json({ error: "Failed to sync with Snowflake" });
-    }
-  });
 
   // Create manual order (for testing)
   app.post("/api/orders", async (req, res) => {
