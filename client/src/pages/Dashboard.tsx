@@ -14,9 +14,7 @@ import {
   Clock, 
   CheckCircle, 
   AlertTriangle,
-  Scan,
-  RefreshCw,
-  Database
+  Scan
 } from "lucide-react";
 import type { Order } from "@shared/schema";
 
@@ -94,28 +92,6 @@ export default function Dashboard() {
     },
   });
 
-  // Mutation for manual Snowflake sync
-  const syncMutation = useMutation({
-    mutationFn: async () => {
-      const response = await fetch('/api/sync/snowflake', { method: 'POST' });
-      if (!response.ok) throw new Error('Failed to sync with Snowflake');
-      return response.json();
-    },
-    onSuccess: (data) => {
-      queryClient.invalidateQueries({ queryKey: ['/api/orders'] });
-      toast({ 
-        title: "Sincronización completada", 
-        description: `Se crearon ${data.newOrdersCreated} nuevas órdenes desde Snowflake.` 
-      });
-    },
-    onError: () => {
-      toast({ 
-        title: "Error de sincronización", 
-        description: "No se pudo sincronizar con Snowflake.", 
-        variant: "destructive" 
-      });
-    },
-  });
 
   // Filter orders based on search and filters
   useEffect(() => {
@@ -183,9 +159,6 @@ export default function Dashboard() {
     }
   };
 
-  const handleSync = () => {
-    syncMutation.mutate();
-  };
 
   // Calculate stats from current orders
   const stats = {
@@ -321,7 +294,7 @@ export default function Dashboard() {
             <div>
               <h3 className="text-lg font-semibold">No se encontraron órdenes</h3>
               <p className="text-muted-foreground">
-                Intenta ajustar los filtros de búsqueda o verificar la conexión con Snowflake.
+                No hay órdenes que coincidan con los criterios de búsqueda actuales.
               </p>
             </div>
           </div>
