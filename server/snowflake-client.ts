@@ -88,7 +88,7 @@ function getConnection(insecure: boolean = false): Promise<snowflake.Connection>
   
   // Use the exact format expected by Snowflake SDK
   const config = {
-    user: process.env.SNOWFLAKE_USER!,
+    username: process.env.SNOWFLAKE_USER!,  // SDK expects 'username' not 'user'
     password: process.env.SNOWFLAKE_PASSWORD!,
     account: process.env.SNOWFLAKE_ACCOUNT!,
     warehouse: process.env.SNOWFLAKE_WAREHOUSE!,
@@ -106,7 +106,7 @@ function getConnection(insecure: boolean = false): Promise<snowflake.Connection>
   }
 
   console.log('Snowflake config (sanitized):', {
-    user: config.user ? '[SET]' : '[MISSING]',
+    username: config.username ? '[SET]' : '[MISSING]',
     password: config.password ? '[SET]' : '[MISSING]',
     account: config.account ? '[SET]' : '[MISSING]',
     warehouse: config.warehouse ? '[SET]' : '[MISSING]',
