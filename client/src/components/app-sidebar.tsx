@@ -1,0 +1,168 @@
+import { 
+  Home, 
+  Package, 
+  FileText, 
+  BarChart3, 
+  Settings,
+  Scan,
+  Users,
+  AlertTriangle
+} from "lucide-react";
+import {
+  Sidebar,
+  SidebarContent,
+  SidebarGroup,
+  SidebarGroupContent,
+  SidebarGroupLabel,
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
+  SidebarHeader,
+  SidebarFooter,
+} from "@/components/ui/sidebar";
+import { Badge } from "@/components/ui/badge";
+import { useLocation } from "wouter";
+import { Link } from "wouter";
+
+// TODO: remove mock functionality - replace with real counts from Snowflake
+const mockCounts = {
+  pendingOrders: 12,
+  lowStock: 3,
+  overdueOrders: 2,
+};
+
+const menuItems = [
+  {
+    title: "Dashboard",
+    url: "/",
+    icon: Home,
+  },
+  {
+    title: "Órdenes Activas",
+    url: "/orders",
+    icon: FileText,
+    badge: mockCounts.pendingOrders,
+  },
+  {
+    title: "Escanear NDC",
+    url: "/scan",
+    icon: Scan,
+  },
+  {
+    title: "Inventario",
+    url: "/inventory",
+    icon: Package,
+    badge: mockCounts.lowStock,
+    badgeVariant: "destructive" as const,
+  },
+  {
+    title: "Pacientes",
+    url: "/patients",
+    icon: Users,
+  },
+  {
+    title: "Reportes",
+    url: "/reports",
+    icon: BarChart3,
+  },
+];
+
+const settingsItems = [
+  {
+    title: "Configuración",
+    url: "/settings",
+    icon: Settings,
+  },
+];
+
+export function AppSidebar() {
+  const [location] = useLocation();
+
+  return (
+    <Sidebar data-testid="sidebar-main">
+      <SidebarHeader className="p-4">
+        <div className="flex items-center gap-2">
+          <div className="flex items-center justify-center w-8 h-8 bg-primary rounded-md">
+            <Package className="h-4 w-4 text-primary-foreground" />
+          </div>
+          <div>
+            <h1 className="font-semibold text-lg">PharmDispense</h1>
+            <p className="text-xs text-muted-foreground">Sistema de Dispensación</p>
+          </div>
+        </div>
+      </SidebarHeader>
+
+      <SidebarContent>
+        <SidebarGroup>
+          <SidebarGroupLabel>Navegación Principal</SidebarGroupLabel>
+          <SidebarGroupContent>
+            <SidebarMenu>
+              {menuItems.map((item) => (
+                <SidebarMenuItem key={item.title}>
+                  <SidebarMenuButton 
+                    asChild 
+                    className={location === item.url ? "bg-sidebar-accent" : ""}
+                    data-testid={`nav-${item.title.toLowerCase().replace(/\s+/g, '-')}`}
+                  >
+                    <Link href={item.url}>
+                      <item.icon className="h-4 w-4" />
+                      <span>{item.title}</span>
+                      {item.badge && (
+                        <Badge 
+                          variant={item.badgeVariant || "secondary"} 
+                          className="ml-auto h-5 text-xs"
+                          data-testid={`badge-${item.title.toLowerCase().replace(/\s+/g, '-')}`}
+                        >
+                          {item.badge}
+                        </Badge>
+                      )}
+                    </Link>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              ))}
+            </SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>
+
+        <SidebarGroup>
+          <SidebarGroupLabel>Sistema</SidebarGroupLabel>
+          <SidebarGroupContent>
+            <SidebarMenu>
+              {settingsItems.map((item) => (
+                <SidebarMenuItem key={item.title}>
+                  <SidebarMenuButton 
+                    asChild 
+                    className={location === item.url ? "bg-sidebar-accent" : ""}
+                    data-testid={`nav-${item.title.toLowerCase()}`}
+                  >
+                    <Link href={item.url}>
+                      <item.icon className="h-4 w-4" />
+                      <span>{item.title}</span>
+                    </Link>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              ))}
+            </SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>
+      </SidebarContent>
+
+      <SidebarFooter className="p-4">
+        {mockCounts.overdueOrders > 0 && (
+          <div className="flex items-center gap-2 p-2 bg-destructive/10 rounded-md">
+            <AlertTriangle className="h-4 w-4 text-destructive" />
+            <div className="flex-1">
+              <p className="text-xs font-medium text-destructive">
+                {mockCounts.overdueOrders} órdenes vencidas
+              </p>
+            </div>
+          </div>
+        )}
+        <div className="text-xs text-muted-foreground">
+          <p>Conectado a Snowflake</p>
+          <p className="text-green-600">● Online</p>
+        </div>
+      </SidebarFooter>
+    </Sidebar>
+  );
+}

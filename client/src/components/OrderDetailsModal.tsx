@@ -1,0 +1,276 @@
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Separator } from "@/components/ui/separator";
+import { 
+  X, 
+  User, 
+  Package, 
+  FileText, 
+  Calendar, 
+  Clock, 
+  UserCheck,
+  AlertTriangle,
+  CheckCircle
+} from "lucide-react";
+import type { Order } from "@shared/schema";
+
+interface OrderDetailsModalProps {
+  order: Order | null;
+  isOpen: boolean;
+  onClose: () => void;
+  onScan?: (orderId: string) => void;
+  onPrepare?: (orderId: string) => void;
+  onDispense?: (orderId: string) => void;
+}
+
+const statusColors = {
+  pending: "bg-amber-100 text-amber-800 dark:bg-amber-900/20 dark:text-amber-400",
+  scanning: "bg-blue-100 text-blue-800 dark:bg-blue-900/20 dark:text-blue-400",
+  prepared: "bg-green-100 text-green-800 dark:bg-green-900/20 dark:text-green-400",
+  dispensed: "bg-gray-100 text-gray-800 dark:bg-gray-900/20 dark:text-gray-400",
+};
+
+export default function OrderDetailsModal({ 
+  order, 
+  isOpen, 
+  onClose, 
+  onScan, 
+  onPrepare, 
+  onDispense 
+}: OrderDetailsModalProps) {
+  if (!isOpen || !order) return null;
+
+  const handleScan = () => {
+    console.log('Scan action triggered for order:', order.id);
+    onScan?.(order.id);
+  };
+
+  const handlePrepare = () => {
+    console.log('Prepare action triggered for order:', order.id);
+    onPrepare?.(order.id);
+  };
+
+  const handleDispense = () => {
+    console.log('Dispense action triggered for order:', order.id);
+    onDispense?.(order.id);
+  };
+
+  const formatDate = (dateString: Date | null) => {
+    if (!dateString) return 'N/A';
+    return new Date(dateString).toLocaleDateString('es-ES', {
+      year: 'numeric',
+      month: 'long',
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit'
+    });
+  };
+
+  const getStatusIcon = (status: string) => {
+    switch (status) {
+      case 'pending':
+        return <Clock className="h-4 w-4" />;
+      case 'scanning':
+        return <AlertTriangle className="h-4 w-4" />;
+      case 'prepared':
+        return <CheckCircle className="h-4 w-4" />;
+      case 'dispensed':
+        return <CheckCircle className="h-4 w-4" />;
+      default:
+        return <Clock className="h-4 w-4" />;
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 bg-black/80 flex items-center justify-center z-50 p-4" data-testid="modal-order-details">
+      <Card className="w-full max-w-2xl max-h-[90vh] overflow-y-auto">
+        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+          <CardTitle className="text-xl font-semibold flex items-center gap-2">
+            <FileText className="h-5 w-5" />
+            Detalles de la Orden
+          </CardTitle>
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={onClose}
+            data-testid="button-close-details"
+          >
+            <X className="h-4 w-4" />
+          </Button>
+        </CardHeader>
+        
+        <CardContent className="space-y-6">
+          {/* Status and Order ID */}
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-sm text-muted-foreground">ID de Orden</p>
+              <p className="font-mono text-sm" data-testid="text-order-id">
+                {order.id}
+              </p>
+            </div>
+            <Badge 
+              className={`${statusColors[order.status as keyof typeof statusColors]} flex items-center gap-1`}
+              data-testid="status-order-detail"
+            >
+              {getStatusIcon(order.status)}
+              {order.status.charAt(0).toUpperCase() + order.status.slice(1)}
+            </Badge>
+          </div>
+
+          <Separator />
+
+          {/* Patient Information */}
+          <div className="space-y-3">
+            <h3 className="text-lg font-semibold flex items-center gap-2">
+              <User className="h-5 w-5" />
+              Información del Paciente
+            </h3>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <p className="text-sm text-muted-foreground">Nombre</p>
+                <p className="font-medium" data-testid="text-patient-detail">
+                  {order.patientName}
+                </p>
+              </div>
+              <div>
+                <p className="text-sm text-muted-foreground">ID del Paciente</p>
+                <p className="font-mono text-sm" data-testid="text-patient-id">
+                  {order.patientId}
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <Separator />
+
+          {/* Vaccine Information */}
+          <div className="space-y-3">
+            <h3 className="text-lg font-semibold flex items-center gap-2">
+              <Package className="h-5 w-5" />
+              Información de la Vacuna
+            </h3>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <p className="text-sm text-muted-foreground">Nombre de la Vacuna</p>
+                <p className="font-medium" data-testid="text-vaccine-detail">
+                  {order.vaccineName}
+                </p>
+              </div>
+              <div>
+                <p className="text-sm text-muted-foreground">Código NDC</p>
+                <p className="font-mono text-sm bg-muted px-2 py-1 rounded" data-testid="text-ndc-detail">
+                  {order.ndc}
+                </p>
+              </div>
+              <div>
+                <p className="text-sm text-muted-foreground">Cantidad</p>
+                <p className="font-medium" data-testid="text-quantity-detail">
+                  {order.quantity}
+                </p>
+              </div>
+              <div>
+                <p className="text-sm text-muted-foreground">Refills Restantes</p>
+                <p className="font-medium" data-testid="text-refills-detail">
+                  {order.refillsRemaining}
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <Separator />
+
+          {/* Prescription Information */}
+          <div className="space-y-3">
+            <h3 className="text-lg font-semibold flex items-center gap-2">
+              <UserCheck className="h-5 w-5" />
+              Información de Prescripción
+            </h3>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <p className="text-sm text-muted-foreground">Prescriptor</p>
+                <p className="font-medium" data-testid="text-prescriber-detail">
+                  {order.prescriber || 'No especificado'}
+                </p>
+              </div>
+              <div>
+                <p className="text-sm text-muted-foreground">Fecha de Orden</p>
+                <p className="text-sm" data-testid="text-order-date">
+                  {formatDate(order.orderDate)}
+                </p>
+              </div>
+              {order.dueDate && (
+                <div>
+                  <p className="text-sm text-muted-foreground">Fecha de Vencimiento</p>
+                  <p className="text-sm" data-testid="text-due-date">
+                    {formatDate(order.dueDate)}
+                  </p>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Notes */}
+          {order.notes && (
+            <>
+              <Separator />
+              <div className="space-y-2">
+                <h3 className="font-semibold">Notas</h3>
+                <p className="text-sm bg-muted p-3 rounded-md" data-testid="text-notes">
+                  {order.notes}
+                </p>
+              </div>
+            </>
+          )}
+
+          <Separator />
+
+          {/* Action Buttons */}
+          <div className="flex flex-wrap gap-2">
+            {order.status === 'pending' && (
+              <Button
+                onClick={handleScan}
+                className="flex items-center gap-2"
+                data-testid="button-scan-detail"
+              >
+                <FileText className="h-4 w-4" />
+                Escanear NDC
+              </Button>
+            )}
+            
+            {order.status === 'scanning' && (
+              <Button
+                onClick={handlePrepare}
+                variant="secondary"
+                className="flex items-center gap-2"
+                data-testid="button-prepare-detail"
+              >
+                <CheckCircle className="h-4 w-4" />
+                Marcar como Preparado
+              </Button>
+            )}
+            
+            {order.status === 'prepared' && (
+              <Button
+                onClick={handleDispense}
+                className="flex items-center gap-2"
+                data-testid="button-dispense-detail"
+              >
+                <Package className="h-4 w-4" />
+                Dispensar Vacuna
+              </Button>
+            )}
+            
+            <Button
+              variant="outline"
+              onClick={onClose}
+              data-testid="button-close-detail"
+            >
+              Cerrar
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
