@@ -23,7 +23,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Get all orders (local database only)
+  // Get all orders (hybrid: local + external Snowflake)
   app.get("/api/orders", async (req, res) => {
     try {
       const orders = await storage.getOrders();
@@ -176,6 +176,48 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       console.error("Error creating order:", error);
       res.status(500).json({ error: "Failed to create order" });
+    }
+  });
+
+  // Sync external orders from Snowflake
+  app.post("/api/sync/external", async (req, res) => {
+    try {
+      const result = await storage.syncExternalOrders();
+      res.json({
+        success: true,
+        newOrdersCreated: result.newOrdersCreated,
+        totalExternal: result.totalExternal,
+        message: `Successfully synced ${result.totalExternal} external orders from Snowflake`
+      });
+    } catch (error) {
+      console.error("Error syncing external orders:", error);
+      res.status(500).json({ 
+        success: false,
+        error: "Failed to sync external orders",
+        details: error instanceof Error ? error.message : "Unknown error"
+      });
+    }
+  });
+
+  // Get only local orders (PostgreSQL)
+  app.get("/api/orders/local", async (req, res) => {
+    try {
+      const orders = await storage.getLocalOrders();
+      res.json(orders);
+    } catch (error) {
+      console.error("Error fetching local orders:", error);
+      res.status(500).json({ error: "Failed to fetch local orders" });
+    }
+  });
+
+  // Get only external orders (Snowflake)
+  app.get("/api/orders/external", async (req, res) => {
+    try {
+      const orders = await storage.getExternalOrders();
+      res.json(orders);
+    } catch (error) {
+      console.error("Error fetching external orders:", error);
+      res.status(500).json({ error: "Failed to fetch external orders" });
     }
   });
 

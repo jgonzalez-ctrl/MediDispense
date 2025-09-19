@@ -14,7 +14,9 @@ import {
   Clock, 
   CheckCircle, 
   AlertTriangle,
-  Scan
+  Scan,
+  RefreshCw,
+  Database
 } from "lucide-react";
 import type { Order } from "@shared/schema";
 
@@ -87,6 +89,29 @@ export default function Dashboard() {
       toast({ 
         title: "Error de escaneo", 
         description: "No se pudo procesar el código escaneado.", 
+        variant: "destructive" 
+      });
+    },
+  });
+
+  // Mutation for external orders sync
+  const syncExternalMutation = useMutation({
+    mutationFn: async () => {
+      const response = await fetch('/api/sync/external', { method: 'POST' });
+      if (!response.ok) throw new Error('Failed to sync external orders');
+      return response.json();
+    },
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ['/api/orders'] });
+      toast({ 
+        title: "Sincronización completada", 
+        description: `Se sincronizaron ${data.totalExternal} órdenes externas desde Snowflake.` 
+      });
+    },
+    onError: () => {
+      toast({ 
+        title: "Error de sincronización", 
+        description: "No se pudo sincronizar con Snowflake.", 
         variant: "destructive" 
       });
     },
@@ -209,17 +234,33 @@ export default function Dashboard() {
         <div>
           <h1 className="text-3xl font-bold">Dashboard de Farmacia</h1>
           <p className="text-muted-foreground">
-            Gestión de dispensación de vacunas y control de inventario
+            Gestión híbrida: órdenes locales + externas desde Snowflake
           </p>
         </div>
-        <Button 
-          onClick={() => setIsScannerOpen(true)}
-          className="flex items-center gap-2"
-          data-testid="button-quick-scan"
-        >
-          <Scan className="h-4 w-4" />
-          Escaneo Rápido
-        </Button>
+        <div className="flex gap-2">
+          <Button 
+            onClick={() => syncExternalMutation.mutate()}
+            variant="outline"
+            disabled={syncExternalMutation.isPending}
+            className="flex items-center gap-2"
+            data-testid="button-sync-external"
+          >
+            {syncExternalMutation.isPending ? (
+              <RefreshCw className="h-4 w-4 animate-spin" />
+            ) : (
+              <Database className="h-4 w-4" />
+            )}
+            Sincronizar Snowflake
+          </Button>
+          <Button 
+            onClick={() => setIsScannerOpen(true)}
+            className="flex items-center gap-2"
+            data-testid="button-quick-scan"
+          >
+            <Scan className="h-4 w-4" />
+            Escaneo Rápido
+          </Button>
+        </div>
       </div>
 
       {/* Stats Cards */}

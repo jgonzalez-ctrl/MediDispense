@@ -159,8 +159,8 @@ export function AppSidebar() {
           </div>
         )}
         <div className="text-xs text-muted-foreground">
-          <p>Base de Datos Local</p>
-          <p className="text-green-600">● PostgreSQL</p>
+          <p>Sistema Híbrido</p>
+          <p className="text-green-600">● PostgreSQL + Snowflake</p>
         </div>
       </SidebarFooter>
     </Sidebar>

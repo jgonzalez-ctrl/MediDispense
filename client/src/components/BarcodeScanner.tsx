@@ -26,9 +26,6 @@ export default function BarcodeScanner({
   const scannerRef = useRef<Html5QrcodeScanner | null>(null);
   const elementId = "qr-reader";
 
-  // Don't render if not open
-  if (!isOpen) return null;
-
   useEffect(() => {
     if (isOpen && !scannerRef.current) {
       startScanner();
