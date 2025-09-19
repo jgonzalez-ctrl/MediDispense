@@ -92,8 +92,14 @@ export class DatabaseStorage implements IStorage {
       return this.externalOrdersCache;
     }
     
-    // If cache is invalid or empty, return empty array and let explicit sync populate it
-    console.log('CACHE MISS: External orders cache is empty or expired, returning empty array');
+    // If cache expired but has data, return stale data (better UX)
+    if (this.externalOrdersCache.length > 0) {
+      console.log(`CACHE STALE: Returning ${this.externalOrdersCache.length} stale external orders (age: ${Math.round(cacheAge/1000/60)}min)`);
+      return this.externalOrdersCache;
+    }
+    
+    // If cache is empty, return empty array and let explicit sync populate it
+    console.log('CACHE MISS: External orders cache is empty, returning empty array');
     return [];
   }
 

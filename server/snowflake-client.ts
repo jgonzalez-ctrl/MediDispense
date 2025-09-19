@@ -130,15 +130,75 @@ export class SnowflakeClient {
 
   // Transform Snowflake data to our local Order schema
   transformToLocalOrder(snowflakeRow: any, status: string = 'pending'): any {
-    // Create deterministic ID based on patient ID and creation date
-    const patientId = snowflakeRow.PATIENT_ID || snowflakeRow.patient_id || 'unknown';
-    const createdDate = snowflakeRow.CREATED_DATETIME || snowflakeRow.created_datetime;
-    const medicationName = snowflakeRow.MEDICATION_NAME || snowflakeRow.medication_name || 'unknown';
+    // Support both legacy (PATIENTID) and new (PATIENT_ID) field names
+    const patientId = snowflakeRow.PATIENT_ID || snowflakeRow.PATIENTID || snowflakeRow.patient_id || 'unknown';
+    const createdDate = snowflakeRow.CREATED_DATETIME || snowflakeRow.CREATEDDATETIME || snowflakeRow.created_datetime;
+    const medicationName = snowflakeRow.MEDICATION_NAME || snowflakeRow.MEDICATIONNAME || snowflakeRow.medication_name || 'unknown';
+    const prescriber = snowflakeRow.PRESCRIBER || snowflakeRow.prescriber || 'External Provider';
+    const createdBy = snowflakeRow.CREATED_BY || snowflakeRow.CREATEDBY || snowflakeRow.created_by || '';
+    const expirationDate = snowflakeRow.ADMINISTERED_EXPIRATION_DATE || 
+                          snowflakeRow.ADMINISTEREDEXPIRATIONDATE || 
+                          snowflakeRow.administered_expiration_date;
     
-    // Create more robust deterministic ID
-    const timestamp = createdDate ? new Date(createdDate).getTime() : Date.now();
+    // Create more unique deterministic ID by combining multiple fields
+    const timestamp = createdDate ? new Date(createdDate).getTime() : 0;
+    
+    // If we have missing critical data, create a hash-based ID for uniqueness
+    if (!patientId || patientId === 'unknown' || !createdDate) {
+      // Use all available fields to create a unique hash-based ID
+      const hashSource = `${patientId}|${medicationName}|${createdDate}|${prescriber}|${createdBy}|${expirationDate}|${JSON.stringify(snowflakeRow)}`;
+      
+      // Simple hash function for unique ID (not cryptographic, just for uniqueness)
+      let hash = 0;
+      for (let i = 0; i < hashSource.length; i++) {
+        const char = hashSource.charCodeAt(i);
+        hash = ((hash << 5) - hash) + char;
+        hash = hash & hash; // Convert to 32-bit integer
+      }
+      const uniqueId = `sf-hash-${Math.abs(hash)}-${timestamp}`;
+      
+      console.warn(`Generated hash-based ID for incomplete data: ${uniqueId}`, {
+        hasPatientId: !!patientId && patientId !== 'unknown',
+        hasMedicationName: !!medicationName && medicationName !== 'unknown', 
+        hasCreatedDate: !!createdDate,
+        hasPrescriber: !!prescriber,
+        hasCreatedBy: !!createdBy
+      });
+      
+      return {
+        id: uniqueId,
+        patientName: `Patient ${patientId}`,
+        patientId: String(patientId),
+        vaccineName: medicationName,
+        ndc: this.extractNDC(medicationName),
+        quantity: 1,
+        refillsRemaining: 0,
+        status: status,
+        prescriber: prescriber,
+        orderDate: createdDate ? new Date(createdDate) : new Date(0),
+        dueDate: expirationDate ? new Date(expirationDate) : null,
+        notes: `Orden externa desde Snowflake - Medicamento: ${medicationName}`,
+        isExternal: true
+      };
+    }
+    
+    // Create normal deterministic ID when we have complete data
+    // Include more fields to ensure uniqueness since PATIENT_ID is not unique in Snowflake
     const safePatientId = String(patientId).replace(/[^a-zA-Z0-9]/g, '_');
-    const deterministicId = `sf-${safePatientId}-${timestamp}`;
+    const safeMedicationId = String(medicationName).substring(0, 15).replace(/[^a-zA-Z0-9]/g, '_');
+    const safeCreatedBy = String(createdBy).replace(/[^a-zA-Z0-9]/g, '_');
+    const safePrescriber = String(prescriber).substring(0, 10).replace(/[^a-zA-Z0-9]/g, '_');
+    
+    // Create hash from full row to ensure absolute uniqueness
+    const uniqueSource = JSON.stringify(snowflakeRow);
+    let uniqueHash = 0;
+    for (let i = 0; i < uniqueSource.length; i++) {
+      const char = uniqueSource.charCodeAt(i);
+      uniqueHash = ((uniqueHash << 5) - uniqueHash) + char;
+      uniqueHash = uniqueHash & uniqueHash; // Convert to 32-bit integer
+    }
+    
+    const deterministicId = `sf-${safePatientId}-${safeMedicationId}-${safeCreatedBy}-${Math.abs(uniqueHash).toString().substring(0, 8)}-${timestamp}`;
     
     return {
       // Use deterministic ID to maintain identity across fetches
@@ -150,11 +210,9 @@ export class SnowflakeClient {
       quantity: 1, // Default for vaccines
       refillsRemaining: 0, // Usually single dose for these medications
       status: status,
-      prescriber: snowflakeRow.PRESCRIBER || snowflakeRow.prescriber || 'External Provider',
-      orderDate: new Date(createdDate),
-      dueDate: snowflakeRow.ADMINISTERED_EXPIRATION_DATE ? 
-        new Date(snowflakeRow.ADMINISTERED_EXPIRATION_DATE) : 
-        null,
+      prescriber: prescriber,
+      orderDate: createdDate ? new Date(createdDate) : new Date(0),
+      dueDate: expirationDate ? new Date(expirationDate) : null,
       notes: `Orden externa desde Snowflake - Medicamento: ${medicationName}`,
       isExternal: true // Flag to identify external orders
     };
