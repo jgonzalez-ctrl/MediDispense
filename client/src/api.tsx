@@ -25,9 +25,9 @@ async function jfetch<T>(url: string, init?: RequestInit): Promise<T> {
   return r.json();
 }
 
-// GET /orders (opcionalmente ?status=PENDING|IN_PROCESS|DISPENSED)
+// GET /api/orders (opcionalmente ?status=PENDING|IN_PROCESS|DISPENSED)
 export const fetchOrders = (status?: ApiOrder['status']) =>
-  jfetch<ApiOrder[]>(status ? `/orders?status=${status}` : '/orders');
+  jfetch<ApiOrder[]>(status ? `/api/orders?status=${status}` : '/api/orders');
 
 // POST /api/sync/external - sync external orders from Snowflake
 export async function syncSnowflake(): Promise<{ synced: number }> {
@@ -35,17 +35,17 @@ export async function syncSnowflake(): Promise<{ synced: number }> {
   return { synced: response.totalExternal };
 }
 
-// POST /orders/{id}/scan-ndc { ndc }
+// POST /api/orders/{id}/scan-ndc { ndc }
 export const scanNDC = (orderId: number, ndc: string) =>
-  jfetch<ApiOrder>(`/orders/${orderId}/scan-ndc`, {
+  jfetch<ApiOrder>(`/api/orders/${orderId}/scan-ndc`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ ndc }),
   });
 
-// POST /orders/{id}/dispense { ndc }
+// POST /api/orders/{id}/dispense { ndc }
 export const dispense = (orderId: number, ndc: string) =>
-  jfetch(`/orders/${orderId}/dispense`, {
+  jfetch(`/api/orders/${orderId}/dispense`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ ndc }),
