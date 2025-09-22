@@ -170,7 +170,7 @@ export class SnowflakeClient {
         patientName: `Patient ${patientId}`,
         patientId: String(patientId),
         vaccineName: medicationName,
-        ndc: this.extractNDC(medicationName),
+        ndc: null, // NDC debe estar vacío para asignación manual via escáner
         quantity: 1,
         refillsRemaining: 0,
         status: status,
@@ -206,7 +206,7 @@ export class SnowflakeClient {
       patientName: `Patient ${patientId}`,
       patientId: String(patientId),
       vaccineName: medicationName,
-      ndc: this.extractNDC(medicationName),
+      ndc: null, // NDC debe estar vacío para asignación manual via escáner
       quantity: 1, // Default for vaccines
       refillsRemaining: 0, // Usually single dose for these medications
       status: status,
