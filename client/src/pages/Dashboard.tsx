@@ -10,7 +10,12 @@ import {
 } from "lucide-react";
 import BarcodeScanner from "@/components/BarcodeScanner";
 import OrderDetailsModal from "@/components/OrderDetailsModal";
-import SearchBar, { SearchFilters } from "@/components/SearchBar";
+// import SearchBar, { SearchFilters } from "@/components/SearchBar"; // Temporarily disabled to test infinite loop
+interface SearchFilters {
+  status?: string;
+  dateRange?: string;
+  vaccineName?: string;
+}
 
 import type { ApiOrder } from "@/api";
 import { fetchOrders, scanNDC, dispense, syncSnowflake } from "@/api";
@@ -188,11 +193,17 @@ export default function Dashboard() {
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
-          <SearchBar
+          {/* SearchBar temporarily disabled to test infinite loop issue */}
+          <div className="p-4 border rounded-md bg-muted">
+            <p>SearchBar temporarily disabled for debugging infinite loop issue</p>
+            <p>Search Query: {searchQuery}</p>
+            <p>Active Filters: {JSON.stringify(activeFilters)}</p>
+          </div>
+          {/* <SearchBar
             onSearch={handleSearch}
             onFilterChange={handleFilterChange}
             placeholder="Buscar por Paciente, NDC, ID, o Medicación..."
-          />
+          /> */}
           <div className="flex items-center justify-between">
             <p className="text-sm text-muted-foreground">
               Mostrando {filteredOrders.length} de {orders.length} órdenes
