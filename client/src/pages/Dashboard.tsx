@@ -12,8 +12,8 @@ import BarcodeScanner from "@/components/BarcodeScanner";
 import OrderDetailsModal from "@/components/OrderDetailsModal";
 import SearchBar, { SearchFilters } from "@/components/SearchBar";
 
-import type { ApiOrder } from "@/src/api"; // ajusta la ruta si difiere
-import { fetchOrders, scanNDC, dispense, syncSnowflake } from "@/src/api";
+import type { ApiOrder } from "@/api";
+import { fetchOrders, scanNDC, dispense, syncSnowflake } from "@/api";
 
 type Status = ApiOrder['status'];
 
