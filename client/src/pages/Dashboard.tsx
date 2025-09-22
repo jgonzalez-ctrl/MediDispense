@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useMemo } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -23,7 +23,6 @@ import { fetchOrders, scanNDC, dispense, syncSnowflake } from "@/api";
 type Status = ApiOrder['status'];
 
 export default function Dashboard() {
-  const [filteredOrders, setFilteredOrders] = useState<ApiOrder[]>([]);
   const [selectedOrder, setSelectedOrder] = useState<ApiOrder | null>(null);
   const [isDetailsModalOpen, setIsDetailsModalOpen] = useState(false);
   const [isScannerOpen, setIsScannerOpen] = useState(false);
@@ -39,7 +38,7 @@ export default function Dashboard() {
     queryKey: ['orders', activeFilters.status as Status | undefined],
     // si pones un filtro de estado, la query pide /orders?status=...
     queryFn: () => fetchOrders(activeFilters.status as Status | undefined),
-    refetchInterval: 30000,
+    refetchInterval: 60000, // Reduced frequency to prevent excessive re-renders
   });
 
   // ---------- MUTATIONS ----------
@@ -77,9 +76,9 @@ export default function Dashboard() {
   });
 
   // ---------- FILTERING ----------
-  useEffect(() => {
+  const filteredOrders = useMemo(() => {
     const q = (searchQuery || "").toLowerCase();
-    const list = (orders || []).filter(o => {
+    return (orders || []).filter(o => {
       if (!q) return true;
       return (
         String(o.id).toLowerCase().includes(q) ||
@@ -88,7 +87,6 @@ export default function Dashboard() {
         (o.ndc || "").toLowerCase().includes(q)
       );
     });
-    setFilteredOrders(list);
   }, [orders, searchQuery]);
 
   // ---------- HANDLERS ----------
