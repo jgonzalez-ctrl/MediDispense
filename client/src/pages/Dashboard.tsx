@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -87,8 +87,13 @@ export default function Dashboard() {
   }, [orders, searchQuery]);
 
   // ---------- HANDLERS ----------
-  const handleSearch = (query: string) => setSearchQuery(query);
-  const handleFilterChange = (filters: SearchFilters) => setActiveFilters(filters);
+  const handleSearch = useCallback((query: string) => {
+    setSearchQuery(query);
+  }, []);
+
+  const handleFilterChange = useCallback((filters: SearchFilters) => {
+    setActiveFilters(filters);
+  }, []);
 
   const handleScan = (orderId: number) => {
     setScanningOrderId(orderId);
