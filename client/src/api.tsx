@@ -29,13 +29,10 @@ async function jfetch<T>(url: string, init?: RequestInit): Promise<T> {
 export const fetchOrders = (status?: ApiOrder['status']) =>
   jfetch<ApiOrder[]>(status ? `/orders?status=${status}` : '/orders');
 
-// POST /sync/pending y /sync/in-process (devolvemos suma)
+// POST /api/sync/external - sync external orders from Snowflake
 export async function syncSnowflake(): Promise<{ synced: number }> {
-  const [p, i] = await Promise.all([
-    jfetch<ApiOrder[]>('/sync/pending', { method: 'POST' }),
-    jfetch<ApiOrder[]>('/sync/in-process', { method: 'POST' }),
-  ]);
-  return { synced: (p?.length || 0) + (i?.length || 0) };
+  const response = await jfetch<{ success: boolean; newOrdersCreated: number; totalExternal: number; message: string }>('/api/sync/external', { method: 'POST' });
+  return { synced: response.totalExternal };
 }
 
 // POST /orders/{id}/scan-ndc { ndc }
