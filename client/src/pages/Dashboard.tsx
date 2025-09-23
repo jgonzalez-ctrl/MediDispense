@@ -18,7 +18,7 @@ interface SearchFilters {
 }
 
 import type { ApiOrder } from "@/api";
-import { fetchOrders, scanNDC, dispense, syncSnowflake } from "@/api";
+import { fetchOrders, scanNDC, dispense, syncSnowflake, ORDER_STATUS } from "@/api";
 
 type Status = ApiOrder['status'];
 
@@ -26,7 +26,7 @@ export default function Dashboard() {
   const [selectedOrder, setSelectedOrder] = useState<ApiOrder | null>(null);
   const [isDetailsModalOpen, setIsDetailsModalOpen] = useState(false);
   const [isScannerOpen, setIsScannerOpen] = useState(false);
-  const [scanningOrderId, setScanningOrderId] = useState<number | null>(null);
+  const [scanningOrderId, setScanningOrderId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [activeFilters, setActiveFilters] = useState<SearchFilters>({});
 
@@ -43,7 +43,7 @@ export default function Dashboard() {
 
   // ---------- MUTATIONS ----------
   const scanMutation = useMutation({
-    mutationFn: (vars: { id: number; ndc: string }) => scanNDC(vars.id, vars.ndc),
+    mutationFn: (vars: { id: string; ndc: string }) => scanNDC(vars.id, vars.ndc),
     onSuccess: (order) => {
       queryClient.invalidateQueries({ queryKey: ['orders'] });
       toast({ title: "NDC registrado", description: `Orden #${order.id} actualizada.` });
@@ -54,10 +54,10 @@ export default function Dashboard() {
   });
 
   const dispenseMutation = useMutation({
-    mutationFn: (vars: { id: number; ndc: string }) => dispense(vars.id, vars.ndc),
+    mutationFn: (vars: { id: string; ndc: string }) => dispense(vars.id, vars.ndc),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['orders'] });
-      toast({ title: "Dispensado", description: "La orden fue marcada como DISPENSED." });
+      toast({ title: "Dispensado", description: `La orden fue marcada como ${ORDER_STATUS.DISPENSED}.` });
     },
     onError: (e: any) => {
       toast({ title: "Error al dispensar", description: e.message, variant: "destructive" });
@@ -82,8 +82,8 @@ export default function Dashboard() {
       if (!q) return true;
       return (
         String(o.id).toLowerCase().includes(q) ||
-        (o.patient_id || "").toLowerCase().includes(q) ||
-        (o.medication_name || "").toLowerCase().includes(q) ||
+        (o.patientId || "").toLowerCase().includes(q) ||
+        (o.vaccineName || "").toLowerCase().includes(q) ||
         (o.ndc || "").toLowerCase().includes(q)
       );
     });
@@ -98,7 +98,7 @@ export default function Dashboard() {
     setActiveFilters(filters);
   }, []);
 
-  const handleScan = (orderId: number) => {
+  const handleScan = (orderId: string) => {
     setScanningOrderId(orderId);
     setIsScannerOpen(true);
   };
@@ -124,12 +124,12 @@ export default function Dashboard() {
   // ---------- STATS ----------
   const stats = {
     totalOrders: orders.length,
-    pending: orders.filter(o => o.status === 'PENDING').length,
-    inProcess: orders.filter(o => o.status === 'IN_PROCESS').length,
-    dispensed: orders.filter(o => o.status === 'DISPENSED').length,
+    pending: orders.filter(o => o.status === ORDER_STATUS.PENDING).length,
+    inProcess: orders.filter(o => o.status === ORDER_STATUS.IN_PROCESS).length,
+    dispensed: orders.filter(o => o.status === ORDER_STATUS.DISPENSED).length,
     preparedToday: orders.filter(o =>
-      o.status === 'IN_PROCESS' &&
-      new Date(o.created_datetime).toDateString() === new Date().toDateString()
+      o.status === ORDER_STATUS.IN_PROCESS &&
+      new Date(o.orderDate).toDateString() === new Date().toDateString()
     ).length,
   };
 
@@ -207,9 +207,9 @@ export default function Dashboard() {
               Mostrando {filteredOrders.length} de {orders.length} órdenes
             </p>
             <div className="flex gap-2">
-              <Badge variant="secondary">PENDING: {filteredOrders.filter(o => o.status === 'PENDING').length}</Badge>
-              <Badge variant="secondary">IN_PROCESS: {filteredOrders.filter(o => o.status === 'IN_PROCESS').length}</Badge>
-              <Badge variant="secondary">DISPENSED: {filteredOrders.filter(o => o.status === 'DISPENSED').length}</Badge>
+              <Badge variant="secondary">PENDING: {filteredOrders.filter(o => o.status === ORDER_STATUS.PENDING).length}</Badge>
+              <Badge variant="secondary">IN_PROCESS: {filteredOrders.filter(o => o.status === ORDER_STATUS.IN_PROCESS).length}</Badge>
+              <Badge variant="secondary">DISPENSED: {filteredOrders.filter(o => o.status === ORDER_STATUS.DISPENSED).length}</Badge>
             </div>
           </div>
         </CardContent>
@@ -236,9 +236,9 @@ export default function Dashboard() {
                 {filteredOrders.map((o) => (
                   <tr key={o.id} className="border-b">
                     <td className="p-3">{o.id}</td>
-                    <td className="p-3">{o.patient_id}</td>
-                    <td className="p-3">{o.medication_name}</td>
-                    <td className="p-3">{new Date(o.created_datetime).toLocaleString()}</td>
+                    <td className="p-3">{o.patientId}</td>
+                    <td className="p-3">{o.vaccineName}</td>
+                    <td className="p-3">{new Date(o.orderDate).toLocaleString()}</td>
                     <td className="p-3">{o.prescriber || ''}</td>
                     <td className="p-3">{o.ndc || '—'}</td>
                     <td className="p-3">
@@ -293,7 +293,7 @@ export default function Dashboard() {
         order={selectedOrder as any}
         isOpen={isDetailsModalOpen}
         onClose={() => { setIsDetailsModalOpen(false); setSelectedOrder(null); }}
-        onScan={(id: string) => handleScan(Number(id))}
+        onScan={(id: string) => handleScan(id)}
         // Si tu modal permite marcar “preparada”, podrías mapearlo a IN_PROCESS cuando tenga NDC.
       />
     </div>

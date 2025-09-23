@@ -3,6 +3,15 @@ import { pgTable, text, varchar, integer, timestamp, boolean, decimal } from "dr
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
+// Shared status enum for consistency across frontend/backend
+export const ORDER_STATUS = {
+  PENDING: 'pending',
+  IN_PROCESS: 'in_process', 
+  DISPENSED: 'dispensed'
+} as const;
+
+export type OrderStatus = typeof ORDER_STATUS[keyof typeof ORDER_STATUS];
+
 export const users = pgTable("users", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   username: text("username").notNull().unique(),
@@ -16,7 +25,7 @@ export const orders = pgTable("orders", {
   ndc: text("ndc"),
   quantity: integer("quantity").notNull(),
   refills: integer("refills").notNull().default(1),
-  status: text("status").notNull().default("pending"),
+  status: text("status").notNull().default(ORDER_STATUS.PENDING),
   prescriber: text("prescriber"),
   orderDate: timestamp("order_date").notNull().defaultNow(),
   dueDate: timestamp("due_date"),

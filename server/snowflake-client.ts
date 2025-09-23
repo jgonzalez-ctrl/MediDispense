@@ -1,4 +1,5 @@
 import snowflake from 'snowflake-sdk';
+import { ORDER_STATUS } from '../shared/schema';
 
 // Specific medication keywords for vaccine-related orders from doctors
 const KEYWORDS = ["Apretude", "Cabenuva", "Yeztugo", "Sunlenca"];
@@ -11,7 +12,8 @@ createddatetime,
 createdby,
 prescriber,
 medicationname,
-administeredexpirationdate
+administeredexpirationdate,
+numberofrefillsprescribed
 FROM patientmedication
 WHERE numberofrefillsprescribed IS NOT NULL
 AND (${KEYWORDS.map(k => `medicationname ILIKE '%${k}%'`).join(' OR ')})
@@ -27,7 +29,8 @@ pm.createdby AS created_by,
 pm.prescriber AS prescriber,
 pm.medicationname AS medication_name,
 pm.administeredexpirationdate AS administered_expiration_date,
-pm.createddatetime AS created_datetime
+pm.createddatetime AS created_datetime,
+pm.numberofrefillsprescribed AS numberofrefillsprescribed
 FROM patientmedication pm
 WHERE pm.dosageform = 'mL'
 AND (${KEYWORDS.map(k => `pm.medicationname ILIKE '%${k}%'`).join(' OR ')})
@@ -129,7 +132,7 @@ export class SnowflakeClient {
   }
 
   // Transform Snowflake data to our local Order schema
-  transformToLocalOrder(snowflakeRow: any, status: string = 'pending'): any {
+  transformToLocalOrder(snowflakeRow: any, status: string = ORDER_STATUS.PENDING): any {
     // Support both legacy (PATIENTID) and new (PATIENT_ID) field names
     const patientId = snowflakeRow.PATIENT_ID || snowflakeRow.PATIENTID || snowflakeRow.patient_id || 'unknown';
     const createdDate = snowflakeRow.CREATED_DATETIME || snowflakeRow.CREATEDDATETIME || snowflakeRow.created_datetime;
@@ -139,6 +142,9 @@ export class SnowflakeClient {
     const expirationDate = snowflakeRow.ADMINISTERED_EXPIRATION_DATE || 
                           snowflakeRow.ADMINISTEREDEXPIRATIONDATE || 
                           snowflakeRow.administered_expiration_date;
+    const refillCount = snowflakeRow.NUMBEROFREFILLSPRESCRIBED || 
+                       snowflakeRow.numberofrefillsprescribed || 
+                       1; // Default to 1 if not available
     
     // Create more unique deterministic ID by combining multiple fields
     const timestamp = createdDate ? new Date(createdDate).getTime() : 0;
@@ -171,7 +177,7 @@ export class SnowflakeClient {
         vaccineName: medicationName,
         ndc: null, // NDC debe estar vacío para asignación manual via escáner
         quantity: 1,
-        refills: 1, // Cambiar refillsRemaining por refills
+        refills: Math.max(1, parseInt(refillCount) || 1), // Use real refills from Snowflake
         status: status,
         prescriber: prescriber,
         orderDate: createdDate ? new Date(createdDate) : new Date(0),
@@ -197,7 +203,7 @@ export class SnowflakeClient {
       uniqueHash = uniqueHash & uniqueHash; // Convert to 32-bit integer
     }
     
-    const deterministicId = `sf-${safePatientId}-${safeMedicationId}-${safeCreatedBy}-${Math.abs(uniqueHash).toString().substring(0, 8)}-${timestamp}`;
+    const deterministicId = `sf-${safePatientId}-${safeMedicationId}-${safeCreatedBy}-${Math.abs(uniqueHash)}-${timestamp}`;
     
     return {
       // Use deterministic ID to maintain identity across fetches
@@ -206,7 +212,7 @@ export class SnowflakeClient {
       vaccineName: medicationName,
       ndc: null, // NDC debe estar vacío para asignación manual via escáner
       quantity: 1, // Default for vaccines
-      refills: 1, // Cambiar refillsRemaining por refills
+      refills: Math.max(1, parseInt(refillCount) || 1), // Use real refills from Snowflake
       status: status,
       prescriber: prescriber,
       orderDate: createdDate ? new Date(createdDate) : new Date(0),
@@ -252,12 +258,26 @@ export class SnowflakeClient {
         this.fetchInProcessOrders()
       ]);
 
-      const pendingOrders = pendingRows.map(row => this.transformToLocalOrder(row, 'pending'));
-      const inProcessOrders = inProcessRows.map(row => this.transformToLocalOrder(row, 'scanning'));
+      const pendingOrders = pendingRows.map(row => this.transformToLocalOrder(row, ORDER_STATUS.PENDING));
+      const inProcessOrders = inProcessRows.map(row => this.transformToLocalOrder(row, ORDER_STATUS.IN_PROCESS));
+
+      // Deduplicate orders by ID to prevent React key warnings
+      const allOrders = [...pendingOrders, ...inProcessOrders];
+      const deduplicatedMap = new Map();
+      allOrders.forEach(order => {
+        if (!deduplicatedMap.has(order.id)) {
+          deduplicatedMap.set(order.id, order);
+        }
+      });
+
+      // Split back into pending and in-process after deduplication
+      const deduplicatedOrders = Array.from(deduplicatedMap.values());
+      const finalPending = deduplicatedOrders.filter(order => order.status === ORDER_STATUS.PENDING);
+      const finalInProcess = deduplicatedOrders.filter(order => order.status === ORDER_STATUS.IN_PROCESS);
 
       return {
-        pending: pendingOrders,
-        inProcess: inProcessOrders
+        pending: finalPending,
+        inProcess: finalInProcess
       };
     } catch (error) {
       console.error('Error syncing external orders:', error);

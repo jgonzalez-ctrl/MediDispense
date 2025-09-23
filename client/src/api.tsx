@@ -1,15 +1,22 @@
-// src/api.ts
+import { ORDER_STATUS, type OrderStatus } from '@shared/schema';
+
+// src/api.ts - Updated to match Drizzle schema
 export type ApiOrder = {
-  id: number;
-  patient_id: string;
-  created_by?: string | null;
-  prescriber?: string | null;
-  medication_name: string;
-  administered_expiration_date?: string | null;
-  created_datetime: string;
+  id: string;
+  patientId: string;
+  vaccineName: string;
   ndc?: string | null;
-  status: 'PENDING' | 'IN_PROCESS' | 'DISPENSED';
+  quantity: number;
+  refills: number;
+  status: OrderStatus;
+  prescriber?: string | null;
+  orderDate: string;
+  dueDate?: string | null;
+  notes?: string | null;
 };
+
+// Export shared status values for use in frontend
+export { ORDER_STATUS };
 
 async function jfetch<T>(url: string, init?: RequestInit): Promise<T> {
   const r = await fetch(url, init);
@@ -36,7 +43,7 @@ export async function syncSnowflake(): Promise<{ synced: number }> {
 }
 
 // POST /api/orders/{id}/scan-ndc { ndc }
-export const scanNDC = (orderId: number, ndc: string) =>
+export const scanNDC = (orderId: string, ndc: string) =>
   jfetch<ApiOrder>(`/api/orders/${orderId}/scan-ndc`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -44,7 +51,7 @@ export const scanNDC = (orderId: number, ndc: string) =>
   });
 
 // POST /api/orders/{id}/dispense { ndc }
-export const dispense = (orderId: number, ndc: string) =>
+export const dispense = (orderId: string, ndc: string) =>
   jfetch(`/api/orders/${orderId}/dispense`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
