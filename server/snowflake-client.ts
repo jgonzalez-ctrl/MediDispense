@@ -167,12 +167,11 @@ export class SnowflakeClient {
       
       return {
         id: uniqueId,
-        patientName: `Patient ${patientId}`,
         patientId: String(patientId),
         vaccineName: medicationName,
         ndc: null, // NDC debe estar vacío para asignación manual via escáner
         quantity: 1,
-        refillsRemaining: 0,
+        refills: 1, // Cambiar refillsRemaining por refills
         status: status,
         prescriber: prescriber,
         orderDate: createdDate ? new Date(createdDate) : new Date(0),
@@ -203,12 +202,11 @@ export class SnowflakeClient {
     return {
       // Use deterministic ID to maintain identity across fetches
       id: deterministicId,
-      patientName: `Patient ${patientId}`,
       patientId: String(patientId),
       vaccineName: medicationName,
       ndc: null, // NDC debe estar vacío para asignación manual via escáner
       quantity: 1, // Default for vaccines
-      refillsRemaining: 0, // Usually single dose for these medications
+      refills: 1, // Cambiar refillsRemaining por refills
       status: status,
       prescriber: prescriber,
       orderDate: createdDate ? new Date(createdDate) : new Date(0),

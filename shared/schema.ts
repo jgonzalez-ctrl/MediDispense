@@ -11,12 +11,11 @@ export const users = pgTable("users", {
 
 export const orders = pgTable("orders", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  patientName: text("patient_name").notNull(),
   patientId: text("patient_id").notNull(),
   vaccineName: text("vaccine_name").notNull(),
-  ndc: text("ndc").notNull(),
+  ndc: text("ndc"),
   quantity: integer("quantity").notNull(),
-  refillsRemaining: integer("refills_remaining").notNull().default(0),
+  refills: integer("refills").notNull().default(1),
   status: text("status").notNull().default("pending"),
   prescriber: text("prescriber"),
   orderDate: timestamp("order_date").notNull().defaultNow(),
