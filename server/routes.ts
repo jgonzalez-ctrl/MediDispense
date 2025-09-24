@@ -368,7 +368,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
         success: true,
         newOrdersCreated: result.newOrdersCreated,
         totalExternal: result.totalExternal,
-        message: `Successfully synced ${result.totalExternal} external orders from Snowflake`
+        medicationsCreated: result.medicationsCreated,
+        inventoryItemsCreated: result.inventoryItemsCreated,
+        message: `Sincronizados: ${result.totalExternal} órdenes, ${result.medicationsCreated} medicamentos, ${result.inventoryItemsCreated} inventarios`
       });
     } catch (error) {
       console.error("Error syncing external orders:", error);

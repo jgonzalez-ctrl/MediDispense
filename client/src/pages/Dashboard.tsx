@@ -68,7 +68,12 @@ export default function Dashboard() {
     mutationFn: () => syncSnowflake(),
     onSuccess: (res) => {
       queryClient.invalidateQueries({ queryKey: ['orders'] });
-      toast({ title: "Sincronización completada", description: `Órdenes sincronizadas: ${res.synced}` });
+      queryClient.invalidateQueries({ queryKey: ['medications'] });
+      queryClient.invalidateQueries({ queryKey: ['inventory'] });
+      toast({ 
+        title: "Sincronización completada", 
+        description: `Órdenes: ${res.synced}, Medicamentos: ${res.medicationsCreated}, Inventarios: ${res.inventoryItemsCreated}` 
+      });
     },
     onError: (e: any) => {
       toast({ title: "Error de sincronización", description: e.message ?? "No se pudo sincronizar", variant: "destructive" });

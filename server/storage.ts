@@ -39,7 +39,7 @@ export interface IStorage {
   updateOrderStatus(id: string, status: string): Promise<Order | undefined>;
   
   // External sync methods
-  syncExternalOrders(): Promise<{ newOrdersCreated: number; totalExternal: number }>;
+  syncExternalOrders(): Promise<{ newOrdersCreated: number; totalExternal: number; medicationsCreated: number; inventoryItemsCreated: number }>;
   
   // Scan log methods
   createScanLog(scanLog: InsertScanLog): Promise<ScanLog>;
@@ -220,7 +220,7 @@ export class DatabaseStorage implements IStorage {
   }
   
   // External sync methods
-  async syncExternalOrders(): Promise<{ newOrdersCreated: number; totalExternal: number }> {
+  async syncExternalOrders(): Promise<{ newOrdersCreated: number; totalExternal: number; medicationsCreated: number; inventoryItemsCreated: number }> {
     try {
       const externalData = await snowflakeClient.syncExternalOrders();
       const newOrders = [...externalData.pending, ...externalData.inProcess];
@@ -236,14 +236,116 @@ export class DatabaseStorage implements IStorage {
       
       console.log(`Synced ${totalExternal} external orders from Snowflake (forced refresh)`);
       
+      // Create medications and inventory items from synced orders
+      const { medicationsCreated, inventoryItemsCreated } = await this.createMedicationsFromExternalOrders(newOrders);
+      
       return {
         newOrdersCreated,
-        totalExternal
+        totalExternal,
+        medicationsCreated,
+        inventoryItemsCreated
       };
     } catch (error) {
       console.error('Error syncing external orders:', error);
       throw error;
     }
+  }
+
+  // Create medications and inventory from external orders
+  private async createMedicationsFromExternalOrders(externalOrders: Order[]): Promise<{ medicationsCreated: number; inventoryItemsCreated: number }> {
+    let medicationsCreated = 0;
+    let inventoryItemsCreated = 0;
+    
+    // Extract unique medications from orders
+    const uniqueMedications = new Map();
+    
+    for (const order of externalOrders) {
+      const medicationKey = order.vaccineName?.toLowerCase();
+      if (!medicationKey || uniqueMedications.has(medicationKey)) {
+        continue;
+      }
+      
+      // Map medication names to NDCs
+      const ndcMap: { [key: string]: string } = {
+        'apretude': '49281-0401-88',
+        'cabenuva': '49281-0402-88', 
+        'yeztugo': '49281-0403-88',
+        'sunlenca': '49281-0404-88'
+      };
+      
+      let mappedNdc = '00000-000-00'; // Default placeholder
+      for (const [medName, ndc] of Object.entries(ndcMap)) {
+        if (medicationKey.includes(medName)) {
+          mappedNdc = ndc;
+          break;
+        }
+      }
+      
+      // Generate unique NDC for unknown medications using crypto UUID
+      if (mappedNdc === '00000-000-00') {
+        // Use crypto.randomUUID for truly unique NDC generation
+        const uuid = crypto.randomUUID().replace(/-/g, '');
+        mappedNdc = `99${uuid.substring(0,3)}-${uuid.substring(3,6)}-${uuid.substring(6,8)}`;
+      }
+      
+      uniqueMedications.set(medicationKey, {
+        name: order.vaccineName,
+        genericName: order.vaccineName,
+        ndc: mappedNdc,
+        manufacturer: 'External Provider',
+        unitSize: '1 vial',
+        dosageForm: 'mL',
+        strength: 'Standard',
+        category: 'vaccine',
+        minStockLevel: 5,
+        maxStockLevel: 100,
+        isActive: true
+      });
+    }
+    
+    // Create or update medications
+    for (const medicationData of uniqueMedications.values()) {
+      try {
+        // Check if medication already exists by name (not NDC since placeholders can be duplicate)
+        const existingMedications = await db.select().from(medications).where(eq(medications.name, medicationData.name));
+        const existingMedication = existingMedications[0];
+        
+        if (!existingMedication) {
+          // Create new medication
+          await this.createMedication(medicationData);
+          medicationsCreated++;
+          
+          // Create initial inventory record - get the medication by name since we just created it
+          const newMedications = await db.select().from(medications).where(eq(medications.name, medicationData.name));
+          const newMedication = newMedications[0];
+          if (newMedication) {
+            try {
+              const inventoryData = {
+                medicationId: newMedication.id,
+                location: 'main',
+                currentStock: 0, // Start with 0 stock for external medications
+                reservedStock: 0,
+                lotNumber: 'External-LOT',
+                expirationDate: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000) // 1 year from now
+              };
+              
+              await this.createInventory(inventoryData);
+              inventoryItemsCreated++;
+            } catch (inventoryError) {
+              console.warn(`Failed to create inventory for medication ${newMedication.name}:`, inventoryError);
+            }
+          }
+        } else {
+          console.log(`Medication ${medicationData.name} already exists with NDC ${medicationData.ndc}`);
+        }
+      } catch (error) {
+        console.error(`Error creating medication ${medicationData.name}:`, error);
+      }
+    }
+    
+    console.log(`Created ${medicationsCreated} new medications and ${inventoryItemsCreated} inventory items from external orders`);
+    
+    return { medicationsCreated, inventoryItemsCreated };
   }
 
   // Scan log methods

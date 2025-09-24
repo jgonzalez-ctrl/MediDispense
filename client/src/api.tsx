@@ -37,9 +37,13 @@ export const fetchOrders = (status?: ApiOrder['status']) =>
   jfetch<ApiOrder[]>(status ? `/api/orders?status=${status}` : '/api/orders');
 
 // POST /api/sync/external - sync external orders from Snowflake
-export async function syncSnowflake(): Promise<{ synced: number }> {
-  const response = await jfetch<{ success: boolean; newOrdersCreated: number; totalExternal: number; message: string }>('/api/sync/external', { method: 'POST' });
-  return { synced: response.totalExternal };
+export async function syncSnowflake(): Promise<{ synced: number; medicationsCreated: number; inventoryItemsCreated: number }> {
+  const response = await jfetch<{ success: boolean; newOrdersCreated: number; totalExternal: number; medicationsCreated: number; inventoryItemsCreated: number; message: string }>('/api/sync/external', { method: 'POST' });
+  return { 
+    synced: response.totalExternal,
+    medicationsCreated: response.medicationsCreated,
+    inventoryItemsCreated: response.inventoryItemsCreated
+  };
 }
 
 // POST /api/orders/{id}/scan-ndc { ndc }
