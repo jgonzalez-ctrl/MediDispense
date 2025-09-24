@@ -77,6 +77,9 @@ export interface IStorage {
     medicationsWithoutNdc: number;
     percentageAssigned: number;
   }>;
+  
+  // Refill methods
+  refillInventory(inventoryId: string, quantity: number, userId?: string, reason?: string): Promise<{ movement: InventoryMovement; inventory: Inventory }>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -657,6 +660,25 @@ export class DatabaseStorage implements IStorage {
       medicationsWithoutNdc,
       percentageAssigned
     };
+  }
+  
+  async refillInventory(
+    inventoryId: string, 
+    quantity: number, 
+    userId?: string, 
+    reason?: string
+  ): Promise<{ movement: InventoryMovement; inventory: Inventory }> {
+    if (quantity <= 0) {
+      throw new Error('Refill quantity must be positive');
+    }
+    
+    return await this.processInventoryMovement(
+      inventoryId,
+      quantity, // Positive quantity for stock increase
+      'refill', // Movement type for refill
+      userId,
+      reason || `Refill: +${quantity} units added to inventory`
+    );
   }
 }
 

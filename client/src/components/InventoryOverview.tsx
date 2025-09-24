@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
+import { refillInventory } from "@/api";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -10,7 +11,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { Package, AlertTriangle, Plus, Edit3, TrendingUp, TrendingDown } from "lucide-react";
+import { Package, AlertTriangle, Plus, Edit3, TrendingUp, TrendingDown, RefreshCw } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -22,7 +23,14 @@ const stockAdjustmentSchema = z.object({
   reason: z.string().optional(),
 });
 
+// Refill form schema
+const refillSchema = z.object({
+  quantity: z.coerce.number().min(1, "La cantidad debe ser mayor a 0"),
+  reason: z.string().optional(),
+});
+
 type StockAdjustmentFormData = z.infer<typeof stockAdjustmentSchema>;
+type RefillFormData = z.infer<typeof refillSchema>;
 
 interface Medication {
   id: string;
@@ -51,6 +59,7 @@ interface InventoryWithMedication extends Inventory {
 export function InventoryOverview() {
   const [selectedInventory, setSelectedInventory] = useState<InventoryWithMedication | null>(null);
   const [isAdjustDialogOpen, setIsAdjustDialogOpen] = useState(false);
+  const [isRefillDialogOpen, setIsRefillDialogOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
   const { toast } = useToast();
 
@@ -72,7 +81,7 @@ export function InventoryOverview() {
       queryClient.invalidateQueries({ queryKey: ["/api/inventory"] });
       setIsAdjustDialogOpen(false);
       setSelectedInventory(null);
-      form.reset();
+      adjustForm.reset();
       toast({
         title: "Stock actualizado",
         description: "El nivel de stock ha sido ajustado exitosamente.",
@@ -87,11 +96,42 @@ export function InventoryOverview() {
     },
   });
 
+  // Refill mutation
+  const refillMutation = useMutation({
+    mutationFn: ({ inventoryId, data }: { inventoryId: string; data: RefillFormData }) =>
+      refillInventory(inventoryId, data.quantity, "admin", data.reason),
+    onSuccess: (response) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/inventory"] });
+      setIsRefillDialogOpen(false);
+      setSelectedInventory(null);
+      refillForm.reset();
+      toast({
+        title: "Refill completado",
+        description: response.message,
+      });
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Error en refill",
+        description: error.message || "No se pudo completar el refill",
+        variant: "destructive",
+      });
+    },
+  });
+
   // Form setup
-  const form = useForm<StockAdjustmentFormData>({
+  const adjustForm = useForm<StockAdjustmentFormData>({
     resolver: zodResolver(stockAdjustmentSchema),
     defaultValues: {
       newStock: 0,
+      reason: "",
+    },
+  });
+
+  const refillForm = useForm<RefillFormData>({
+    resolver: zodResolver(refillSchema),
+    defaultValues: {
+      quantity: 10,
       reason: "",
     },
   });
@@ -129,13 +169,28 @@ export function InventoryOverview() {
 
   const handleAdjustStock = (inventory: InventoryWithMedication) => {
     setSelectedInventory(inventory);
-    form.setValue("newStock", inventory.currentStock);
+    adjustForm.setValue("newStock", inventory.currentStock);
     setIsAdjustDialogOpen(true);
   };
 
-  const handleSubmit = (data: StockAdjustmentFormData) => {
+  const handleRefillStock = (inventory: InventoryWithMedication) => {
+    setSelectedInventory(inventory);
+    refillForm.setValue("quantity", 10);
+    setIsRefillDialogOpen(true);
+  };
+
+  const handleAdjustSubmit = (data: StockAdjustmentFormData) => {
     if (selectedInventory) {
       adjustStockMutation.mutate({
+        inventoryId: selectedInventory.id,
+        data,
+      });
+    }
+  };
+
+  const handleRefillSubmit = (data: RefillFormData) => {
+    if (selectedInventory) {
+      refillMutation.mutate({
         inventoryId: selectedInventory.id,
         data,
       });
@@ -262,15 +317,26 @@ export function InventoryOverview() {
                       </div>
                     </TableCell>
                     <TableCell className="text-right">
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => handleAdjustStock(inventory)}
-                        data-testid={`button-adjust-stock-${inventory.id}`}
-                      >
-                        <Edit3 className="h-3 w-3 mr-1" />
-                        Ajustar
-                      </Button>
+                      <div className="flex gap-1">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => handleRefillStock(inventory)}
+                          data-testid={`button-refill-stock-${inventory.id}`}
+                        >
+                          <Plus className="h-3 w-3 mr-1" />
+                          Refill
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => handleAdjustStock(inventory)}
+                          data-testid={`button-adjust-stock-${inventory.id}`}
+                        >
+                          <Edit3 className="h-3 w-3 mr-1" />
+                          Ajustar
+                        </Button>
+                      </div>
                     </TableCell>
                   </TableRow>
                 );
@@ -292,8 +358,8 @@ export function InventoryOverview() {
             </DialogDescription>
           </DialogHeader>
 
-          <Form {...form}>
-            <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-4">
+          <Form {...adjustForm}>
+            <form onSubmit={adjustForm.handleSubmit(handleAdjustSubmit)} className="space-y-4">
               {selectedInventory && (
                 <div className="bg-muted p-4 rounded-lg space-y-2">
                   <div className="flex justify-between">
@@ -311,7 +377,7 @@ export function InventoryOverview() {
               )}
 
               <FormField
-                control={form.control}
+                control={adjustForm.control}
                 name="newStock"
                 render={({ field }) => (
                   <FormItem>
@@ -332,7 +398,7 @@ export function InventoryOverview() {
               />
 
               <FormField
-                control={form.control}
+                control={adjustForm.control}
                 name="reason"
                 render={({ field }) => (
                   <FormItem>
@@ -359,6 +425,91 @@ export function InventoryOverview() {
                   data-testid="button-save-stock-adjustment"
                 >
                   {adjustStockMutation.isPending ? "Guardando..." : "Guardar Ajuste"}
+                </Button>
+              </DialogFooter>
+            </form>
+          </Form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Refill Dialog */}
+      <Dialog open={isRefillDialogOpen} onOpenChange={setIsRefillDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Refill de Inventario</DialogTitle>
+            <DialogDescription>
+              Agregar stock para{" "}
+              <strong>{selectedInventory?.medication?.name}</strong> en{" "}
+              <strong>{selectedInventory?.location}</strong>
+            </DialogDescription>
+          </DialogHeader>
+
+          <Form {...refillForm}>
+            <form onSubmit={refillForm.handleSubmit(handleRefillSubmit)} className="space-y-4">
+              {selectedInventory && (
+                <div className="bg-muted p-4 rounded-lg space-y-2">
+                  <div className="flex justify-between">
+                    <span className="text-muted-foreground">Stock Actual:</span>
+                    <span className="font-medium">{selectedInventory.currentStock} unidades</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-muted-foreground">Stock después del refill:</span>
+                    <span className="font-medium text-green-600">
+                      {selectedInventory.currentStock + (refillForm.watch("quantity") || 0)} unidades
+                    </span>
+                  </div>
+                </div>
+              )}
+
+              <FormField
+                control={refillForm.control}
+                name="quantity"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Cantidad a Agregar *</FormLabel>
+                    <FormControl>
+                      <Input
+                        type="number"
+                        min="1"
+                        {...field}
+                        value={field.value || ''}
+                        onChange={(e) => field.onChange(e.target.value === '' ? 0 : Number(e.target.value))}
+                        data-testid="input-refill-quantity"
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={refillForm.control}
+                name="reason"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Motivo del Refill</FormLabel>
+                    <FormControl>
+                      <Textarea
+                        placeholder="Recepción de inventario, compra nueva, etc..."
+                        {...field}
+                        data-testid="textarea-refill-reason"
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <DialogFooter>
+                <Button type="button" variant="outline" onClick={() => setIsRefillDialogOpen(false)}>
+                  Cancelar
+                </Button>
+                <Button
+                  type="submit"
+                  disabled={refillMutation.isPending}
+                  data-testid="button-save-refill"
+                >
+                  {refillMutation.isPending ? "Procesando..." : "Completar Refill"}
                 </Button>
               </DialogFooter>
             </form>

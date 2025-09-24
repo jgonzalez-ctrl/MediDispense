@@ -356,6 +356,54 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Inventory management endpoints
+  app.get("/api/inventory", async (req, res) => {
+    try {
+      const inventory = await storage.getInventory();
+      res.json(inventory);
+    } catch (error) {
+      console.error("Error fetching inventory:", error);
+      res.status(500).json({ error: "Failed to fetch inventory" });
+    }
+  });
+
+  app.post("/api/inventory/:id/refill", async (req, res) => {
+    try {
+      const { id } = req.params;
+      const { quantity, userId, reason } = req.body;
+      
+      if (!quantity || quantity <= 0) {
+        return res.status(400).json({ error: "Quantity must be a positive number" });
+      }
+      
+      const result = await storage.refillInventory(id, quantity, userId, reason);
+      
+      res.json({
+        success: true,
+        movement: result.movement,
+        inventory: result.inventory,
+        message: `Successfully added ${quantity} units to inventory`
+      });
+    } catch (error) {
+      console.error("Error refilling inventory:", error);
+      res.status(500).json({ 
+        error: "Failed to refill inventory",
+        details: error instanceof Error ? error.message : "Unknown error"
+      });
+    }
+  });
+
+  app.get("/api/inventory/:id/movements", async (req, res) => {
+    try {
+      const { id } = req.params;
+      const movements = await storage.getInventoryMovements(id);
+      res.json(movements);
+    } catch (error) {
+      console.error("Error fetching inventory movements:", error);
+      res.status(500).json({ error: "Failed to fetch inventory movements" });
+    }
+  });
+
   // Create manual order (for testing)
   app.post("/api/orders", async (req, res) => {
     try {

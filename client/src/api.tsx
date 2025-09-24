@@ -70,3 +70,41 @@ export const fetchNdcStatistics = () =>
     medicationsWithoutNdc: number;
     percentageAssigned: number;
   }>('/api/statistics/ndc');
+
+// Inventory management
+export const fetchInventory = () => 
+  jfetch<Array<{
+    id: string;
+    medicationId: string;
+    location: string;
+    currentStock: number;
+    minStockLevel: number;
+    maxStockLevel: number;
+    lastUpdated: Date;
+  }>>('/api/inventory');
+
+export const refillInventory = (inventoryId: string, quantity: number, userId?: string, reason?: string) =>
+  jfetch<{
+    success: boolean;
+    movement: any;
+    inventory: any;
+    message: string;
+  }>(`/api/inventory/${inventoryId}/refill`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ quantity, userId, reason })
+  });
+
+export const fetchInventoryMovements = (inventoryId: string) =>
+  jfetch<Array<{
+    id: string;
+    inventoryId: string;
+    medicationId: string;
+    movementType: string;
+    quantity: number;
+    previousStock: number;
+    newStock: number;
+    reason: string;
+    performedBy: string;
+    createdAt: Date;
+  }>>(`/api/inventory/${inventoryId}/movements`);
