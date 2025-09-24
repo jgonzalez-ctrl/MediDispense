@@ -31,7 +31,7 @@ export interface SearchFilters {
 export default function SearchBar({ 
   onSearch, 
   onFilterChange, 
-  placeholder = "Buscar por paciente, NDC o ID de orden..." 
+  placeholder = "Buscar por paciente, NDC o medicación..." 
 }: SearchBarProps) {
   const [searchQuery, setSearchQuery] = useState("");
   const [filters, setFilters] = useState<SearchFilters>({});

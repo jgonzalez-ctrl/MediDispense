@@ -123,14 +123,8 @@ export default function OrderDetailsModal({
         </CardHeader>
         
         <CardContent className="space-y-6">
-          {/* Status and Order ID */}
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm text-muted-foreground">ID de Orden</p>
-              <p className="font-mono text-sm" data-testid="text-order-id">
-                {order.id}
-              </p>
-            </div>
+          {/* Status */}
+          <div className="flex items-center justify-center">
             <Badge 
               className={`${statusColors[order.status as keyof typeof statusColors]} flex items-center gap-1`}
               data-testid="status-order-detail"
@@ -153,12 +147,6 @@ export default function OrderDetailsModal({
                 <p className="text-sm text-muted-foreground">Nombre</p>
                 <p className="font-medium" data-testid="text-patient-detail">
                   {order.patientName}
-                </p>
-              </div>
-              <div>
-                <p className="text-sm text-muted-foreground">ID del Paciente</p>
-                <p className="font-mono text-sm" data-testid="text-patient-id">
-                  {order.patientId}
                 </p>
               </div>
             </div>

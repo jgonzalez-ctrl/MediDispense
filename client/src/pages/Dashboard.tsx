@@ -46,7 +46,7 @@ export default function Dashboard() {
     mutationFn: (vars: { id: string; ndc: string }) => scanNDC(vars.id, vars.ndc),
     onSuccess: (order) => {
       queryClient.invalidateQueries({ queryKey: ['orders'] });
-      toast({ title: "NDC registrado", description: `Orden #${order.id} actualizada.` });
+      toast({ title: "NDC registrado", description: "Orden actualizada exitosamente." });
     },
     onError: (e: any) => {
       toast({ title: "Error al escanear NDC", description: e.message, variant: "destructive" });
@@ -81,8 +81,6 @@ export default function Dashboard() {
     return (orders || []).filter(o => {
       if (!q) return true;
       return (
-        String(o.id).toLowerCase().includes(q) ||
-        (o.patientId || "").toLowerCase().includes(q) ||
         (o.vaccineName || "").toLowerCase().includes(q) ||
         (o.ndc || "").toLowerCase().includes(q)
       );
@@ -200,7 +198,7 @@ export default function Dashboard() {
           {/* <SearchBar
             onSearch={handleSearch}
             onFilterChange={handleFilterChange}
-            placeholder="Buscar por Paciente, NDC, ID, o Medicación..."
+            placeholder="Buscar por Paciente, NDC, o Medicación..."
           /> */}
           <div className="flex items-center justify-between">
             <p className="text-sm text-muted-foreground">
@@ -222,7 +220,6 @@ export default function Dashboard() {
             <table className="w-full border-separate border-spacing-0">
               <thead className="sticky top-0 bg-background">
                 <tr className="border-b">
-                  <th className="text-left p-3">ID</th>
                   <th className="text-left p-3">Paciente</th>
                   <th className="text-left p-3">Medicación</th>
                   <th className="text-left p-3">Creada</th>
@@ -235,8 +232,7 @@ export default function Dashboard() {
               <tbody>
                 {filteredOrders.map((o) => (
                   <tr key={o.id} className="border-b">
-                    <td className="p-3">{o.id}</td>
-                    <td className="p-3">{o.patientId}</td>
+                    <td className="p-3">Paciente</td>
                     <td className="p-3">{o.vaccineName}</td>
                     <td className="p-3">{new Date(o.orderDate).toLocaleString()}</td>
                     <td className="p-3">{o.prescriber || ''}</td>
