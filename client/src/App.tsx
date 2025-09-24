@@ -8,6 +8,7 @@ import { AppSidebar } from "@/components/app-sidebar";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import Dashboard from "@/pages/Dashboard";
+import Inventory from "@/pages/Inventory";
 import NotFound from "@/pages/NotFound";
 
 function Router() {
@@ -16,7 +17,7 @@ function Router() {
       <Route path="/" component={Dashboard} />
       <Route path="/orders" component={Dashboard} />
       <Route path="/scan" component={Dashboard} />
-      <Route path="/inventory" component={Dashboard} />
+      <Route path="/inventory" component={Inventory} />
       <Route path="/patients" component={Dashboard} />
       <Route path="/reports" component={Dashboard} />
       <Route path="/settings" component={Dashboard} />
