@@ -404,6 +404,52 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Dispensed medications tracking endpoints
+  app.get("/api/reports/dispensed-medications", async (req, res) => {
+    try {
+      const { startDate, endDate } = req.query;
+      
+      const start = startDate ? new Date(startDate as string) : undefined;
+      const end = endDate ? new Date(endDate as string) : undefined;
+      
+      const report = await storage.getDispensedMedicationsReport(start, end);
+      res.json(report);
+    } catch (error) {
+      console.error("Error fetching dispensed medications report:", error);
+      res.status(500).json({ error: "Failed to fetch dispensed medications report" });
+    }
+  });
+
+  app.get("/api/reports/patient/:patientId/medication-history", async (req, res) => {
+    try {
+      const { patientId } = req.params;
+      const history = await storage.getPatientMedicationHistory(patientId);
+      res.json(history);
+    } catch (error) {
+      console.error("Error fetching patient medication history:", error);
+      res.status(500).json({ error: "Failed to fetch patient medication history" });
+    }
+  });
+
+  app.get("/api/reports/dispensed-by-date", async (req, res) => {
+    try {
+      const { startDate, endDate } = req.query;
+      
+      if (!startDate || !endDate) {
+        return res.status(400).json({ error: "startDate and endDate are required" });
+      }
+      
+      const start = new Date(startDate as string);
+      const end = new Date(endDate as string);
+      
+      const report = await storage.getDispensedMedicationsByDateRange(start, end);
+      res.json(report);
+    } catch (error) {
+      console.error("Error fetching dispensed medications by date:", error);
+      res.status(500).json({ error: "Failed to fetch dispensed medications by date" });
+    }
+  });
+
   // Create manual order (for testing)
   app.post("/api/orders", async (req, res) => {
     try {

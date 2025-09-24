@@ -108,3 +108,40 @@ export const fetchInventoryMovements = (inventoryId: string) =>
     performedBy: string;
     createdAt: Date;
   }>>(`/api/inventory/${inventoryId}/movements`);
+
+// Dispensed medications tracking
+export const fetchDispensedMedicationsReport = (startDate?: string, endDate?: string) => {
+  const params = new URLSearchParams();
+  if (startDate) params.append('startDate', startDate);
+  if (endDate) params.append('endDate', endDate);
+  
+  return jfetch<Array<{
+    medicationId: string;
+    medicationName: string;
+    ndc: string;
+    totalDispensed: number;
+    patientsServed: number;
+    lastDispensed: Date;
+    averagePerPatient: number;
+  }>>(`/api/reports/dispensed-medications?${params.toString()}`);
+};
+
+export const fetchPatientMedicationHistory = (patientId: string) =>
+  jfetch<Array<{
+    orderId: string;
+    medicationName: string;
+    ndc: string;
+    quantity: number;
+    dispensedDate: Date;
+    location: string;
+    lotNumber?: string;
+  }>>(`/api/reports/patient/${patientId}/medication-history`);
+
+export const fetchDispensedMedicationsByDate = (startDate: string, endDate: string) =>
+  jfetch<Array<{
+    date: string;
+    medicationName: string;
+    patientsServed: number;
+    totalUnitsDispensed: number;
+    uniqueMedications: number;
+  }>>(`/api/reports/dispensed-by-date?startDate=${startDate}&endDate=${endDate}`);

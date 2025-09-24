@@ -11,6 +11,7 @@ import { ThemeToggle } from "@/components/ThemeToggle";
 import { Button } from "@/components/ui/button";
 import Dashboard from "@/pages/Dashboard";
 import Inventory from "@/pages/Inventory";
+import Reports from "@/pages/Reports";
 import NotFound from "@/pages/NotFound";
 import { NotificationCenter, NotificationBadge } from "@/components/NotificationCenter";
 
@@ -22,7 +23,7 @@ function Router() {
       <Route path="/scan" component={Dashboard} />
       <Route path="/inventory" component={Inventory} />
       <Route path="/patients" component={Dashboard} />
-      <Route path="/reports" component={Dashboard} />
+      <Route path="/reports" component={Reports} />
       <Route path="/settings" component={Dashboard} />
       <Route component={NotFound} />
     </Switch>

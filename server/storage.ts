@@ -19,7 +19,7 @@ import {
   type InsertInventoryMovement
 } from "@shared/schema";
 import { db } from "./db";
-import { eq, like, and, desc, or, sql } from "drizzle-orm";
+import { eq, like, and, desc, or, sql, gte, lte, count, sum, max, countDistinct } from "drizzle-orm";
 import { snowflakeClient } from "./snowflake-client";
 
 export interface IStorage {
@@ -80,6 +80,35 @@ export interface IStorage {
   
   // Refill methods
   refillInventory(inventoryId: string, quantity: number, userId?: string, reason?: string): Promise<{ movement: InventoryMovement; inventory: Inventory }>;
+  
+  // Dispensed medications tracking
+  getDispensedMedicationsReport(startDate?: Date, endDate?: Date): Promise<Array<{
+    medicationId: string;
+    medicationName: string;
+    ndc: string;
+    totalDispensed: number;
+    patientsServed: number;
+    lastDispensed: Date;
+    averagePerPatient: number;
+  }>>;
+  
+  getPatientMedicationHistory(patientId: string): Promise<Array<{
+    orderId: string;
+    medicationName: string;
+    ndc: string;
+    quantity: number;
+    dispensedDate: Date;
+    location: string;
+    lotNumber?: string;
+  }>>;
+  
+  getDispensedMedicationsByDateRange(startDate: Date, endDate: Date): Promise<Array<{
+    date: string;
+    medicationName: string;
+    patientsServed: number;
+    totalUnitsDispensed: number;
+    uniqueMedications: number;
+  }>>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -679,6 +708,81 @@ export class DatabaseStorage implements IStorage {
       userId,
       reason || `Refill: +${quantity} units added to inventory`
     );
+  }
+  
+  async getDispensedMedicationsReport(startDate?: Date, endDate?: Date) {
+    let whereCondition = eq(inventoryMovements.movementType, 'dispense');
+    
+    if (startDate && endDate) {
+      whereCondition = and(
+        eq(inventoryMovements.movementType, 'dispense'),
+        gte(inventoryMovements.timestamp, startDate),
+        lte(inventoryMovements.timestamp, endDate)
+      );
+    }
+
+    return await db
+      .select({
+        medicationId: medications.id,
+        medicationName: medications.name,
+        ndc: medications.ndc,
+        totalDispensed: sum(sql<number>`ABS(${inventoryMovements.quantity})`).as('totalDispensed'),
+        patientsServed: countDistinct(orders.patientId).as('patientsServed'),
+        lastDispensed: max(inventoryMovements.timestamp).as('lastDispensed'),
+        averagePerPatient: sql<number>`ROUND(SUM(ABS(${inventoryMovements.quantity})) / COUNT(DISTINCT ${orders.patientId})::NUMERIC, 2)`.as('averagePerPatient'),
+      })
+      .from(inventoryMovements)
+      .innerJoin(medications, eq(inventoryMovements.medicationId, medications.id))
+      .innerJoin(orders, eq(inventoryMovements.orderId, orders.id))
+      .where(whereCondition)
+      .groupBy(medications.id, medications.name, medications.ndc)
+      .orderBy(desc(sql`SUM(ABS(${inventoryMovements.quantity}))`));
+  }
+
+  async getPatientMedicationHistory(patientId: string) {
+    return await db
+      .select({
+        orderId: orders.id,
+        medicationName: medications.name,
+        ndc: medications.ndc,
+        quantity: sql<number>`ABS(${inventoryMovements.quantity})`.as('quantity'),
+        dispensedDate: inventoryMovements.timestamp,
+        location: inventory.location,
+        lotNumber: inventory.lotNumber,
+      })
+      .from(inventoryMovements)
+      .innerJoin(medications, eq(inventoryMovements.medicationId, medications.id))
+      .innerJoin(orders, eq(inventoryMovements.orderId, orders.id))
+      .innerJoin(inventory, eq(inventoryMovements.inventoryId, inventory.id))
+      .where(
+        and(
+          eq(inventoryMovements.movementType, 'dispense'),
+          eq(orders.patientId, patientId)
+        )
+      )
+      .orderBy(desc(inventoryMovements.timestamp));
+  }
+
+  async getDispensedMedicationsByDateRange(startDate: Date, endDate: Date) {
+    return await db
+      .select({
+        date: sql<string>`DATE(${inventoryMovements.timestamp})`.as('date'),
+        patientsServed: countDistinct(orders.patientId).as('patientsServed'),
+        totalUnitsDispensed: sum(sql<number>`ABS(${inventoryMovements.quantity})`).as('totalUnitsDispensed'),
+        uniqueMedications: countDistinct(medications.id).as('uniqueMedications'),
+      })
+      .from(inventoryMovements)
+      .innerJoin(medications, eq(inventoryMovements.medicationId, medications.id))
+      .innerJoin(orders, eq(inventoryMovements.orderId, orders.id))
+      .where(
+        and(
+          eq(inventoryMovements.movementType, 'dispense'),
+          gte(inventoryMovements.timestamp, startDate),
+          lte(inventoryMovements.timestamp, endDate)
+        )
+      )
+      .groupBy(sql`DATE(${inventoryMovements.timestamp})`)
+      .orderBy(sql`DATE(${inventoryMovements.timestamp})`);
   }
 }
 
