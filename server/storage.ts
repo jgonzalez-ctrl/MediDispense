@@ -2,12 +2,21 @@ import {
   users, 
   orders, 
   scanLogs,
+  medications,
+  inventory,
+  inventoryMovements,
   type User, 
   type InsertUser,
   type Order,
   type InsertOrder,
   type ScanLog,
-  type InsertScanLog
+  type InsertScanLog,
+  type Medication,
+  type InsertMedication,
+  type Inventory,
+  type InsertInventory,
+  type InventoryMovement,
+  type InsertInventoryMovement
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, like, and, desc, or } from "drizzle-orm";
@@ -35,6 +44,31 @@ export interface IStorage {
   // Scan log methods
   createScanLog(scanLog: InsertScanLog): Promise<ScanLog>;
   getScanLogsByOrder(orderId: string): Promise<ScanLog[]>;
+  
+  // Medication methods
+  getMedications(): Promise<Medication[]>;
+  getMedication(id: string): Promise<Medication | undefined>;
+  getMedicationByNdc(ndc: string): Promise<Medication | undefined>;
+  createMedication(medication: InsertMedication): Promise<Medication>;
+  updateMedication(id: string, medication: Partial<InsertMedication>): Promise<Medication | undefined>;
+  
+  // Inventory methods
+  getInventory(): Promise<Inventory[]>;
+  getInventoryByMedication(medicationId: string): Promise<Inventory[]>;
+  getInventoryByLocation(location: string): Promise<Inventory[]>;
+  createInventory(inventory: InsertInventory): Promise<Inventory>;
+  updateInventoryStock(id: string, newStock: number, userId?: string, reason?: string): Promise<Inventory | undefined>;
+  
+  // Inventory movement methods
+  getInventoryMovements(inventoryId?: string): Promise<InventoryMovement[]>;
+  createInventoryMovement(movement: InsertInventoryMovement): Promise<InventoryMovement>;
+  processInventoryMovement(
+    inventoryId: string,
+    quantity: number,
+    movementType: string,
+    userId?: string,
+    reason?: string
+  ): Promise<{ movement: InventoryMovement; inventory: Inventory }>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -135,19 +169,17 @@ export class DatabaseStorage implements IStorage {
     // Search local orders
     const localResults = await db.select().from(orders).where(
       or(
-        like(orders.patientName, searchTerm),
+        like(orders.patientId, searchTerm),
         like(orders.ndc, searchTerm),
-        like(orders.vaccineName, searchTerm),
-        like(orders.patientId, searchTerm)
+        like(orders.vaccineName, searchTerm)
       )
     );
     
     // Search cached external orders
     const externalResults = this.externalOrdersCache.filter(order => 
-      order.patientName?.toLowerCase().includes(query.toLowerCase()) ||
+      order.patientId?.toLowerCase().includes(query.toLowerCase()) ||
       order.ndc?.toLowerCase().includes(query.toLowerCase()) ||
-      order.vaccineName?.toLowerCase().includes(query.toLowerCase()) ||
-      order.patientId?.toLowerCase().includes(query.toLowerCase())
+      order.vaccineName?.toLowerCase().includes(query.toLowerCase())
     );
     
     // Combine and sort
@@ -225,6 +257,177 @@ export class DatabaseStorage implements IStorage {
 
   async getScanLogsByOrder(orderId: string): Promise<ScanLog[]> {
     return await db.select().from(scanLogs).where(eq(scanLogs.orderId, orderId));
+  }
+  
+  // Medication methods
+  async getMedications(): Promise<Medication[]> {
+    return await db.select().from(medications).where(eq(medications.isActive, true)).orderBy(medications.name);
+  }
+  
+  async getMedication(id: string): Promise<Medication | undefined> {
+    const [medication] = await db.select().from(medications).where(eq(medications.id, id));
+    return medication || undefined;
+  }
+  
+  async getMedicationByNdc(ndc: string): Promise<Medication | undefined> {
+    const [medication] = await db.select().from(medications).where(eq(medications.ndc, ndc));
+    return medication || undefined;
+  }
+  
+  async createMedication(insertMedication: InsertMedication): Promise<Medication> {
+    const [medication] = await db
+      .insert(medications)
+      .values(insertMedication)
+      .returning();
+    return medication;
+  }
+  
+  async updateMedication(id: string, updateData: Partial<InsertMedication>): Promise<Medication | undefined> {
+    const [medication] = await db
+      .update(medications)
+      .set({ ...updateData, updatedAt: new Date() })
+      .where(eq(medications.id, id))
+      .returning();
+    return medication || undefined;
+  }
+  
+  // Inventory methods
+  async getInventory(): Promise<Inventory[]> {
+    return await db.select().from(inventory).orderBy(inventory.location);
+  }
+  
+  async getInventoryByMedication(medicationId: string): Promise<Inventory[]> {
+    return await db.select().from(inventory).where(eq(inventory.medicationId, medicationId));
+  }
+  
+  async getInventoryByLocation(location: string): Promise<Inventory[]> {
+    return await db.select().from(inventory).where(eq(inventory.location, location));
+  }
+  
+  async createInventory(insertInventory: InsertInventory): Promise<Inventory> {
+    const [inventoryRecord] = await db
+      .insert(inventory)
+      .values(insertInventory)
+      .returning();
+    return inventoryRecord;
+  }
+  
+  async updateInventoryStock(
+    id: string, 
+    newStock: number, 
+    userId?: string, 
+    reason?: string
+  ): Promise<Inventory | undefined> {
+    // Validate input
+    if (newStock < 0) {
+      throw new Error('Stock cannot be negative');
+    }
+    
+    // Get current inventory record
+    const [currentInventory] = await db.select().from(inventory).where(eq(inventory.id, id));
+    if (!currentInventory) return undefined;
+    
+    const previousStock = currentInventory.currentStock || 0;
+    const quantity = newStock - previousStock;
+    
+    // Use a transaction to ensure atomicity
+    return await db.transaction(async (tx) => {
+      // Update inventory stock
+      const [updatedInventory] = await tx
+        .update(inventory)
+        .set({ 
+          currentStock: newStock,
+          lastUpdated: new Date()
+        })
+        .where(eq(inventory.id, id))
+        .returning();
+        
+      // Create movement record if there's a change
+      if (quantity !== 0) {
+        await tx.insert(inventoryMovements).values({
+          inventoryId: id,
+          medicationId: currentInventory.medicationId,
+          movementType: quantity > 0 ? 'receipt' : 'adjustment',
+          quantity,
+          previousStock,
+          newStock,
+          reason,
+          performedBy: userId
+        });
+      }
+      
+      return updatedInventory || undefined;
+    });
+  }
+  
+  // Inventory movement methods
+  async getInventoryMovements(inventoryId?: string): Promise<InventoryMovement[]> {
+    if (inventoryId) {
+      return await db.select().from(inventoryMovements)
+        .where(eq(inventoryMovements.inventoryId, inventoryId))
+        .orderBy(desc(inventoryMovements.timestamp));
+    }
+    return await db.select().from(inventoryMovements).orderBy(desc(inventoryMovements.timestamp));
+  }
+  
+  async createInventoryMovement(insertMovement: InsertInventoryMovement): Promise<InventoryMovement> {
+    // This method is for internal use - creates movement record without stock sync
+    // For movements that should affect stock, use updateInventoryStock instead
+    const [movement] = await db
+      .insert(inventoryMovements)
+      .values(insertMovement)
+      .returning();
+    return movement;
+  }
+  
+  // New method for external movements that should update stock
+  async processInventoryMovement(
+    inventoryId: string,
+    quantity: number,
+    movementType: string,
+    userId?: string,
+    reason?: string
+  ): Promise<{ movement: InventoryMovement; inventory: Inventory }> {
+    // Get current inventory
+    const [currentInventory] = await db.select().from(inventory).where(eq(inventory.id, inventoryId));
+    if (!currentInventory) {
+      throw new Error('Inventory record not found');
+    }
+    
+    const previousStock = currentInventory.currentStock || 0;
+    const newStock = previousStock + quantity;
+    
+    // Validate new stock level
+    if (newStock < 0) {
+      throw new Error(`Insufficient stock. Available: ${previousStock}, Requested: ${Math.abs(quantity)}`);
+    }
+    
+    // Use transaction to update both stock and record movement
+    return await db.transaction(async (tx) => {
+      // Update inventory stock
+      const [updatedInventory] = await tx
+        .update(inventory)
+        .set({ 
+          currentStock: newStock,
+          lastUpdated: new Date()
+        })
+        .where(eq(inventory.id, inventoryId))
+        .returning();
+        
+      // Create movement record
+      const [movement] = await tx.insert(inventoryMovements).values({
+        inventoryId,
+        medicationId: currentInventory.medicationId,
+        movementType,
+        quantity,
+        previousStock,
+        newStock,
+        reason,
+        performedBy: userId
+      }).returning();
+      
+      return { movement, inventory: updatedInventory };
+    });
   }
 }
 

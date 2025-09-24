@@ -1,7 +1,13 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertOrderSchema, insertScanLogSchema } from "@shared/schema";
+import { 
+  insertOrderSchema, 
+  insertScanLogSchema,
+  insertMedicationSchema,
+  insertInventorySchema,
+  insertInventoryMovementSchema
+} from "@shared/schema";
 import { z } from "zod";
 
 export async function registerRoutes(app: Express): Promise<Server> {
@@ -218,6 +224,185 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error fetching external orders:", error);
       res.status(500).json({ error: "Failed to fetch external orders" });
+    }
+  });
+
+  // =================== INVENTORY MANAGEMENT ROUTES ===================
+  
+  // Medication routes
+  app.get("/api/medications", async (req, res) => {
+    try {
+      const medications = await storage.getMedications();
+      res.json(medications);
+    } catch (error) {
+      console.error("Error fetching medications:", error);
+      res.status(500).json({ error: "Failed to fetch medications" });
+    }
+  });
+  
+  app.get("/api/medications/:id", async (req, res) => {
+    try {
+      const { id } = req.params;
+      const medication = await storage.getMedication(id);
+      
+      if (!medication) {
+        return res.status(404).json({ error: "Medication not found" });
+      }
+      
+      res.json(medication);
+    } catch (error) {
+      console.error("Error fetching medication:", error);
+      res.status(500).json({ error: "Failed to fetch medication" });
+    }
+  });
+  
+  app.get("/api/medications/ndc/:ndc", async (req, res) => {
+    try {
+      const { ndc } = req.params;
+      const medication = await storage.getMedicationByNdc(ndc);
+      
+      if (!medication) {
+        return res.status(404).json({ error: "Medication not found" });
+      }
+      
+      res.json(medication);
+    } catch (error) {
+      console.error("Error fetching medication by NDC:", error);
+      res.status(500).json({ error: "Failed to fetch medication" });
+    }
+  });
+  
+  app.post("/api/medications", async (req, res) => {
+    try {
+      const validatedData = insertMedicationSchema.parse(req.body);
+      const medication = await storage.createMedication(validatedData);
+      res.status(201).json(medication);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: "Invalid medication data", details: error.errors });
+      }
+      console.error("Error creating medication:", error);
+      res.status(500).json({ error: "Failed to create medication" });
+    }
+  });
+  
+  app.patch("/api/medications/:id", async (req, res) => {
+    try {
+      const { id } = req.params;
+      const updateData = req.body;
+      const medication = await storage.updateMedication(id, updateData);
+      
+      if (!medication) {
+        return res.status(404).json({ error: "Medication not found" });
+      }
+      
+      res.json(medication);
+    } catch (error) {
+      console.error("Error updating medication:", error);
+      res.status(500).json({ error: "Failed to update medication" });
+    }
+  });
+  
+  // Inventory routes
+  app.get("/api/inventory", async (req, res) => {
+    try {
+      const { medicationId, location } = req.query;
+      
+      let inventory;
+      if (medicationId && typeof medicationId === 'string') {
+        inventory = await storage.getInventoryByMedication(medicationId);
+      } else if (location && typeof location === 'string') {
+        inventory = await storage.getInventoryByLocation(location);
+      } else {
+        inventory = await storage.getInventory();
+      }
+      
+      res.json(inventory);
+    } catch (error) {
+      console.error("Error fetching inventory:", error);
+      res.status(500).json({ error: "Failed to fetch inventory" });
+    }
+  });
+  
+  app.post("/api/inventory", async (req, res) => {
+    try {
+      const validatedData = insertInventorySchema.parse(req.body);
+      const inventory = await storage.createInventory(validatedData);
+      res.status(201).json(inventory);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: "Invalid inventory data", details: error.errors });
+      }
+      console.error("Error creating inventory:", error);
+      res.status(500).json({ error: "Failed to create inventory" });
+    }
+  });
+  
+  app.patch("/api/inventory/:id/stock", async (req, res) => {
+    try {
+      const { id } = req.params;
+      const { newStock, reason } = req.body;
+      const userId = undefined; // TODO: Add user ID when authentication is implemented
+      
+      if (typeof newStock !== 'number' || newStock < 0) {
+        return res.status(400).json({ error: "Valid stock quantity required" });
+      }
+      
+      const inventory = await storage.updateInventoryStock(id, newStock, userId, reason);
+      
+      if (!inventory) {
+        return res.status(404).json({ error: "Inventory not found" });
+      }
+      
+      res.json(inventory);
+    } catch (error) {
+      console.error("Error updating inventory stock:", error);
+      res.status(500).json({ error: "Failed to update inventory stock" });
+    }
+  });
+  
+  // Inventory movement routes
+  app.get("/api/inventory/movements", async (req, res) => {
+    try {
+      const { inventoryId } = req.query;
+      const movements = await storage.getInventoryMovements(
+        inventoryId && typeof inventoryId === 'string' ? inventoryId : undefined
+      );
+      res.json(movements);
+    } catch (error) {
+      console.error("Error fetching inventory movements:", error);
+      res.status(500).json({ error: "Failed to fetch inventory movements" });
+    }
+  });
+  
+  app.post("/api/inventory/movements", async (req, res) => {
+    try {
+      const { inventoryId, quantity, movementType, reason } = req.body;
+      const userId = undefined; // TODO: Add user ID when authentication is implemented
+      
+      if (!inventoryId || typeof quantity !== 'number' || !movementType) {
+        return res.status(400).json({ 
+          error: "Missing required fields: inventoryId, quantity, and movementType are required" 
+        });
+      }
+      
+      const result = await storage.processInventoryMovement(
+        inventoryId, 
+        quantity, 
+        movementType, 
+        userId, 
+        reason
+      );
+      
+      res.status(201).json({
+        movement: result.movement,
+        updatedInventory: result.inventory,
+        message: `Successfully processed ${movementType} of ${quantity} units`
+      });
+    } catch (error) {
+      console.error("Error processing inventory movement:", error);
+      const message = error instanceof Error ? error.message : "Failed to process inventory movement";
+      res.status(500).json({ error: message });
     }
   });
 
