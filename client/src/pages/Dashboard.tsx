@@ -2,11 +2,12 @@ import { useState, useEffect, useCallback, useMemo } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
 import {
   Package, FileText, Clock, CheckCircle, AlertTriangle,
-  Scan, RefreshCw, Database
+  Scan, RefreshCw, Database, Calendar
 } from "lucide-react";
 import BarcodeScanner from "@/components/BarcodeScanner";
 import OrderDetailsModal from "@/components/OrderDetailsModal";
@@ -29,6 +30,7 @@ export default function Dashboard() {
   const [scanningOrderId, setScanningOrderId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [activeFilters, setActiveFilters] = useState<SearchFilters>({});
+  const [dateFilter, setDateFilter] = useState<string>('all');
 
   const queryClient = useQueryClient();
   const { toast } = useToast();
@@ -86,17 +88,53 @@ export default function Dashboard() {
     },
   });
 
+  // ---------- DATE FILTERING HELPER ----------
+  const getDateFilterRange = (filter: string) => {
+    const now = new Date();
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    
+    switch (filter) {
+      case 'today':
+        return { start: today, end: new Date(today.getTime() + 24 * 60 * 60 * 1000) };
+      case 'week':
+        const startOfWeek = new Date(today.getTime() - 7 * 24 * 60 * 60 * 1000);
+        return { start: startOfWeek, end: now };
+      case 'month':
+        const startOfMonth = new Date(today.getTime() - 30 * 24 * 60 * 60 * 1000);
+        return { start: startOfMonth, end: now };
+      case '3months':
+        const start3Months = new Date(today.getTime() - 90 * 24 * 60 * 60 * 1000);
+        return { start: start3Months, end: now };
+      case '6months':
+        const start6Months = new Date(today.getTime() - 180 * 24 * 60 * 60 * 1000);
+        return { start: start6Months, end: now };
+      default:
+        return null;
+    }
+  };
+
   // ---------- FILTERING ----------
   const filteredOrders = useMemo(() => {
     const q = (searchQuery || "").toLowerCase();
+    const dateRange = getDateFilterRange(dateFilter);
+    
     return (orders || []).filter(o => {
-      if (!q) return true;
-      return (
+      // Text search filter
+      const matchesSearch = !q || (
         (o.vaccineName || "").toLowerCase().includes(q) ||
-        (o.ndc || "").toLowerCase().includes(q)
+        (o.ndc || "").toLowerCase().includes(q) ||
+        (o.patientId || "").toLowerCase().includes(q)
       );
+      
+      // Date filter
+      const matchesDate = !dateRange || (
+        new Date(o.orderDate) >= dateRange.start && 
+        new Date(o.orderDate) <= dateRange.end
+      );
+      
+      return matchesSearch && matchesDate;
     });
-  }, [orders, searchQuery]);
+  }, [orders, searchQuery, dateFilter]);
 
   // ---------- HANDLERS ----------
   const handleSearch = useCallback((query: string) => {
@@ -210,17 +248,42 @@ export default function Dashboard() {
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
-          {/* SearchBar temporarily disabled to test infinite loop issue */}
-          <div className="p-4 border rounded-md bg-muted">
-            <p>SearchBar temporarily disabled for debugging infinite loop issue</p>
-            <p>Search Query: {searchQuery}</p>
-            <p>Active Filters: {JSON.stringify(activeFilters)}</p>
+          {/* Filtros de Búsqueda y Fechas */}
+          <div className="flex flex-col sm:flex-row gap-4">
+            <div className="flex-1">
+              <label htmlFor="search-input" className="block text-sm font-medium mb-2">
+                Buscar Órdenes
+              </label>
+              <input
+                id="search-input"
+                type="text"
+                placeholder="Buscar por Paciente ID, NDC, o Medicación..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="w-full px-3 py-2 border border-input rounded-md bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+                data-testid="input-search-orders"
+              />
+            </div>
+            <div className="sm:w-48">
+              <label htmlFor="date-filter" className="block text-sm font-medium mb-2">
+                Filtrar por Período
+              </label>
+              <Select value={dateFilter} onValueChange={setDateFilter}>
+                <SelectTrigger id="date-filter" data-testid="select-date-filter">
+                  <Calendar className="h-4 w-4 mr-2" />
+                  <SelectValue placeholder="Seleccionar período" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Todas las fechas</SelectItem>
+                  <SelectItem value="today">Hoy</SelectItem>
+                  <SelectItem value="week">Última semana</SelectItem>
+                  <SelectItem value="month">Último mes</SelectItem>
+                  <SelectItem value="3months">Últimos 3 meses</SelectItem>
+                  <SelectItem value="6months">Últimos 6 meses</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
           </div>
-          {/* <SearchBar
-            onSearch={handleSearch}
-            onFilterChange={handleFilterChange}
-            placeholder="Buscar por Paciente, NDC, o Medicación..."
-          /> */}
           <div className="flex items-center justify-between">
             <p className="text-sm text-muted-foreground">
               Mostrando {filteredOrders.length} de {orders.length} órdenes
