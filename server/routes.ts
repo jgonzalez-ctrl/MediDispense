@@ -314,6 +314,36 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Notification endpoints
+  app.get("/api/notifications/low-stock", async (req, res) => {
+    try {
+      const lowStockNotifications = await storage.getLowStockNotifications();
+      res.json(lowStockNotifications);
+    } catch (error) {
+      console.error("Error fetching low stock notifications:", error);
+      res.status(500).json({ error: "Failed to fetch low stock notifications" });
+    }
+  });
+  
+  app.get("/api/notifications/unassigned-medications", async (req, res) => {
+    try {
+      const unassignedNotifications = await storage.getUnassignedMedicationNotifications();
+      res.json(unassignedNotifications);
+    } catch (error) {
+      console.error("Error fetching unassigned medication notifications:", error);
+      res.status(500).json({ error: "Failed to fetch unassigned medication notifications" });
+    }
+  });
+  
+  app.get("/api/notifications/summary", async (req, res) => {
+    try {
+      const summary = await storage.getNotificationSummary();
+      res.json(summary);
+    } catch (error) {
+      console.error("Error fetching notification summary:", error);
+      res.status(500).json({ error: "Failed to fetch notification summary" });
+    }
+  });
 
   // Create manual order (for testing)
   app.post("/api/orders", async (req, res) => {

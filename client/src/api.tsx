@@ -18,7 +18,7 @@ export type ApiOrder = {
 // Export shared status values for use in frontend
 export { ORDER_STATUS };
 
-async function jfetch<T>(url: string, init?: RequestInit): Promise<T> {
+export async function jfetch<T>(url: string, init?: RequestInit): Promise<T> {
   const r = await fetch(url, init);
   const ct = (r.headers.get('content-type') || '').toLowerCase();
   if (!ct.includes('application/json')) {

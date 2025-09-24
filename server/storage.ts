@@ -19,7 +19,7 @@ import {
   type InsertInventoryMovement
 } from "@shared/schema";
 import { db } from "./db";
-import { eq, like, and, desc, or } from "drizzle-orm";
+import { eq, like, and, desc, or, sql } from "drizzle-orm";
 import { snowflakeClient } from "./snowflake-client";
 
 export interface IStorage {
@@ -428,6 +428,87 @@ export class DatabaseStorage implements IStorage {
       
       return { movement, inventory: updatedInventory };
     });
+  }
+  
+  // Notification methods
+  async getLowStockNotifications(): Promise<{
+    id: string;
+    medicationName: string;
+    location: string;
+    currentStock: number;
+    minStockLevel: number;
+    severity: 'low' | 'critical';
+  }[]> {
+    const lowStockItems = await db
+      .select({
+        id: inventory.id,
+        medicationName: medications.name,
+        location: inventory.location,
+        currentStock: inventory.currentStock,
+        minStockLevel: medications.minStockLevel,
+      })
+      .from(inventory)
+      .innerJoin(medications, eq(inventory.medicationId, medications.id))
+      .where(
+        sql`${inventory.currentStock} <= ${medications.minStockLevel}`
+      );
+      
+    return lowStockItems.map(item => ({
+      ...item,
+      severity: (item.currentStock || 0) === 0 ? 'critical' : 'low' as 'low' | 'critical'
+    }));
+  }
+  
+  async getUnassignedMedicationNotifications(): Promise<{
+    id: string;
+    patientId: string;
+    vaccineName: string;
+    orderDate: Date;
+    isExternal: boolean;
+    daysSinceOrder: number;
+  }[]> {
+    const unassignedOrders = await db
+      .select()
+      .from(orders)
+      .where(
+        sql`${orders.ndc} IS NULL OR ${orders.ndc} = '' OR ${orders.ndc} = '00000-000-00'`
+      );
+      
+    const currentDate = new Date();
+    
+    return unassignedOrders.map(order => {
+      const daysSinceOrder = Math.floor(
+        (currentDate.getTime() - new Date(order.orderDate).getTime()) / (1000 * 60 * 60 * 24)
+      );
+      
+      return {
+        id: order.id,
+        patientId: order.patientId,
+        vaccineName: order.vaccineName,
+        orderDate: order.orderDate,
+        isExternal: order.id.startsWith('sf-'),
+        daysSinceOrder
+      };
+    });
+  }
+  
+  async getNotificationSummary(): Promise<{
+    lowStockCount: number;
+    criticalStockCount: number;
+    unassignedOrdersCount: number;
+    oldUnassignedOrdersCount: number; // Orders > 3 days old
+  }> {
+    const [lowStockItems, unassignedOrders] = await Promise.all([
+      this.getLowStockNotifications(),
+      this.getUnassignedMedicationNotifications()
+    ]);
+    
+    return {
+      lowStockCount: lowStockItems.filter(item => item.severity === 'low').length,
+      criticalStockCount: lowStockItems.filter(item => item.severity === 'critical').length,
+      unassignedOrdersCount: unassignedOrders.length,
+      oldUnassignedOrdersCount: unassignedOrders.filter(order => order.daysSinceOrder > 3).length
+    };
   }
 }
 
