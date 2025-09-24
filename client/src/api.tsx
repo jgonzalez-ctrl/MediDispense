@@ -61,3 +61,12 @@ export const dispense = (orderId: string, ndc: string) =>
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ ndc }),
   });
+
+// Statistics
+export const fetchNdcStatistics = () => 
+  jfetch<{
+    totalMedications: number;
+    medicationsWithNdc: number;
+    medicationsWithoutNdc: number;
+    percentageAssigned: number;
+  }>('/api/statistics/ndc');

@@ -69,6 +69,14 @@ export interface IStorage {
     userId?: string,
     reason?: string
   ): Promise<{ movement: InventoryMovement; inventory: Inventory }>;
+  
+  // Statistics methods
+  getNdcStatistics(): Promise<{
+    totalMedications: number;
+    medicationsWithNdc: number;
+    medicationsWithoutNdc: number;
+    percentageAssigned: number;
+  }>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -610,6 +618,44 @@ export class DatabaseStorage implements IStorage {
       criticalStockCount: lowStockItems.filter(item => item.severity === 'critical').length,
       unassignedOrdersCount: unassignedOrders.length,
       oldUnassignedOrdersCount: unassignedOrders.filter(order => order.daysSinceOrder > 3).length
+    };
+  }
+  
+  async getNdcStatistics(): Promise<{
+    totalMedications: number;
+    medicationsWithNdc: number;
+    medicationsWithoutNdc: number;
+    percentageAssigned: number;
+  }> {
+    // Count total medications
+    const totalResult = await db
+      .select({ count: sql<number>`count(*)` })
+      .from(medications);
+    const totalMedications = totalResult[0]?.count || 0;
+    
+    // Count medications with valid NDCs (not null, empty, or placeholder)
+    const withNdcResult = await db
+      .select({ count: sql<number>`count(*)` })
+      .from(medications)
+      .where(
+        and(
+          sql`${medications.ndc} IS NOT NULL`,
+          sql`${medications.ndc} != ''`,
+          sql`${medications.ndc} != '00000-000-00'`
+        )
+      );
+    const medicationsWithNdc = withNdcResult[0]?.count || 0;
+    
+    const medicationsWithoutNdc = totalMedications - medicationsWithNdc;
+    const percentageAssigned = totalMedications > 0 
+      ? Math.round((medicationsWithNdc / totalMedications) * 100)
+      : 0;
+    
+    return {
+      totalMedications,
+      medicationsWithNdc,
+      medicationsWithoutNdc,
+      percentageAssigned
     };
   }
 }

@@ -18,7 +18,7 @@ interface SearchFilters {
 }
 
 import type { ApiOrder } from "@/api";
-import { fetchOrders, scanNDC, dispense, syncSnowflake, ORDER_STATUS } from "@/api";
+import { fetchOrders, scanNDC, dispense, syncSnowflake, fetchNdcStatistics, ORDER_STATUS } from "@/api";
 
 type Status = ApiOrder['status'];
 
@@ -39,6 +39,12 @@ export default function Dashboard() {
     // si pones un filtro de estado, la query pide /orders?status=...
     queryFn: () => fetchOrders(activeFilters.status as Status | undefined),
     refetchInterval: 60000, // Reduced frequency to prevent excessive re-renders
+  });
+
+  const { data: ndcStats } = useQuery({
+    queryKey: ['ndc-statistics'],
+    queryFn: fetchNdcStatistics,
+    refetchInterval: 300000, // Refresh every 5 minutes
   });
 
   // ---------- MUTATIONS ----------
@@ -136,9 +142,9 @@ export default function Dashboard() {
     ).length,
   };
 
-  const StatCard = ({ title, value, icon: Icon, color, bgColor }:
-    { title: string; value: number; icon: any; color: string; bgColor: string; }) => (
-    <Card className="hover-elevate">
+  const StatCard = ({ title, value, icon: Icon, color, bgColor, subtitle, ...props }:
+    { title: string; value: number | string; icon: any; color: string; bgColor: string; subtitle?: string; } & React.HTMLAttributes<HTMLDivElement>) => (
+    <Card className="hover-elevate" {...props}>
       <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
         <CardTitle className="text-sm font-medium text-muted-foreground">
           {title}
@@ -149,6 +155,7 @@ export default function Dashboard() {
       </CardHeader>
       <CardContent>
         <div className="text-2xl font-bold">{value}</div>
+        {subtitle && <div className="text-xs text-muted-foreground mt-1">{subtitle}</div>}
       </CardContent>
     </Card>
   );
@@ -178,11 +185,20 @@ export default function Dashboard() {
       </div>
 
       {/* Stats */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-6">
         <StatCard title="Total de Órdenes" value={stats.totalOrders} icon={FileText} color="text-blue-600" bgColor="bg-blue-100 dark:bg-blue-900/20" />
         <StatCard title="Pendientes" value={stats.pending} icon={Clock} color="text-amber-600" bgColor="bg-amber-100 dark:bg-amber-900/20" />
         <StatCard title="En Proceso" value={stats.inProcess} icon={Package} color="text-cyan-600" bgColor="bg-cyan-100 dark:bg-cyan-900/20" />
         <StatCard title="Dispensadas" value={stats.dispensed} icon={CheckCircle} color="text-green-600" bgColor="bg-green-100 dark:bg-green-900/20" />
+        <StatCard 
+          title="NDC Asignados" 
+          value={ndcStats ? `${ndcStats.medicationsWithNdc}/${ndcStats.totalMedications}` : "0/0"}
+          subtitle={ndcStats ? `${ndcStats.percentageAssigned}% asignados` : "0% asignados"}
+          icon={Database}
+          color="text-purple-600" 
+          bgColor="bg-purple-100 dark:bg-purple-900/20"
+          data-testid="stat-ndc-assigned"
+        />
       </div>
 
       {/* Filtros */}

@@ -345,6 +345,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Statistics endpoints
+  app.get("/api/statistics/ndc", async (req, res) => {
+    try {
+      const ndcStats = await storage.getNdcStatistics();
+      res.json(ndcStats);
+    } catch (error) {
+      console.error("Error fetching NDC statistics:", error);
+      res.status(500).json({ error: "Failed to fetch NDC statistics" });
+    }
+  });
+
   // Create manual order (for testing)
   app.post("/api/orders", async (req, res) => {
     try {
