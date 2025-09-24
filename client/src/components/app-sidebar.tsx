@@ -96,7 +96,7 @@ export function AppSidebar() {
 
       <SidebarContent>
         <SidebarGroup>
-          <SidebarGroupLabel>Navegación Principal</SidebarGroupLabel>
+          <SidebarGroupLabel>{t("sidebar.mainNavigation")}</SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
               {menuItems.map((item) => (
@@ -127,7 +127,7 @@ export function AppSidebar() {
         </SidebarGroup>
 
         <SidebarGroup>
-          <SidebarGroupLabel>Sistema</SidebarGroupLabel>
+          <SidebarGroupLabel>{t("sidebar.system")}</SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
               {settingsItems.map((item) => (
@@ -155,14 +155,14 @@ export function AppSidebar() {
             <AlertTriangle className="h-4 w-4 text-destructive" />
             <div className="flex-1">
               <p className="text-xs font-medium text-destructive">
-                {mockCounts.overdueOrders} órdenes vencidas
+                {mockCounts.overdueOrders} {t("sidebar.overdueOrders")}
               </p>
             </div>
           </div>
         )}
         <div className="text-xs text-muted-foreground">
-          <p>Sistema Híbrido</p>
-          <p className="text-green-600">● PostgreSQL + Snowflake</p>
+          <p>{t("sidebar.hybridSystem")}</p>
+          <p className="text-green-600">{t("sidebar.postgresqlSnowflake")}</p>
         </div>
       </SidebarFooter>
     </Sidebar>

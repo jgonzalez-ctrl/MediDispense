@@ -244,6 +244,16 @@ export const translations = {
       yes: "Yes",
       no: "No",
       ok: "OK",
+      notifications: "Notifications",
+    },
+    
+    // Sidebar
+    sidebar: {
+      mainNavigation: "Main Navigation",
+      system: "System",
+      overdueOrders: "overdue orders",
+      hybridSystem: "Hybrid System",
+      postgresqlSnowflake: "● PostgreSQL + Snowflake",
     },
     
     // Language selector
@@ -498,6 +508,16 @@ export const translations = {
       yes: "Sí",
       no: "No",
       ok: "OK",
+      notifications: "Notificaciones",
+    },
+    
+    // Sidebar
+    sidebar: {
+      mainNavigation: "Navegación Principal",
+      system: "Sistema",
+      overdueOrders: "órdenes vencidas",
+      hybridSystem: "Sistema Híbrido",
+      postgresqlSnowflake: "● PostgreSQL + Snowflake",
     },
     
     // Language selector
