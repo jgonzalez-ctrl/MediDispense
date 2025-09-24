@@ -241,8 +241,9 @@ export default function Dashboard() {
             <table className="w-full border-separate border-spacing-0">
               <thead className="sticky top-0 bg-background">
                 <tr className="border-b">
-                  <th className="text-left p-3">Paciente</th>
+                  <th className="text-left p-3">ID Paciente</th>
                   <th className="text-left p-3">Medicación</th>
+                  <th className="text-left p-3">Refills</th>
                   <th className="text-left p-3">Creada</th>
                   <th className="text-left p-3">Prescriber</th>
                   <th className="text-left p-3">NDC</th>
@@ -253,8 +254,11 @@ export default function Dashboard() {
               <tbody>
                 {filteredOrders.map((o) => (
                   <tr key={o.id} className="border-b">
-                    <td className="p-3">Paciente</td>
+                    <td className="p-3 font-mono text-sm">{o.patientId}</td>
                     <td className="p-3">{o.vaccineName}</td>
+                    <td className="p-3">
+                      <Badge variant="outline">{o.refills || 0}</Badge>
+                    </td>
                     <td className="p-3">{new Date(o.orderDate).toLocaleString()}</td>
                     <td className="p-3">{o.prescriber || ''}</td>
                     <td className="p-3">{o.ndc || '—'}</td>
