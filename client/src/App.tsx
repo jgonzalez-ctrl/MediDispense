@@ -9,6 +9,8 @@ import { AppSidebar } from "@/components/app-sidebar";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { Button } from "@/components/ui/button";
+import { I18nProvider } from "@/i18n/I18nContext";
+import { LanguageSelector } from "@/components/LanguageSelector";
 import Dashboard from "@/pages/Dashboard";
 import Inventory from "@/pages/Inventory";
 import Reports from "@/pages/Reports";
@@ -41,38 +43,41 @@ function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <ThemeProvider defaultTheme="light" storageKey="pharmdispense-ui-theme">
-        <TooltipProvider>
-          <SidebarProvider style={style as React.CSSProperties}>
-            <div className="flex h-screen w-full">
-              <AppSidebar />
-              <div className="flex flex-col flex-1">
-                <header className="flex items-center justify-between p-4 border-b bg-card">
-                  <SidebarTrigger data-testid="button-sidebar-toggle" />
-                  <div className="flex items-center gap-2">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => setIsNotificationCenterOpen(true)}
-                      data-testid="button-open-notifications"
-                    >
-                      <NotificationBadge />
-                      <span className="ml-2">Notificaciones</span>
-                    </Button>
-                    <ThemeToggle />
-                  </div>
-                </header>
-                <main className="flex-1 overflow-hidden">
-                  <Router />
-                </main>
+        <I18nProvider>
+          <TooltipProvider>
+            <SidebarProvider style={style as React.CSSProperties}>
+              <div className="flex h-screen w-full">
+                <AppSidebar />
+                <div className="flex flex-col flex-1">
+                  <header className="flex items-center justify-between p-4 border-b bg-card">
+                    <SidebarTrigger data-testid="button-sidebar-toggle" />
+                    <div className="flex items-center gap-2">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setIsNotificationCenterOpen(true)}
+                        data-testid="button-open-notifications"
+                      >
+                        <NotificationBadge />
+                        <span className="ml-2">Notificaciones</span>
+                      </Button>
+                      <LanguageSelector />
+                      <ThemeToggle />
+                    </div>
+                  </header>
+                  <main className="flex-1 overflow-hidden">
+                    <Router />
+                  </main>
+                </div>
               </div>
-            </div>
-          </SidebarProvider>
-          <NotificationCenter 
-            isOpen={isNotificationCenterOpen}
-            onClose={() => setIsNotificationCenterOpen(false)}
-          />
-          <Toaster />
-        </TooltipProvider>
+            </SidebarProvider>
+            <NotificationCenter 
+              isOpen={isNotificationCenterOpen}
+              onClose={() => setIsNotificationCenterOpen(false)}
+            />
+            <Toaster />
+          </TooltipProvider>
+        </I18nProvider>
       </ThemeProvider>
     </QueryClientProvider>
   );

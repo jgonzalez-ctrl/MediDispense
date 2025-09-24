@@ -8,6 +8,7 @@ import {
   Users,
   AlertTriangle
 } from "lucide-react";
+import { useT } from "@/i18n/I18nContext";
 import {
   Sidebar,
   SidebarContent,
@@ -31,52 +32,53 @@ const mockCounts = {
   overdueOrders: 2,
 };
 
-const menuItems = [
-  {
-    title: "Dashboard",
-    url: "/",
-    icon: Home,
-  },
-  {
-    title: "Órdenes Activas",
-    url: "/orders",
-    icon: FileText,
-    badge: mockCounts.pendingOrders,
-  },
-  {
-    title: "Escanear NDC",
-    url: "/scan",
-    icon: Scan,
-  },
-  {
-    title: "Inventario",
-    url: "/inventory",
-    icon: Package,
-    badge: mockCounts.lowStock,
-    badgeVariant: "destructive" as const,
-  },
-  {
-    title: "Pacientes",
-    url: "/patients",
-    icon: Users,
-  },
-  {
-    title: "Reportes",
-    url: "/reports",
-    icon: BarChart3,
-  },
-];
-
-const settingsItems = [
-  {
-    title: "Configuración",
-    url: "/settings",
-    icon: Settings,
-  },
-];
-
 export function AppSidebar() {
+  const t = useT();
   const [location] = useLocation();
+  
+  const menuItems = [
+    {
+      title: t("nav.dashboard"),
+      url: "/",
+      icon: Home,
+    },
+    {
+      title: t("nav.orders"),
+      url: "/orders",
+      icon: FileText,
+      badge: mockCounts.pendingOrders,
+    },
+    {
+      title: t("nav.scan"),
+      url: "/scan",
+      icon: Scan,
+    },
+    {
+      title: t("nav.inventory"),
+      url: "/inventory",
+      icon: Package,
+      badge: mockCounts.lowStock,
+      badgeVariant: "destructive" as const,
+    },
+    {
+      title: t("nav.patients"),
+      url: "/patients",
+      icon: Users,
+    },
+    {
+      title: t("nav.reports"),
+      url: "/reports",
+      icon: BarChart3,
+    },
+  ];
+
+  const settingsItems = [
+    {
+      title: t("nav.settings"),
+      url: "/settings",
+      icon: Settings,
+    },
+  ];
 
   return (
     <Sidebar data-testid="sidebar-main">
