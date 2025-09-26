@@ -218,8 +218,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const { id } = req.params;
       
+      // Debug logging
+      console.log("Manual NDC request body:", JSON.stringify(req.body, null, 2));
+      console.log("Order ID from params:", id);
+      
       // Add orderId from URL params to request body for validation
       const entryData = { ...req.body, orderId: id };
+      console.log("Entry data for validation:", JSON.stringify(entryData, null, 2));
       
       // Validate the request data
       const validatedEntry = manualNdcEntrySchema.parse(entryData);
