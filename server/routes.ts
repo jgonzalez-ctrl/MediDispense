@@ -255,6 +255,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       // Handle Zod validation errors
       if (error instanceof z.ZodError) {
+        console.log("Zod validation error details:", JSON.stringify(error.errors, null, 2));
         return res.status(400).json({ 
           success: false, 
           error: "Validation failed", 
