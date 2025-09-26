@@ -5,6 +5,7 @@ import {
   medications,
   inventory,
   inventoryMovements,
+  ENTRY_METHOD,
   type User, 
   type InsertUser,
   type Order,
@@ -16,7 +17,8 @@ import {
   type Inventory,
   type InsertInventory,
   type InventoryMovement,
-  type InsertInventoryMovement
+  type InsertInventoryMovement,
+  type ManualNdcEntry
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, like, and, desc, or, sql, gte, lte, count, sum, max, countDistinct } from "drizzle-orm";
@@ -44,6 +46,15 @@ export interface IStorage {
   // Scan log methods
   createScanLog(scanLog: InsertScanLog): Promise<ScanLog>;
   getScanLogsByOrder(orderId: string): Promise<ScanLog[]>;
+  
+  // Manual NDC entry method
+  createManualNdcEntry(entry: ManualNdcEntry): Promise<{ 
+    success: boolean; 
+    scanLog?: ScanLog; 
+    order?: Order; 
+    error?: string; 
+    stockVerified?: boolean; 
+  }>;
   
   // Medication methods
   getMedications(): Promise<Medication[]>;
@@ -399,6 +410,109 @@ export class DatabaseStorage implements IStorage {
 
   async getScanLogsByOrder(orderId: string): Promise<ScanLog[]> {
     return await db.select().from(scanLogs).where(eq(scanLogs.orderId, orderId));
+  }
+
+  async createManualNdcEntry(entry: ManualNdcEntry): Promise<{ 
+    success: boolean; 
+    scanLog?: ScanLog; 
+    order?: Order; 
+    error?: string; 
+    stockVerified?: boolean; 
+  }> {
+    try {
+      // 1. Get the order
+      const order = await this.getOrder(entry.orderId);
+      if (!order) {
+        return { success: false, error: "Order not found" };
+      }
+
+      // 2. Validate NDC format (already validated by Zod schema, but double check)
+      const ndcRegex = /^\d{5}-\d{4}-\d{2}$/;
+      if (!ndcRegex.test(entry.ndc)) {
+        return { success: false, error: "Invalid NDC format. Expected format: XXXXX-XXXX-XX" };
+      }
+
+      // 3. Check if medication exists for this NDC
+      const medication = await this.getMedicationByNdc(entry.ndc);
+      let stockVerified = false;
+      
+      if (medication) {
+        // 4. Check stock availability
+        const inventoryItems = await this.getInventoryByMedication(medication.id);
+        const totalStock = inventoryItems.reduce((sum, item) => sum + (item.currentStock || 0), 0);
+        stockVerified = totalStock >= (order.quantity || 1);
+        
+        if (!stockVerified && !entry.overrideReason) {
+          return { 
+            success: false, 
+            error: `Insufficient stock for ${medication.name}. Available: ${totalStock}, Required: ${order.quantity || 1}. Provide override reason to proceed.`,
+            stockVerified: false
+          };
+        }
+      } else if (!entry.overrideReason) {
+        return { 
+          success: false, 
+          error: "NDC not found in medication database. Provide override reason to proceed.",
+          stockVerified: false
+        };
+      }
+
+      // 5. Check if NDC matches order's expected NDC (if set)
+      if (order.ndc && order.ndc !== entry.ndc && !entry.overrideReason) {
+        return { 
+          success: false, 
+          error: `NDC mismatch. Expected: ${order.ndc}, Entered: ${entry.ndc}. Provide override reason to proceed.`,
+          stockVerified: stockVerified
+        };
+      }
+
+      // 6. Create scan log entry
+      const scanLogData: InsertScanLog = {
+        orderId: entry.orderId,
+        scannedNdc: entry.ndc,
+        isValid: true,
+        pharmacistId: entry.pharmacistId,
+        entryMethod: ENTRY_METHOD.MANUAL,
+        overrideReason: entry.overrideReason || null
+      };
+
+      const scanLog = await this.createScanLog(scanLogData);
+
+      // 7. Update order NDC if not set
+      let updatedOrder = order;
+      if (!order.ndc) {
+        updatedOrder = await this.updateOrderNdc(order.id, entry.ndc);
+      }
+
+      // 8. Update order status to in_process if it was pending
+      if (order.status === 'pending') {
+        updatedOrder = await this.updateOrderStatus(order.id, 'in_process') || updatedOrder;
+      }
+
+      return { 
+        success: true, 
+        scanLog, 
+        order: updatedOrder, 
+        stockVerified: stockVerified || !!entry.overrideReason 
+      };
+
+    } catch (error) {
+      console.error('Error creating manual NDC entry:', error);
+      return { 
+        success: false, 
+        error: error instanceof Error ? error.message : 'Unknown error occurred' 
+      };
+    }
+  }
+
+  // Helper method to update order NDC
+  private async updateOrderNdc(orderId: string, ndc: string): Promise<Order> {
+    const [updatedOrder] = await db
+      .update(orders)
+      .set({ ndc })
+      .where(eq(orders.id, orderId))
+      .returning();
+    return updatedOrder;
   }
   
   // Medication methods

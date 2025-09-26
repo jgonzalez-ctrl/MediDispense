@@ -32,6 +32,14 @@ export const orders = pgTable("orders", {
   notes: text("notes"),
 });
 
+// Entry method enum for scan logs
+export const ENTRY_METHOD = {
+  SCAN: 'scan',
+  MANUAL: 'manual'
+} as const;
+
+export type EntryMethod = typeof ENTRY_METHOD[keyof typeof ENTRY_METHOD];
+
 export const scanLogs = pgTable("scan_logs", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   orderId: varchar("order_id").references(() => orders.id),
@@ -39,6 +47,8 @@ export const scanLogs = pgTable("scan_logs", {
   scanTimestamp: timestamp("scan_timestamp").notNull().defaultNow(),
   isValid: boolean("is_valid").notNull(),
   pharmacistId: varchar("pharmacist_id").references(() => users.id),
+  entryMethod: text("entry_method").notNull().default(ENTRY_METHOD.SCAN),
+  overrideReason: text("override_reason"), // Optional reason when NDC doesn't match but pharmacist proceeds
 });
 
 // Inventory Management Tables
@@ -99,6 +109,32 @@ export const insertScanLogSchema = createInsertSchema(scanLogs).omit({
   scanTimestamp: true,
 });
 
+// Manual NDC entry schema with validation
+export const manualNdcEntrySchema = z.object({
+  orderId: z.string().min(1, "Order ID is required"),
+  ndc: z.string()
+    .min(1, "NDC is required")
+    .refine((val) => {
+      // Remove hyphens and validate format
+      const cleaned = val.replace(/-/g, '');
+      return /^\d{10,11}$/.test(cleaned);
+    }, "NDC must be 10 or 11 digits (hyphens optional)")
+    .transform((val) => {
+      // Normalize NDC to 11 digits with hyphens (5-4-2 format)
+      const cleaned = val.replace(/-/g, '');
+      if (cleaned.length === 10) {
+        // Convert 10-digit to 11-digit by padding first segment
+        return `0${cleaned.slice(0, 4)}-${cleaned.slice(4, 8)}-${cleaned.slice(8)}`;
+      } else if (cleaned.length === 11) {
+        // Format 11-digit with hyphens
+        return `${cleaned.slice(0, 5)}-${cleaned.slice(5, 9)}-${cleaned.slice(9)}`;
+      }
+      return val; // Should not reach here due to refine validation
+    }),
+  overrideReason: z.string().optional(),
+  pharmacistId: z.string().min(1, "Pharmacist ID is required"),
+});
+
 // Inventory schemas
 export const insertMedicationSchema = createInsertSchema(medications).omit({
   id: true,
@@ -122,6 +158,7 @@ export type Order = typeof orders.$inferSelect;
 export type InsertOrder = z.infer<typeof insertOrderSchema>;
 export type ScanLog = typeof scanLogs.$inferSelect;
 export type InsertScanLog = z.infer<typeof insertScanLogSchema>;
+export type ManualNdcEntry = z.infer<typeof manualNdcEntrySchema>;
 
 // Inventory types
 export type Medication = typeof medications.$inferSelect;

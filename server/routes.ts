@@ -6,7 +6,8 @@ import {
   insertScanLogSchema,
   insertMedicationSchema,
   insertInventorySchema,
-  insertInventoryMovementSchema
+  insertInventoryMovementSchema,
+  manualNdcEntrySchema
 } from "@shared/schema";
 import { z } from "zod";
 
@@ -209,6 +210,57 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error fetching scan logs:", error);
       res.status(500).json({ error: "Failed to fetch scan logs" });
+    }
+  });
+
+  // Manual NDC entry for an order
+  app.post("/api/orders/:id/manual-ndc", async (req, res) => {
+    try {
+      const { id } = req.params;
+      
+      // Add orderId from URL params to request body for validation
+      const entryData = { ...req.body, orderId: id };
+      
+      // Validate the request data
+      const validatedEntry = manualNdcEntrySchema.parse(entryData);
+      
+      // Process the manual NDC entry
+      const result = await storage.createManualNdcEntry(validatedEntry);
+      
+      if (!result.success) {
+        return res.status(400).json({ 
+          success: false, 
+          error: result.error,
+          stockVerified: result.stockVerified
+        });
+      }
+      
+      res.json({
+        success: true,
+        scanLog: result.scanLog,
+        order: result.order,
+        stockVerified: result.stockVerified,
+        message: result.stockVerified 
+          ? "NDC entered successfully with stock verification" 
+          : "NDC entered successfully with override"
+      });
+      
+    } catch (error) {
+      console.error("Error processing manual NDC entry:", error);
+      
+      // Handle Zod validation errors
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ 
+          success: false, 
+          error: "Validation failed", 
+          details: error.errors 
+        });
+      }
+      
+      res.status(500).json({ 
+        success: false, 
+        error: "Failed to process manual NDC entry" 
+      });
     }
   });
   
