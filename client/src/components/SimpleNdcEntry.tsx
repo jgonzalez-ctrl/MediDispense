@@ -25,15 +25,13 @@ interface SimpleNdcEntryProps {
 
 export default function SimpleNdcEntry({ order, isOpen, onClose, onSuccess, pharmacistId }: SimpleNdcEntryProps) {
   const [ndc, setNdc] = useState("");
-  const [overrideReason, setOverrideReason] = useState("");
-  const [showOverride, setShowOverride] = useState(false);
   
   const queryClient = useQueryClient();
   const { toast } = useToast();
 
   // Manual entry mutation
   const manualMutation = useMutation({
-    mutationFn: () => manualNdcEntry(order.id, ndc, pharmacistId, overrideReason || undefined),
+    mutationFn: () => manualNdcEntry(order.id, ndc, pharmacistId, undefined),
     onSuccess: (result) => {
       if (result.success && result.order) {
         queryClient.invalidateQueries({ queryKey: ['orders'] });
@@ -47,20 +45,11 @@ export default function SimpleNdcEntry({ order, isOpen, onClose, onSuccess, phar
       }
     },
     onError: (error: any) => {
-      if (error.message.includes("stock") || error.message.includes("mismatch") || error.message.includes("not found")) {
-        setShowOverride(true);
-        toast({ 
-          title: "Advertencia de Validación", 
-          description: "Proporciona una justificación para continuar.", 
-          variant: "destructive" 
-        });
-      } else {
-        toast({ 
-          title: "Error al Confirmar Medicamento", 
-          description: error.message, 
-          variant: "destructive" 
-        });
-      }
+      toast({ 
+        title: "Error al Confirmar Medicamento", 
+        description: error.message, 
+        variant: "destructive" 
+      });
     },
   });
 
@@ -75,8 +64,6 @@ export default function SimpleNdcEntry({ order, isOpen, onClose, onSuccess, phar
 
   const handleClose = () => {
     setNdc("");
-    setOverrideReason("");
-    setShowOverride(false);
     onClose();
   };
 
@@ -109,18 +96,6 @@ export default function SimpleNdcEntry({ order, isOpen, onClose, onSuccess, phar
                 />
               </div>
 
-              {showOverride && (
-                <div className="space-y-2">
-                  <Label htmlFor="override-input">Justificación</Label>
-                  <Input
-                    id="override-input"
-                    value={overrideReason}
-                    onChange={(e) => setOverrideReason(e.target.value)}
-                    placeholder="Explica la razón para confirmar este medicamento..."
-                    data-testid="input-override-reason"
-                  />
-                </div>
-              )}
 
               <div className="flex gap-2 pt-4">
                 <Button 
