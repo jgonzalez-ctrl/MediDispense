@@ -420,6 +420,8 @@ export class DatabaseStorage implements IStorage {
     stockVerified?: boolean; 
   }> {
     try {
+      console.log("createManualNdcEntry called with:", JSON.stringify(entry, null, 2));
+      
       // 1. Get the order
       const order = await this.getOrder(entry.orderId);
       if (!order) {
@@ -428,8 +430,9 @@ export class DatabaseStorage implements IStorage {
 
       // 2. Validate NDC format (already validated by Zod schema, but double check)
       const ndcRegex = /^\d{5}-\d{4}-\d{2}$/;
+      console.log("NDC format validation:", { ndc: entry.ndc, matches: ndcRegex.test(entry.ndc) });
       if (!ndcRegex.test(entry.ndc)) {
-        return { success: false, error: "Invalid NDC format. Expected format: XXXXX-XXXX-XX" };
+        return { success: false, error: `Invalid NDC format. Received: ${entry.ndc}. Expected format: XXXXX-XXXX-XX` };
       }
 
       // 3. Check if medication exists for this NDC
