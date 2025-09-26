@@ -38,8 +38,8 @@ export default function SimpleNdcEntry({ order, isOpen, onClose, onSuccess, phar
       if (result.success && result.order) {
         queryClient.invalidateQueries({ queryKey: ['orders'] });
         toast({ 
-          title: "NDC Entrada Exitosa", 
-          description: result.message || "Orden actualizada con entrada manual de NDC.",
+          title: "Medicamento Confirmado", 
+          description: result.message || "Llegada del medicamento confirmada exitosamente.",
           variant: "default"
         });
         onSuccess(result.order);
@@ -51,12 +51,12 @@ export default function SimpleNdcEntry({ order, isOpen, onClose, onSuccess, phar
         setShowOverride(true);
         toast({ 
           title: "Advertencia de Validación", 
-          description: "Proporciona una razón de anulación para continuar.", 
+          description: "Proporciona una justificación para continuar.", 
           variant: "destructive" 
         });
       } else {
         toast({ 
-          title: "Error de Entrada Manual", 
+          title: "Error al Confirmar Medicamento", 
           description: error.message, 
           variant: "destructive" 
         });
@@ -85,38 +85,38 @@ export default function SimpleNdcEntry({ order, isOpen, onClose, onSuccess, phar
       <DialogContent className="sm:max-w-[400px]">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            <Keyboard className="h-5 w-5" /> Entrada Manual de NDC
+            <CheckCircle className="h-5 w-5" /> Confirmar Llegada de Medicamento
           </DialogTitle>
           <DialogDescription>
-            Ingresa NDC para orden: {order.patientId} - {order.vaccineName}
+            Confirma la llegada del medicamento ingresando el NDC para la orden: {order.patientId} - {order.vaccineName}
           </DialogDescription>
         </DialogHeader>
 
         <Card>
           <CardHeader className="pb-3">
-            <CardTitle className="text-lg">Información de NDC</CardTitle>
+            <CardTitle className="text-lg">Confirmar Medicamento Recibido</CardTitle>
           </CardHeader>
           <CardContent>
             <form onSubmit={handleSubmit} className="space-y-4">
               <div className="space-y-2">
-                <Label htmlFor="ndc-input">Código NDC</Label>
+                <Label htmlFor="ndc-input">Código NDC del Medicamento Recibido</Label>
                 <Input
                   id="ndc-input"
                   value={ndc}
                   onChange={(e) => setNdc(e.target.value)}
-                  placeholder="Ingresa NDC (ej: 12345-678-90)"
+                  placeholder="Escanea o ingresa NDC del medicamento recibido"
                   data-testid="input-simple-ndc"
                 />
               </div>
 
               {showOverride && (
                 <div className="space-y-2">
-                  <Label htmlFor="override-input">Razón de Anulación</Label>
+                  <Label htmlFor="override-input">Justificación</Label>
                   <Input
                     id="override-input"
                     value={overrideReason}
                     onChange={(e) => setOverrideReason(e.target.value)}
-                    placeholder="Explica por qué procedes..."
+                    placeholder="Explica la razón para confirmar este medicamento..."
                     data-testid="input-override-reason"
                   />
                 </div>
@@ -130,9 +130,9 @@ export default function SimpleNdcEntry({ order, isOpen, onClose, onSuccess, phar
                   data-testid="button-submit-simple-ndc"
                 >
                   {manualMutation.isPending ? (
-                    <><Loader2 className="h-4 w-4 mr-2 animate-spin" /> Procesando...</>
+                    <><Loader2 className="h-4 w-4 mr-2 animate-spin" /> Confirmando...</>
                   ) : (
-                    <><CheckCircle className="h-4 w-4 mr-2" /> Enviar NDC</>
+                    <><CheckCircle className="h-4 w-4 mr-2" /> Confirmar Llegada</>
                   )}
                 </Button>
                 <Button 

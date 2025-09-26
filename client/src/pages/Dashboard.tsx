@@ -345,7 +345,7 @@ export default function Dashboard() {
                     <td className="p-3">
                       <div className="flex gap-2">
                         <Button variant="secondary" size="sm" onClick={() => handleNdcCapture(o)} data-testid={`button-ndc-capture-${o.id}`}>
-                          <Scan className="h-4 w-4 mr-1" /> NDC
+                          <CheckCircle className="h-4 w-4 mr-1" /> Confirmar
                         </Button>
                         <Button variant="default" size="sm" onClick={() => handleDispense(o)}>
                           Dispensar
