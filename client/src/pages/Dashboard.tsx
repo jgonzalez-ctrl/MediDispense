@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import BarcodeScanner from "@/components/BarcodeScanner";
 import OrderDetailsModal from "@/components/OrderDetailsModal";
+import NdcCapture from "@/components/NdcCapture";
 // import SearchBar, { SearchFilters } from "@/components/SearchBar"; // Temporarily disabled to test infinite loop
 interface SearchFilters {
   status?: string;
@@ -28,6 +29,8 @@ export default function Dashboard() {
   const [isDetailsModalOpen, setIsDetailsModalOpen] = useState(false);
   const [isScannerOpen, setIsScannerOpen] = useState(false);
   const [scanningOrderId, setScanningOrderId] = useState<string | null>(null);
+  const [isNdcCaptureOpen, setIsNdcCaptureOpen] = useState(false);
+  const [ndcCaptureOrder, setNdcCaptureOrder] = useState<ApiOrder | null>(null);
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [activeFilters, setActiveFilters] = useState<SearchFilters>({});
   const [dateFilter, setDateFilter] = useState<string>('all');
@@ -155,6 +158,17 @@ export default function Dashboard() {
     scanMutation.mutate({ id: scanningOrderId, ndc });
     setIsScannerOpen(false);
     setScanningOrderId(null);
+  };
+
+  const handleNdcCapture = (order: ApiOrder) => {
+    setNdcCaptureOrder(order);
+    setIsNdcCaptureOpen(true);
+  };
+
+  const handleNdcCaptureSuccess = (updatedOrder: ApiOrder) => {
+    queryClient.invalidateQueries({ queryKey: ['orders'] });
+    setIsNdcCaptureOpen(false);
+    setNdcCaptureOrder(null);
   };
 
   const handleDispense = (order: ApiOrder) => {
@@ -330,8 +344,8 @@ export default function Dashboard() {
                     </td>
                     <td className="p-3">
                       <div className="flex gap-2">
-                        <Button variant="secondary" size="sm" onClick={() => handleScan(o.id)}>
-                          <Scan className="h-4 w-4 mr-1" /> Scan NDC
+                        <Button variant="secondary" size="sm" onClick={() => handleNdcCapture(o)} data-testid={`button-ndc-capture-${o.id}`}>
+                          <Scan className="h-4 w-4 mr-1" /> NDC
                         </Button>
                         <Button variant="default" size="sm" onClick={() => handleDispense(o)}>
                           Dispensar
@@ -380,6 +394,16 @@ export default function Dashboard() {
         onScan={(id: string) => handleScan(id)}
         // Si tu modal permite marcar “preparada”, podrías mapearlo a IN_PROCESS cuando tenga NDC.
       />
+
+      {ndcCaptureOrder && (
+        <NdcCapture
+          order={ndcCaptureOrder}
+          isOpen={isNdcCaptureOpen}
+          onClose={() => { setIsNdcCaptureOpen(false); setNdcCaptureOrder(null); }}
+          onSuccess={handleNdcCaptureSuccess}
+          pharmacistId={`pharmacist-${Date.now()}`} // Generate unique ID for audit trail
+        />
+      )}
     </div>
   );
 }

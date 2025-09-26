@@ -54,6 +54,21 @@ export const scanNDC = (orderId: string, ndc: string) =>
     body: JSON.stringify({ ndc }),
   });
 
+// POST /api/orders/{id}/manual-ndc { ndc, pharmacistId, overrideReason? }
+export const manualNdcEntry = (orderId: string, ndc: string, pharmacistId: string, overrideReason?: string) =>
+  jfetch<{
+    success: boolean;
+    scanLog?: any;
+    order?: ApiOrder;
+    error?: string;
+    stockVerified?: boolean;
+    message?: string;
+  }>(`/api/orders/${orderId}/manual-ndc`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ndc, pharmacistId, overrideReason }),
+  });
+
 // POST /api/orders/{id}/dispense { ndc }
 export const dispense = (orderId: string, ndc: string) =>
   jfetch(`/api/orders/${orderId}/dispense`, {
