@@ -11,7 +11,7 @@ import {
 } from "lucide-react";
 import BarcodeScanner from "@/components/BarcodeScanner";
 import OrderDetailsModal from "@/components/OrderDetailsModal";
-import NdcCapture from "@/components/NdcCapture";
+import SimpleNdcEntry from "@/components/SimpleNdcEntry";
 // import SearchBar, { SearchFilters } from "@/components/SearchBar"; // Temporarily disabled to test infinite loop
 interface SearchFilters {
   status?: string;
@@ -396,7 +396,7 @@ export default function Dashboard() {
       />
 
       {ndcCaptureOrder && (
-        <NdcCapture
+        <SimpleNdcEntry
           order={ndcCaptureOrder}
           isOpen={isNdcCaptureOpen}
           onClose={() => { setIsNdcCaptureOpen(false); setNdcCaptureOrder(null); }}
