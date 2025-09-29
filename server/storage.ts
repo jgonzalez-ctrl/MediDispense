@@ -496,6 +496,15 @@ export class DatabaseStorage implements IStorage {
         overrideReason: null // No justification required for medication arrival confirmation
       };
 
+      // Verify order exists in database before creating scan log
+      const orderCheck = await db.select().from(orders).where(eq(orders.id, entry.orderId));
+      console.log("Direct database order check:", orderCheck.length > 0 ? "exists" : "not found");
+      
+      if (orderCheck.length === 0) {
+        console.error("Order not found in database despite getOrder returning result");
+        return { success: false, error: "Order verification failed - order does not exist in database" };
+      }
+      
       console.log("Creating scan log with data:", scanLogData);
       const scanLog = await this.createScanLog(scanLogData);
 
