@@ -422,10 +422,36 @@ export class DatabaseStorage implements IStorage {
     try {
       console.log("createManualNdcEntry called with:", JSON.stringify(entry, null, 2));
       
-      // 1. Get the order
-      const order = await this.getOrder(entry.orderId);
+      // 1. Get the order (first try local database, then external cache)
+      let order = await this.getOrder(entry.orderId);
       if (!order) {
-        return { success: false, error: "Order not found" };
+        // Check if order exists in external cache
+        const externalOrder = this.externalOrdersCache.find(o => o.id === entry.orderId);
+        
+        if (externalOrder) {
+          // Create the order in local database
+          console.log("Order not found locally, creating from external data:", entry.orderId);
+          try {
+            const insertData: InsertOrder = {
+              id: externalOrder.id,
+              patientId: externalOrder.patientId || '',
+              medicationName: externalOrder.medicationName,
+              ndc: externalOrder.ndc || null,
+              quantity: externalOrder.quantity || 1,
+              prescriber: externalOrder.prescriber || '',
+              status: externalOrder.status || 'pending',
+              createdAt: externalOrder.createdAt ? new Date(externalOrder.createdAt) : new Date(),
+              createdBy: externalOrder.createdBy || ''
+            };
+            order = await this.createOrder(insertData);
+            console.log("Successfully created order in local database");
+          } catch (createError) {
+            console.error("Failed to create order in local database:", createError);
+            return { success: false, error: "Failed to create order in local database" };
+          }
+        } else {
+          return { success: false, error: "Order not found in external data or local database" };
+        }
       }
 
       // 2. Validate NDC format (already validated by Zod schema, but double check)
