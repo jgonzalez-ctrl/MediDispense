@@ -1035,23 +1035,15 @@ export class DatabaseStorage implements IStorage {
   }> | null> {
     try {
       console.log(`Checking Snowflake for medication history of patient: ${patientId}`);
-      const snowflakeHistory = await snowflakeClient.fetchPatientMedicationHistory(patientId);
+      const snowflakeHistory = await snowflakeClient.getPatientMedicationHistory(patientId);
       
       if (!snowflakeHistory || snowflakeHistory.length === 0) {
         console.log(`No medication history found for patient ${patientId} in last 3 months`);
         return null;
       }
 
-      // Transform Snowflake data to expected format
-      const transformedHistory = snowflakeHistory.map((record: any) => ({
-        patientId: record.PATIENT_ID || record.patient_id || '',
-        createdBy: record.CREATED_BY || record.created_by || '',
-        prescriber: record.PRESCRIBER || record.prescriber || '',
-        medicationName: record.MEDICATION_NAME || record.medication_name || '',
-        administeredExpirationDate: record.ADMINISTERED_EXPIRATION_DATE ? 
-          new Date(record.ADMINISTERED_EXPIRATION_DATE) : null,
-        createdDateTime: new Date(record.CREATED_DATETIME || record.created_datetime)
-      }));
+      // Data is already in the correct format from the Snowflake client
+      const transformedHistory = snowflakeHistory;
 
       console.log(`Found ${transformedHistory.length} medication history records for patient ${patientId}`);
       return transformedHistory;

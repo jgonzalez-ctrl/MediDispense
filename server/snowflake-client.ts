@@ -297,6 +297,57 @@ export class SnowflakeClient {
     return '00000-000-00';
   }
 
+  // Get patient medication history from last 3 months
+  async getPatientMedicationHistory(patientId: string): Promise<Array<{
+    patientId: string;
+    createdBy: string;
+    prescriber: string;
+    medicationName: string;
+    administeredExpirationDate: Date | null;
+    createdDateTime: Date;
+  }> | null> {
+    try {
+      console.log(`Fetching medication history for patient: ${patientId}`);
+      const connection = await this.getConnection();
+      
+      return new Promise((resolve, reject) => {
+        connection.execute({
+          sqlText: SQL_PATIENT_MEDICATION_HISTORY,
+          binds: [patientId],
+          complete: (err, stmt, rows) => {
+            if (err) {
+              console.error('Error fetching patient medication history:', err);
+              reject(err);
+              return;
+            }
+
+            if (!rows || rows.length === 0) {
+              console.log(`No medication history found for patient: ${patientId}`);
+              resolve(null);
+              return;
+            }
+
+            console.log(`Found ${rows.length} medication records for patient: ${patientId}`);
+            
+            const medicationHistory = rows.map((row: any) => ({
+              patientId: String(row.PATIENT_ID),
+              createdBy: String(row.CREATED_BY),
+              prescriber: String(row.PRESCRIBER),
+              medicationName: String(row.MEDICATION_NAME),
+              administeredExpirationDate: row.ADMINISTERED_EXPIRATION_DATE ? new Date(row.ADMINISTERED_EXPIRATION_DATE) : null,
+              createdDateTime: new Date(row.CREATED_DATETIME)
+            }));
+
+            resolve(medicationHistory);
+          }
+        });
+      });
+    } catch (error) {
+      console.error('Error in getPatientMedicationHistory:', error);
+      return null;
+    }
+  }
+
   // Sync all external orders
   async syncExternalOrders(): Promise<{ pending: any[], inProcess: any[] }> {
     try {
