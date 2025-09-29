@@ -440,7 +440,7 @@ export class DatabaseStorage implements IStorage {
             const insertData: InsertOrder = {
               id: externalOrder.id,
               patientId: externalOrder.patientId || '',
-              medicationName: externalOrder.medicationName,
+              medicationName: externalOrder.medicationName || externalOrder.vaccineName || 'Unknown Medication',
               ndc: externalOrder.ndc || null,
               quantity: externalOrder.quantity || 1,
               prescriber: externalOrder.prescriber || '',
