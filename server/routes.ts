@@ -313,20 +313,40 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (patientMedicationHistory && patientMedicationHistory.length > 0) {
         console.log("DISPENSE: Found previous medication history for patient:", order.patientId);
         
-        // Return the medication history for review/NDC assignment
-        return res.status(200).json({
-          requiresReview: true,
-          patientMedicationHistory,
-          message: "Patient has previous medication history in the last 3 months. Review required before dispensing.",
-          orderId: id,
-          currentOrder: {
-            patientId: order.patientId,
-            medicationName: order.vaccineName,
-            ndc: order.ndc,
-            prescriber: order.prescriber,
-            orderDate: order.orderDate
-          }
+        // Try automatic matching with current medication
+        const currentMedicationName = order.vaccineName?.toLowerCase() || '';
+        
+        // Check if previous medication matches current one (exact or contains)
+        const matchingHistory = patientMedicationHistory.find(history => {
+          const prevMedName = history.medicationName?.toLowerCase() || '';
+          return prevMedName.includes(currentMedicationName.split(' ')[0]) || 
+                 currentMedicationName.includes(prevMedName.split(' ')[0]);
         });
+        
+        if (matchingHistory) {
+          console.log("DISPENSE: Found automatic match - proceeding with dispensing");
+          console.log(`Previous medication: ${matchingHistory.medicationName}, Current: ${order.vaccineName}`);
+          
+          // Continue with automatic dispensing (matching medication found)
+          // The dispensing logic will continue below this block
+        } else {
+          console.log("DISPENSE: No automatic match found - requiring manual review");
+          
+          // Return the medication history for manual review/NDC assignment
+          return res.status(200).json({
+            requiresReview: true,
+            patientMedicationHistory,
+            message: "Patient has different medication history in the last 3 months. Manual review required before dispensing.",
+            orderId: id,
+            currentOrder: {
+              patientId: order.patientId,
+              medicationName: order.vaccineName,
+              ndc: order.ndc,
+              prescriber: order.prescriber,
+              orderDate: order.orderDate
+            }
+          });
+        }
       } else {
         console.log("DISPENSE: No previous medication history found for patient:", order.patientId);
       }
