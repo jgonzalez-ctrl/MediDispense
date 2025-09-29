@@ -275,18 +275,25 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const { id } = req.params;
       const { ndc, pharmacistId } = req.body;
       
+      console.log("DISPENSE REQUEST:", { id, ndc, pharmacistId });
+      
       if (!ndc) {
+        console.log("DISPENSE ERROR: NDC is required");
         return res.status(400).json({ error: "NDC is required for dispensing" });
       }
       
       // Get the order
       const order = await storage.getOrder(id);
+      console.log("DISPENSE - Found order:", order ? `status=${order.status}, ndc=${order.ndc}` : 'NOT FOUND');
+      
       if (!order) {
+        console.log("DISPENSE ERROR: Order not found");
         return res.status(404).json({ error: "Order not found" });
       }
       
       // Validate order is ready for dispensing
       if (order.status !== 'prepared') {
+        console.log("DISPENSE ERROR: Invalid status", { expected: 'prepared', current: order.status });
         return res.status(400).json({ 
           error: "Order must be in 'prepared' status to dispense",
           currentStatus: order.status
@@ -295,6 +302,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       // Validate NDC matches
       if (order.ndc !== ndc) {
+        console.log("DISPENSE ERROR: NDC mismatch", { orderNdc: order.ndc, requestNdc: ndc });
         return res.status(400).json({ error: "NDC does not match order" });
       }
       
