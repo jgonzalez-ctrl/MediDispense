@@ -163,8 +163,14 @@ export class DatabaseStorage implements IStorage {
     // Get cached external orders (non-blocking)
     const externalOrders = await this.getExternalOrders();
     
-    // Combine and sort by order date
-    const allOrders = [...localOrders, ...externalOrders];
+    // Create a Set of local order IDs for efficient lookup
+    const localOrderIds = new Set(localOrders.map(order => order.id));
+    
+    // Filter out external orders that exist locally (avoid duplicates)
+    const filteredExternalOrders = externalOrders.filter(order => !localOrderIds.has(order.id));
+    
+    // Combine and sort by order date (local orders take priority)
+    const allOrders = [...localOrders, ...filteredExternalOrders];
     return allOrders.sort((a, b) => 
       new Date(b.orderDate).getTime() - new Date(a.orderDate).getTime()
     );
@@ -228,8 +234,14 @@ export class DatabaseStorage implements IStorage {
     // Get cached external orders by status
     const externalFiltered = this.externalOrdersCache.filter(order => order.status === status);
     
-    // Combine and sort
-    const allOrders = [...localOrders, ...externalFiltered];
+    // Create a Set of local order IDs for efficient lookup
+    const localOrderIds = new Set(localOrders.map(order => order.id));
+    
+    // Filter out external orders that exist locally (avoid duplicates)
+    const filteredExternalOrders = externalFiltered.filter(order => !localOrderIds.has(order.id));
+    
+    // Combine and sort (local orders take priority)
+    const allOrders = [...localOrders, ...filteredExternalOrders];
     return allOrders.sort((a, b) => 
       new Date(b.orderDate).getTime() - new Date(a.orderDate).getTime()
     );
@@ -254,8 +266,14 @@ export class DatabaseStorage implements IStorage {
       order.vaccineName?.toLowerCase().includes(query.toLowerCase())
     );
     
-    // Combine and sort
-    const allResults = [...localResults, ...externalResults];
+    // Create a Set of local order IDs for efficient lookup
+    const localOrderIds = new Set(localResults.map(order => order.id));
+    
+    // Filter out external orders that exist locally (avoid duplicates)
+    const filteredExternalResults = externalResults.filter(order => !localOrderIds.has(order.id));
+    
+    // Combine and sort (local orders take priority)
+    const allResults = [...localResults, ...filteredExternalResults];
     return allResults.sort((a, b) => 
       new Date(b.orderDate).getTime() - new Date(a.orderDate).getTime()
     );
