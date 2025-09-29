@@ -493,7 +493,7 @@ export class DatabaseStorage implements IStorage {
         orderId: entry.orderId,
         scannedNdc: entry.ndc,
         isValid: true,
-        pharmacistId: entry.pharmacistId,
+        pharmacistId: null, // No real pharmacist user required for medication arrival confirmation
         entryMethod: ENTRY_METHOD.MANUAL,
         overrideReason: null // No justification required for medication arrival confirmation
       };
