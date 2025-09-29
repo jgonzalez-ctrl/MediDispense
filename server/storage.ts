@@ -422,19 +422,20 @@ export class DatabaseStorage implements IStorage {
     try {
       console.log("createManualNdcEntry called with:", JSON.stringify(entry, null, 2));
       
-      // 1. Get the order (first try local database, then external cache)
-      let order = await this.getOrder(entry.orderId);
-      console.log("Order lookup result:", order ? "found locally" : "not found locally");
+      // 1. Get the order - force check local database first for scan logs
+      console.log("Checking order in LOCAL database:", entry.orderId);
+      const [localOrder] = await db.select().from(orders).where(eq(orders.id, entry.orderId));
       
+      let order = localOrder;
       if (!order) {
-        // Check if order exists in external cache
-        console.log("Searching in external cache, cache size:", this.externalOrdersCache.length);
+        // Order not in local database, check external cache
+        console.log("Order not in local DB, checking external cache, cache size:", this.externalOrdersCache.length);
         const externalOrder = this.externalOrdersCache.find(o => o.id === entry.orderId);
         console.log("External order found:", externalOrder ? "yes" : "no");
         
         if (externalOrder) {
           // Create the order in local database
-          console.log("Order not found locally, creating from external data:", entry.orderId);
+          console.log("Creating order in local database from external data:", entry.orderId);
           try {
             const insertData: InsertOrder = {
               id: externalOrder.id,
@@ -457,6 +458,8 @@ export class DatabaseStorage implements IStorage {
         } else {
           return { success: false, error: "Order not found in external data or local database" };
         }
+      } else {
+        console.log("Order found in local database");
       }
 
       // 2. Validate NDC format (already validated by Zod schema, but double check)
@@ -496,15 +499,6 @@ export class DatabaseStorage implements IStorage {
         overrideReason: null // No justification required for medication arrival confirmation
       };
 
-      // Verify order exists in database before creating scan log
-      const orderCheck = await db.select().from(orders).where(eq(orders.id, entry.orderId));
-      console.log("Direct database order check:", orderCheck.length > 0 ? "exists" : "not found");
-      
-      if (orderCheck.length === 0) {
-        console.error("Order not found in database despite getOrder returning result");
-        return { success: false, error: "Order verification failed - order does not exist in database" };
-      }
-      
       console.log("Creating scan log with data:", scanLogData);
       const scanLog = await this.createScanLog(scanLogData);
 
