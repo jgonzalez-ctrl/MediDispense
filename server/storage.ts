@@ -508,10 +508,10 @@ export class DatabaseStorage implements IStorage {
         updatedOrder = await this.updateOrderNdc(order.id, entry.ndc);
       }
 
-      // 8. Update order status to in_process if it was pending
-      if (order.status === 'pending') {
-        console.log("Updating order status to in_process");
-        updatedOrder = await this.updateOrderStatus(order.id, 'in_process') || updatedOrder;
+      // 8. Update order status to prepared after confirming medication arrival
+      if (order.status === 'pending' || order.status === 'in_process') {
+        console.log("Updating order status to prepared after medication arrival confirmation");
+        updatedOrder = await this.updateOrderStatus(order.id, 'prepared') || updatedOrder;
       }
 
       console.log("Manual NDC entry completed successfully");
