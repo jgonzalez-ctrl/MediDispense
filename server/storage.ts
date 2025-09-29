@@ -440,33 +440,19 @@ export class DatabaseStorage implements IStorage {
       let stockVerified = false;
       
       if (medication) {
-        // 4. Check stock availability
+        // 4. Check stock availability (informational only)
         const inventoryItems = await this.getInventoryByMedication(medication.id);
         const totalStock = inventoryItems.reduce((sum, item) => sum + (item.currentStock || 0), 0);
         stockVerified = totalStock >= (order.quantity || 1);
-        
-        if (!stockVerified && !entry.overrideReason) {
-          return { 
-            success: false, 
-            error: `Insufficient stock for ${medication.name}. Available: ${totalStock}, Required: ${order.quantity || 1}. Provide override reason to proceed.`,
-            stockVerified: false
-          };
-        }
-      } else if (!entry.overrideReason) {
-        return { 
-          success: false, 
-          error: "NDC not found in medication database. Provide override reason to proceed.",
-          stockVerified: false
-        };
+        console.log(`Stock check for ${medication.name}: Available=${totalStock}, Required=${order.quantity || 1}, Verified=${stockVerified}`);
+      } else {
+        console.log(`NDC ${entry.ndc} not found in medication database - proceeding with confirmation`);
+        stockVerified = false;
       }
 
-      // 5. Check if NDC matches order's expected NDC (if set)
-      if (order.ndc && order.ndc !== entry.ndc && !entry.overrideReason) {
-        return { 
-          success: false, 
-          error: `NDC mismatch. Expected: ${order.ndc}, Entered: ${entry.ndc}. Provide override reason to proceed.`,
-          stockVerified: stockVerified
-        };
+      // 5. Check if NDC matches order's expected NDC (informational only)
+      if (order.ndc && order.ndc !== entry.ndc) {
+        console.log(`NDC mismatch detected: Expected=${order.ndc}, Entered=${entry.ndc} - proceeding with confirmation`);
       }
 
       // 6. Create scan log entry
@@ -476,27 +462,31 @@ export class DatabaseStorage implements IStorage {
         isValid: true,
         pharmacistId: entry.pharmacistId,
         entryMethod: ENTRY_METHOD.MANUAL,
-        overrideReason: entry.overrideReason || null
+        overrideReason: null // No justification required for medication arrival confirmation
       };
 
+      console.log("Creating scan log with data:", scanLogData);
       const scanLog = await this.createScanLog(scanLogData);
 
       // 7. Update order NDC if not set
       let updatedOrder = order;
       if (!order.ndc) {
+        console.log("Updating order NDC to:", entry.ndc);
         updatedOrder = await this.updateOrderNdc(order.id, entry.ndc);
       }
 
       // 8. Update order status to in_process if it was pending
       if (order.status === 'pending') {
+        console.log("Updating order status to in_process");
         updatedOrder = await this.updateOrderStatus(order.id, 'in_process') || updatedOrder;
       }
 
+      console.log("Manual NDC entry completed successfully");
       return { 
         success: true, 
         scanLog, 
         order: updatedOrder, 
-        stockVerified: stockVerified || !!entry.overrideReason 
+        stockVerified: stockVerified
       };
 
     } catch (error) {
