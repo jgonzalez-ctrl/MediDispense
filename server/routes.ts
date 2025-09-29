@@ -307,22 +307,32 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       
       // Get medication by NDC
+      console.log("DISPENSE: Looking for medication with NDC:", ndc);
       const medication = await storage.getMedicationByNdc(ndc);
+      console.log("DISPENSE: Medication found:", medication ? `${medication.name} (${medication.id})` : 'NOT FOUND');
+      
       if (!medication) {
+        console.log("DISPENSE ERROR: Medication not found for NDC:", ndc);
         return res.status(404).json({ error: "Medication not found in inventory" });
       }
       
       // Get inventory records for this medication
+      console.log("DISPENSE: Getting inventory for medication ID:", medication.id);
       const inventoryRecords = await storage.getInventoryByMedication(medication.id);
+      console.log("DISPENSE: Found inventory records:", inventoryRecords.length);
       
       if (inventoryRecords.length === 0) {
+        console.log("DISPENSE ERROR: No inventory records found for medication:", medication.name);
         return res.status(400).json({ error: "No inventory records found for this medication" });
       }
       
       // Filter inventory records with available stock
       const availableInventoryRecords = inventoryRecords.filter(inv => (inv.currentStock || 0) > 0);
+      console.log("DISPENSE: Available inventory records:", availableInventoryRecords.length, 
+                  "of", inventoryRecords.length, "total");
       
       if (availableInventoryRecords.length === 0) {
+        console.log("DISPENSE ERROR: Insufficient stock for medication:", medication.name);
         return res.status(400).json({ 
           error: "Insufficient stock to dispense medication",
           medicationName: medication.name
