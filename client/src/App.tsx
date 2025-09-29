@@ -15,18 +15,26 @@ import Dashboard from "@/pages/Dashboard";
 import Inventory from "@/pages/Inventory";
 import Reports from "@/pages/Reports";
 import NotFound from "@/pages/NotFound";
+import MedicationView from "@/pages/MedicationView";
 import { NotificationCenter, NotificationBadge } from "@/components/NotificationCenter";
+
+function DashboardRoute() {
+  return <Dashboard />;
+}
+
+function SettingsRoute() {
+  return <Dashboard />;
+}
 
 function Router() {
   return (
     <Switch>
-      <Route path="/" component={Dashboard} />
-      <Route path="/orders" component={Dashboard} />
-      <Route path="/scan" component={Dashboard} />
+      <Route path="/" component={DashboardRoute} />
+      {/* Medication-specific routes */}
+      <Route path="/:medication/:status" component={MedicationView} />
       <Route path="/inventory" component={Inventory} />
-      <Route path="/patients" component={Dashboard} />
       <Route path="/reports" component={Reports} />
-      <Route path="/settings" component={Dashboard} />
+      <Route path="/settings" component={SettingsRoute} />
       <Route component={NotFound} />
     </Switch>
   );

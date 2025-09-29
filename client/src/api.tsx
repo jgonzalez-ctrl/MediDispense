@@ -13,6 +13,9 @@ export type ApiOrder = {
   orderDate: string;
   dueDate?: string | null;
   notes?: string | null;
+  appointmentDate?: string | null;
+  comments?: string | null;
+  commentAuthor?: string | null;
 };
 
 // Export shared status values for use in frontend
@@ -160,3 +163,19 @@ export const fetchDispensedMedicationsByDate = (startDate: string, endDate: stri
     totalUnitsDispensed: number;
     uniqueMedications: number;
   }>>(`/api/reports/dispensed-by-date?startDate=${startDate}&endDate=${endDate}`);
+
+// Update appointment date for an order
+export const updateAppointment = (orderId: string, appointmentDate: string | null) =>
+  jfetch<ApiOrder>(`/api/orders/${orderId}/appointment`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ appointmentDate }),
+  });
+
+// Update comments for an order
+export const updateComments = (orderId: string, comments: string, author: string) =>
+  jfetch<ApiOrder>(`/api/orders/${orderId}/comments`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ comments, author }),
+  });

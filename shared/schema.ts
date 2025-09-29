@@ -6,7 +6,8 @@ import { z } from "zod";
 // Shared status enum for consistency across frontend/backend
 export const ORDER_STATUS = {
   PENDING: 'pending',
-  IN_PROCESS: 'in_process', 
+  IN_PROCESS: 'in_process',
+  PREPARED: 'prepared',
   DISPENSED: 'dispensed'
 } as const;
 
@@ -30,6 +31,9 @@ export const orders = pgTable("orders", {
   orderDate: timestamp("order_date").notNull().defaultNow(),
   dueDate: timestamp("due_date"),
   notes: text("notes"),
+  appointmentDate: timestamp("appointment_date"),
+  comments: text("comments"),
+  commentAuthor: text("comment_author"),
 });
 
 // Entry method enum for scan logs

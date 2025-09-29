@@ -536,6 +536,48 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Update appointment date for an order
+  app.patch("/api/orders/:id/appointment", async (req, res) => {
+    try {
+      const { id } = req.params;
+      const { appointmentDate } = req.body;
+      
+      const order = await storage.updateOrderAppointment(id, appointmentDate);
+      
+      if (!order) {
+        return res.status(404).json({ error: "Order not found" });
+      }
+      
+      res.json(order);
+    } catch (error) {
+      console.error("Error updating appointment:", error);
+      res.status(500).json({ error: "Failed to update appointment" });
+    }
+  });
+
+  // Update comments for an order
+  app.patch("/api/orders/:id/comments", async (req, res) => {
+    try {
+      const { id } = req.params;
+      const { comments, author } = req.body;
+      
+      if (!author) {
+        return res.status(400).json({ error: "Author is required" });
+      }
+      
+      const order = await storage.updateOrderComments(id, comments, author);
+      
+      if (!order) {
+        return res.status(404).json({ error: "Order not found" });
+      }
+      
+      res.json(order);
+    } catch (error) {
+      console.error("Error updating comments:", error);
+      res.status(500).json({ error: "Failed to update comments" });
+    }
+  });
+
   // Notification endpoints
   app.get("/api/notifications/low-stock", async (req, res) => {
     try {

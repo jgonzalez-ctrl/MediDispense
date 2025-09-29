@@ -39,6 +39,8 @@ export interface IStorage {
   searchOrders(query: string): Promise<Order[]>;
   createOrder(order: InsertOrder): Promise<Order>;
   updateOrderStatus(id: string, status: string): Promise<Order | undefined>;
+  updateOrderAppointment(id: string, appointmentDate: string | null): Promise<Order | undefined>;
+  updateOrderComments(id: string, comments: string, author: string): Promise<Order | undefined>;
   
   // External sync methods
   syncExternalOrders(): Promise<{ newOrdersCreated: number; totalExternal: number; medicationsCreated: number; inventoryItemsCreated: number }>;
@@ -310,6 +312,36 @@ export class DatabaseStorage implements IStorage {
       if (externalOrder) {
         return { ...externalOrder, status };
       }
+    }
+    
+    return undefined;
+  }
+
+  async updateOrderAppointment(id: string, appointmentDate: string | null): Promise<Order | undefined> {
+    const [localOrder] = await db.select().from(orders).where(eq(orders.id, id));
+    
+    if (localOrder) {
+      const [updatedOrder] = await db
+        .update(orders)
+        .set({ appointmentDate: appointmentDate ? new Date(appointmentDate) : null })
+        .where(eq(orders.id, id))
+        .returning();
+      return updatedOrder || undefined;
+    }
+    
+    return undefined;
+  }
+
+  async updateOrderComments(id: string, comments: string, author: string): Promise<Order | undefined> {
+    const [localOrder] = await db.select().from(orders).where(eq(orders.id, id));
+    
+    if (localOrder) {
+      const [updatedOrder] = await db
+        .update(orders)
+        .set({ comments, commentAuthor: author })
+        .where(eq(orders.id, id))
+        .returning();
+      return updatedOrder || undefined;
     }
     
     return undefined;

@@ -24,7 +24,12 @@ import { fetchOrders, scanNDC, dispense, syncSnowflake, fetchNdcStatistics, ORDE
 
 type Status = ApiOrder['status'];
 
-export default function Dashboard() {
+interface DashboardProps {
+  medicationFilter?: string;
+  statusFilter?: string;
+}
+
+export default function Dashboard({ medicationFilter, statusFilter }: DashboardProps = { medicationFilter: undefined, statusFilter: undefined }) {
   const [selectedOrder, setSelectedOrder] = useState<ApiOrder | null>(null);
   const [isDetailsModalOpen, setIsDetailsModalOpen] = useState(false);
   const [isScannerOpen, setIsScannerOpen] = useState(false);
