@@ -424,9 +424,13 @@ export class DatabaseStorage implements IStorage {
       
       // 1. Get the order (first try local database, then external cache)
       let order = await this.getOrder(entry.orderId);
+      console.log("Order lookup result:", order ? "found locally" : "not found locally");
+      
       if (!order) {
         // Check if order exists in external cache
+        console.log("Searching in external cache, cache size:", this.externalOrdersCache.length);
         const externalOrder = this.externalOrdersCache.find(o => o.id === entry.orderId);
+        console.log("External order found:", externalOrder ? "yes" : "no");
         
         if (externalOrder) {
           // Create the order in local database
@@ -443,6 +447,7 @@ export class DatabaseStorage implements IStorage {
               createdAt: externalOrder.createdAt ? new Date(externalOrder.createdAt) : new Date(),
               createdBy: externalOrder.createdBy || ''
             };
+            console.log("Creating order with data:", insertData);
             order = await this.createOrder(insertData);
             console.log("Successfully created order in local database");
           } catch (createError) {
