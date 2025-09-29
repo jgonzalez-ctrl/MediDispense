@@ -608,7 +608,9 @@ export class DatabaseStorage implements IStorage {
       // 8. Update order status to prepared after confirming medication arrival
       if (order.status === 'pending' || order.status === 'in_process') {
         console.log("Updating order status to prepared after medication arrival confirmation");
-        updatedOrder = await this.updateOrderStatus(order.id, 'prepared') || updatedOrder;
+        const statusUpdateResult = await this.updateOrderStatus(order.id, 'prepared');
+        console.log("Status update result:", statusUpdateResult ? `Success: ${statusUpdateResult.status}` : "Failed: undefined returned");
+        updatedOrder = statusUpdateResult || updatedOrder;
       }
 
       console.log("Manual NDC entry completed successfully");
