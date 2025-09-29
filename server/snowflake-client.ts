@@ -42,6 +42,27 @@ ORDER BY pm.createddatetime DESC
 ORDER BY pm.createddatetime DESC
 `;
 
+// SQL query to check patient medication history in last 3 months
+const SQL_PATIENT_MEDICATION_HISTORY = `
+SELECT
+  pm.patientid                  AS patient_id,
+  pm.createdby                  AS created_by,
+  pm.prescriber                 AS prescriber,
+  pm.medicationname             AS medication_name,
+  pm.administeredexpirationdate AS administered_expiration_date,
+  pm.createddatetime            AS created_datetime
+FROM patientmedication pm
+WHERE pm.dosageform = 'mL'
+   AND (${KEYWORDS.map(k => `pm.medicationname ILIKE '%${k}%'`).join(' OR ')})
+   AND pm.createddatetime >= DATEADD(month, -3, CURRENT_TIMESTAMP())
+   AND pm.patientid = ?
+QUALIFY ROW_NUMBER() OVER (
+  PARTITION BY pm.patientid
+  ORDER BY pm.createddatetime DESC
+) = 1
+ORDER BY pm.createddatetime DESC
+`;
+
 export class SnowflakeClient {
   private connection: snowflake.Connection | null = null;
   private connectingPromise: Promise<snowflake.Connection> | null = null;
@@ -127,6 +148,32 @@ export class SnowflakeClient {
       return rows;
     } catch (error) {
       console.error('Error fetching in-process orders:', error);
+      throw error;
+    }
+  }
+
+  // Fetch patient medication history in last 3 months
+  async fetchPatientMedicationHistory(patientId: string): Promise<any[]> {
+    try {
+      const connection = await this.getConnection();
+      
+      return new Promise((resolve, reject) => {
+        connection.execute({
+          sqlText: SQL_PATIENT_MEDICATION_HISTORY,
+          binds: [patientId],
+          complete: (err, stmt, rows) => {
+            if (err) {
+              console.error('Error fetching patient medication history:', err);
+              reject(err);
+            } else {
+              console.log(`Fetched ${rows?.length || 0} medication history records for patient ${patientId}`);
+              resolve(rows || []);
+            }
+          }
+        });
+      });
+    } catch (error) {
+      console.error('Error fetching patient medication history:', error);
       throw error;
     }
   }

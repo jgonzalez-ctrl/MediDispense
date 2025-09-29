@@ -306,33 +306,46 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ error: "NDC does not match order" });
       }
       
-      // Get medication by NDC
-      console.log("DISPENSE: Looking for medication with NDC:", ndc);
-      const medication = await storage.getMedicationByNdc(ndc);
-      console.log("DISPENSE: Medication found:", medication ? `${medication.name} (${medication.id})` : 'NOT FOUND');
+      // Check patient medication history before dispensing
+      console.log("DISPENSE: Checking patient medication history for patient:", order.patientId);
+      const patientMedicationHistory = await storage.getPatientMedicationHistoryFromSnowflake(order.patientId);
       
+      if (patientMedicationHistory && patientMedicationHistory.length > 0) {
+        console.log("DISPENSE: Found previous medication history for patient:", order.patientId);
+        
+        // Return the medication history for review/NDC assignment
+        return res.status(200).json({
+          requiresReview: true,
+          patientMedicationHistory,
+          message: "Patient has previous medication history in the last 3 months. Review required before dispensing.",
+          orderId: id,
+          currentOrder: {
+            patientId: order.patientId,
+            medicationName: order.vaccineName,
+            ndc: order.ndc,
+            prescriber: order.prescriber,
+            orderDate: order.orderDate
+          }
+        });
+      } else {
+        console.log("DISPENSE: No previous medication history found for patient:", order.patientId);
+      }
+      
+      // Get medication by NDC
+      const medication = await storage.getMedicationByNdc(ndc);
       if (!medication) {
-        console.log("DISPENSE ERROR: Medication not found for NDC:", ndc);
         return res.status(404).json({ error: "Medication not found in inventory" });
       }
       
       // Get inventory records for this medication
-      console.log("DISPENSE: Getting inventory for medication ID:", medication.id);
       const inventoryRecords = await storage.getInventoryByMedication(medication.id);
-      console.log("DISPENSE: Found inventory records:", inventoryRecords.length);
-      
       if (inventoryRecords.length === 0) {
-        console.log("DISPENSE ERROR: No inventory records found for medication:", medication.name);
         return res.status(400).json({ error: "No inventory records found for this medication" });
       }
       
       // Filter inventory records with available stock
       const availableInventoryRecords = inventoryRecords.filter(inv => (inv.currentStock || 0) > 0);
-      console.log("DISPENSE: Available inventory records:", availableInventoryRecords.length, 
-                  "of", inventoryRecords.length, "total");
-      
       if (availableInventoryRecords.length === 0) {
-        console.log("DISPENSE ERROR: Insufficient stock for medication:", medication.name);
         return res.status(400).json({ 
           error: "Insufficient stock to dispense medication",
           medicationName: medication.name
@@ -385,6 +398,120 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.status(500).json({ 
         error: "Failed to dispense medication",
         details: error instanceof Error ? error.message : "Unknown error"
+      });
+    }
+  });
+
+  // Route to dispense after medication history review
+  app.post("/api/orders/:id/dispense-reviewed", async (req, res) => {
+    try {
+      const { id } = req.params;
+      const { ndc, pharmacistId, reviewApproved } = req.body;
+      
+      console.log("DISPENSE REVIEWED REQUEST:", { id, ndc, pharmacistId, reviewApproved });
+      
+      if (!reviewApproved) {
+        return res.status(400).json({ error: "Dispensing was not approved after medication history review" });
+      }
+      
+      if (!ndc) {
+        return res.status(400).json({ error: "NDC is required for dispensing" });
+      }
+      
+      // Get the order
+      const order = await storage.getOrder(id);
+      if (!order) {
+        return res.status(404).json({ error: "Order not found" });
+      }
+      
+      // Validate order is ready for dispensing
+      if (order.status !== 'prepared') {
+        return res.status(400).json({ 
+          error: "Order must be in 'prepared' status to dispense",
+          currentStatus: order.status
+        });
+      }
+      
+      // Validate NDC matches
+      if (order.ndc !== ndc) {
+        return res.status(400).json({ error: "NDC does not match order" });
+      }
+      
+      // Skip medication history check since it was already reviewed
+      // Continue with dispensing logic directly
+      
+      // Get medication by NDC
+      const medication = await storage.getMedicationByNdc(ndc);
+      if (!medication) {
+        return res.status(404).json({ error: "Medication not found in inventory" });
+      }
+      
+      // Get inventory records for this medication
+      const inventoryRecords = await storage.getInventoryByMedication(medication.id);
+      if (inventoryRecords.length === 0) {
+        return res.status(400).json({ error: "No inventory records found for this medication" });
+      }
+      
+      // Filter inventory records with available stock
+      const availableInventoryRecords = inventoryRecords.filter(inv => (inv.currentStock || 0) > 0);
+      if (availableInventoryRecords.length === 0) {
+        return res.status(400).json({ 
+          error: "Insufficient stock to dispense medication",
+          medicationName: medication.name
+        });
+      }
+      
+      // Prioritize inventory selection: highest stock level, then alphabetical by location
+      const selectedInventory = availableInventoryRecords.sort((a, b) => {
+        const stockDiff = (b.currentStock || 0) - (a.currentStock || 0);
+        if (stockDiff !== 0) return stockDiff;
+        return (a.location || '').localeCompare(b.location || '');
+      })[0];
+      
+      // Calculate quantity to dispense (each refill = 1 vaccine unit)
+      const quantityToDispense = Math.min(order.quantity || 1, order.refills || 1);
+      
+      // Process inventory movement and update stock
+      const result = await storage.processInventoryMovement(
+        selectedInventory.id,
+        -quantityToDispense, // Negative for dispensing
+        'dispense',
+        pharmacistId || undefined,
+        `Dispensed to patient ${order.patientId} - Order ${order.id} (after medication history review)`
+      );
+      
+      // Update order status to dispensed
+      const updatedOrder = await storage.updateOrderStatus(id, 'dispensed');
+      
+      console.log("DISPENSE REVIEWED COMPLETED:", { 
+        orderId: id, 
+        medicationId: medication.id, 
+        quantityDispensed: quantityToDispense,
+        newStock: result.inventory.currentStock
+      });
+      
+      res.status(200).json({
+        success: true,
+        order: updatedOrder,
+        medication: {
+          id: medication.id,
+          name: medication.name,
+          ndc: medication.ndc
+        },
+        inventory: {
+          id: result.inventory.id,
+          location: result.inventory.location,
+          newStock: result.inventory.currentStock,
+          quantityDispensed: quantityToDispense
+        },
+        movement: result.movement
+      });
+      
+    } catch (error) {
+      console.error('Error dispensing medication after review:', error);
+      res.status(500).json({ 
+        error: "Internal server error during dispensing",
+        details: error instanceof Error ? error.message : 'Unknown error'
       });
     }
   });

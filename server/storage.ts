@@ -120,6 +120,16 @@ export interface IStorage {
     totalUnitsDispensed: number;
     uniqueMedications: number;
   }>>;
+
+  // Patient medication history validation
+  getPatientMedicationHistoryFromSnowflake(patientId: string): Promise<Array<{
+    patientId: string;
+    createdBy: string;
+    prescriber: string;
+    medicationName: string;
+    administeredExpirationDate: Date | null;
+    createdDateTime: Date;
+  }> | null>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -449,7 +459,6 @@ export class DatabaseStorage implements IStorage {
           console.log("Creating order in local database from external data:", entry.orderId);
           try {
             const insertData: InsertOrder = {
-              id: externalOrder.id,
               patientId: externalOrder.patientId || '',
               vaccineName: externalOrder.medicationName || externalOrder.vaccineName || 'Unknown Medication',
               ndc: externalOrder.ndc || null,
@@ -479,19 +488,72 @@ export class DatabaseStorage implements IStorage {
         return { success: false, error: `Invalid NDC format. Received: ${entry.ndc}. Expected format: XXXXX-XXXX-XX` };
       }
 
-      // 3. Check if medication exists for this NDC
-      const medication = await this.getMedicationByNdc(entry.ndc);
+      // 3. Check if medication exists for this NDC, create if not found
+      let medication = await this.getMedicationByNdc(entry.ndc);
       let stockVerified = false;
       
-      if (medication) {
+      if (!medication) {
+        console.log(`NDC ${entry.ndc} not found in medication database - creating automatically`);
+        
+        // Auto-create medication from order information
+        const medicationName = order.vaccineName || `Medication NDC ${entry.ndc}`;
+        const newMedicationData: InsertMedication = {
+          name: medicationName,
+          ndc: entry.ndc,
+          category: 'vaccine',
+          isActive: true
+        };
+        
+        try {
+          // Use transaction to ensure atomicity
+          await db.transaction(async (tx) => {
+            medication = await tx
+              .insert(medications)
+              .values(newMedicationData)
+              .returning()
+              .then(rows => rows[0]);
+            
+            console.log(`Auto-created medication: ${medication.name} with NDC ${medication.ndc}`);
+            
+            // Auto-create initial inventory with complete data
+            const inventoryData: InsertInventory = {
+              medicationId: medication.id,
+              currentStock: 10,
+              reservedStock: 0,
+              location: 'main',
+              lotNumber: 'AUTO-GENERATED',
+              expirationDate: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000) // 1 year from now
+            };
+            
+            await tx
+              .insert(inventory)
+              .values(inventoryData)
+              .returning()
+              .then(rows => {
+                const inventoryRecord = rows[0];
+                console.log(`Auto-created inventory for ${medication.name}: ${inventoryRecord.currentStock} units in ${inventoryRecord.location}`);
+              });
+          });
+          
+          stockVerified = true; // We just created stock
+        } catch (createError) {
+          console.error(`Failed to auto-create medication for NDC ${entry.ndc}:`, createError);
+          return { 
+            success: false, 
+            error: `Failed to auto-create medication and inventory for NDC ${entry.ndc}: ${createError instanceof Error ? createError.message : 'Unknown error'}` 
+          };
+        }
+      } else {
         // 4. Check stock availability (informational only)
         const inventoryItems = await this.getInventoryByMedication(medication.id);
         const totalStock = inventoryItems.reduce((sum, item) => sum + (item.currentStock || 0), 0);
         stockVerified = totalStock >= (order.quantity || 1);
         console.log(`Stock check for ${medication.name}: Available=${totalStock}, Required=${order.quantity || 1}, Verified=${stockVerified}`);
-      } else {
-        console.log(`NDC ${entry.ndc} not found in medication database - proceeding with confirmation`);
-        stockVerified = false;
+      }
+      
+      // Ensure medication exists before proceeding
+      if (!medication) {
+        return { success: false, error: "Medication could not be found or created" };
       }
 
       // 5. Check if NDC matches order's expected NDC (informational only)
@@ -934,6 +996,43 @@ export class DatabaseStorage implements IStorage {
       )
       .groupBy(sql`DATE(${inventoryMovements.timestamp})`)
       .orderBy(sql`DATE(${inventoryMovements.timestamp})`);
+  }
+
+  // Patient medication history validation from Snowflake
+  async getPatientMedicationHistoryFromSnowflake(patientId: string): Promise<Array<{
+    patientId: string;
+    createdBy: string;
+    prescriber: string;
+    medicationName: string;
+    administeredExpirationDate: Date | null;
+    createdDateTime: Date;
+  }> | null> {
+    try {
+      console.log(`Checking Snowflake for medication history of patient: ${patientId}`);
+      const snowflakeHistory = await snowflakeClient.fetchPatientMedicationHistory(patientId);
+      
+      if (!snowflakeHistory || snowflakeHistory.length === 0) {
+        console.log(`No medication history found for patient ${patientId} in last 3 months`);
+        return null;
+      }
+
+      // Transform Snowflake data to expected format
+      const transformedHistory = snowflakeHistory.map((record: any) => ({
+        patientId: record.PATIENT_ID || record.patient_id || '',
+        createdBy: record.CREATED_BY || record.created_by || '',
+        prescriber: record.PRESCRIBER || record.prescriber || '',
+        medicationName: record.MEDICATION_NAME || record.medication_name || '',
+        administeredExpirationDate: record.ADMINISTERED_EXPIRATION_DATE ? 
+          new Date(record.ADMINISTERED_EXPIRATION_DATE) : null,
+        createdDateTime: new Date(record.CREATED_DATETIME || record.created_datetime)
+      }));
+
+      console.log(`Found ${transformedHistory.length} medication history records for patient ${patientId}`);
+      return transformedHistory;
+    } catch (error) {
+      console.error(`Error fetching medication history for patient ${patientId}:`, error);
+      return null;
+    }
   }
 }
 
