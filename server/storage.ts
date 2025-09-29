@@ -483,6 +483,7 @@ export class DatabaseStorage implements IStorage {
           console.log("Creating order in local database from external data:", entry.orderId);
           try {
             const insertData: InsertOrder = {
+              id: externalOrder.id, // Preserve the original Snowflake ID
               patientId: externalOrder.patientId || '',
               vaccineName: externalOrder.medicationName || externalOrder.vaccineName || 'Unknown Medication',
               ndc: externalOrder.ndc || null,
