@@ -440,13 +440,12 @@ export class DatabaseStorage implements IStorage {
             const insertData: InsertOrder = {
               id: externalOrder.id,
               patientId: externalOrder.patientId || '',
-              medicationName: externalOrder.medicationName || externalOrder.vaccineName || 'Unknown Medication',
+              vaccineName: externalOrder.medicationName || externalOrder.vaccineName || 'Unknown Medication',
               ndc: externalOrder.ndc || null,
               quantity: externalOrder.quantity || 1,
+              refills: 1,
               prescriber: externalOrder.prescriber || '',
-              status: externalOrder.status || 'pending',
-              createdAt: externalOrder.createdAt ? new Date(externalOrder.createdAt) : new Date(),
-              createdBy: externalOrder.createdBy || ''
+              status: externalOrder.status || 'pending'
             };
             console.log("Creating order with data:", insertData);
             order = await this.createOrder(insertData);
