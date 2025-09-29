@@ -191,11 +191,22 @@ export class DatabaseStorage implements IStorage {
   async getOrder(id: string): Promise<Order | undefined> {
     // Check if it's an external order (starts with 'sf-')
     if (id.startsWith('sf-')) {
-      // Use cached external orders
-      return this.externalOrdersCache.find(order => order.id === id);
+      // First check local database (priority for orders that have been processed locally)
+      const [localOrder] = await db.select().from(orders).where(eq(orders.id, id));
+      if (localOrder) {
+        console.log("Found order in LOCAL database:", localOrder.id, "status:", localOrder.status);
+        return localOrder;
+      }
+      
+      // If not found locally, check cached external orders
+      const externalOrder = this.externalOrdersCache.find(order => order.id === id);
+      if (externalOrder) {
+        console.log("Found order in EXTERNAL cache:", externalOrder.id, "status:", externalOrder.status);
+      }
+      return externalOrder;
     }
     
-    // Get local order
+    // Get local order for non-external IDs
     const [order] = await db.select().from(orders).where(eq(orders.id, id));
     return order || undefined;
   }
