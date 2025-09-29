@@ -288,25 +288,31 @@ export class DatabaseStorage implements IStorage {
   }
 
   async updateOrderStatus(id: string, status: string): Promise<Order | undefined> {
-    // Check if it's an external order (starts with 'sf-')
+    // First check if order exists in local database (regardless of ID format)
+    const [localOrder] = await db.select().from(orders).where(eq(orders.id, id));
+    
+    if (localOrder) {
+      // Update local order in database
+      const [updatedOrder] = await db
+        .update(orders)
+        .set({ status })
+        .where(eq(orders.id, id))
+        .returning();
+      return updatedOrder || undefined;
+    }
+    
+    // If not in local database and it's an external order (starts with 'sf-')
     if (id.startsWith('sf-')) {
-      // For external orders, we can't update the source system
+      // For pure external orders, we can't update the source system
       // Return a virtual updated order for UI purposes
       const externalOrders = await this.getExternalOrders();
       const externalOrder = externalOrders.find(order => order.id === id);
       if (externalOrder) {
         return { ...externalOrder, status };
       }
-      return undefined;
     }
     
-    // Update local orders normally
-    const [order] = await db
-      .update(orders)
-      .set({ status })
-      .where(eq(orders.id, id))
-      .returning();
-    return order || undefined;
+    return undefined;
   }
   
   // External sync methods
