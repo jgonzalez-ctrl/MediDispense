@@ -140,9 +140,16 @@ export default function Dashboard({ medicationFilter, statusFilter }: DashboardP
         new Date(o.orderDate) <= dateRange.end
       );
       
-      return matchesSearch && matchesDate;
+      // Medication filter (from route params)
+      const matchesMedication = !medicationFilter || 
+        (o.vaccineName || "").toLowerCase().includes(medicationFilter.toLowerCase());
+      
+      // Status filter (from route params)
+      const matchesStatus = !statusFilter || o.status === statusFilter;
+      
+      return matchesSearch && matchesDate && matchesMedication && matchesStatus;
     });
-  }, [orders, searchQuery, dateFilter]);
+  }, [orders, searchQuery, dateFilter, medicationFilter, statusFilter]);
 
   // ---------- HANDLERS ----------
   const handleSearch = useCallback((query: string) => {
