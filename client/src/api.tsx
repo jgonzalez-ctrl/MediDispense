@@ -4,18 +4,29 @@ import { ORDER_STATUS, type OrderStatus } from '@shared/schema';
 export type ApiOrder = {
   id: string;
   patientId: string;
+  lastName?: string | null;
+  firstName?: string | null;
+  dob?: string | null;
+  sex?: string | null;
+  address?: string | null;
   vaccineName: string;
   ndc?: string | null;
   quantity: number;
   refills: number;
   status: OrderStatus;
   prescriber?: string | null;
+  medCreatedBy?: string | null;
   orderDate: string;
   dueDate?: string | null;
   notes?: string | null;
   appointmentDate?: string | null;
   comments?: string | null;
   commentAuthor?: string | null;
+  insurancePrimary?: string | null;
+  insuranceSecondary?: string | null;
+  lastVisitDate?: string | null;
+  lastVisitBilledName?: string | null;
+  lastAppointmentId?: string | null;
 };
 
 // Export shared status values for use in frontend

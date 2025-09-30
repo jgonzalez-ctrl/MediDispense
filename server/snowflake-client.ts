@@ -6,19 +6,114 @@ const KEYWORDS = ["Apretude", "Cabenuva", "Yeztugo", "Sunlenca"];
 
 // SQL query for pending orders from doctors
 const SQL_PENDING = `
+WITH meds AS (
+  SELECT
+    pm.patientid,
+    pm.createddatetime,
+    pm.createdby,
+    pm.prescriber,
+    pm.medicationname,
+    pm.administeredexpirationdate,
+    pm.numberofrefillsprescribed
+  FROM patientmedication pm
+  WHERE pm.numberofrefillsprescribed IS NOT NULL
+    AND (${KEYWORDS.map(k => `pm.medicationname ILIKE '%${k}%'`).join(' OR ')})
+    AND pm.PHARMACYNAME IS NULL
+),
+meds_one AS (
+  SELECT
+    m.*,
+    ROW_NUMBER() OVER (
+      PARTITION BY m.patientid
+      ORDER BY m.createddatetime DESC
+    ) AS rn
+  FROM meds m
+),
+appts_raw AS (
+  SELECT
+    a.appointmentid,
+    a.patientid,
+    a.schedulingproviderid AS providerid,
+    DATE(a.appointmentdate) AS visit_date,
+    a.appointmentdate
+  FROM appointment a
+  WHERE a.appointmentcancelleddatetime IS NULL
+),
+appts_dedup AS (
+  SELECT *
+  FROM (
+    SELECT
+      ap.*,
+      ROW_NUMBER() OVER (
+        PARTITION BY ap.patientid, ap.visit_date, ap.providerid
+        ORDER BY ap.appointmentdate DESC, ap.appointmentid DESC
+      ) AS rn
+    FROM appts_raw ap
+  )
+  WHERE rn = 1
+),
+appts_latest AS (
+  SELECT *
+  FROM (
+    SELECT
+      d.*,
+      ROW_NUMBER() OVER (
+        PARTITION BY d.patientid
+        ORDER BY d.appointmentdate DESC, d.appointmentid DESC
+      ) AS rn2
+    FROM appts_dedup d
+  )
+  WHERE rn2 = 1
+),
+ins AS (
+  SELECT
+    x.patientid,
+    MAX(CASE WHEN x.rn = 1 THEN u.name END) AS insurance_primary,
+    MAX(CASE WHEN x.rn = 2 THEN u.name END) AS insurance_secondary
+  FROM (
+    SELECT
+      pi.patientid,
+      pi.insurancepackageid,
+      ROW_NUMBER() OVER (
+        PARTITION BY pi.patientid
+        ORDER BY pi.insurancepackageid
+      ) AS rn
+    FROM PATIENTINSURANCE pi
+    WHERE pi.cancellationdate IS NULL
+  ) x
+  LEFT JOIN INSURANCEPACKAGE u
+    ON u.insurancepackageid = x.insurancepackageid
+  GROUP BY x.patientid
+)
 SELECT
-patientid,
-createddatetime,
-createdby,
-prescriber,
-medicationname,
-administeredexpirationdate,
-numberofrefillsprescribed
-FROM patientmedication
-WHERE numberofrefillsprescribed IS NOT NULL
-AND (${KEYWORDS.map(k => `medicationname ILIKE '%${k}%'`).join(' OR ')})
-AND pharmacyname IS NULL
-ORDER BY createddatetime DESC
+  p.patientid AS id,
+  p.lastname,
+  p.firstname,
+  p.dob,
+  p.sex,
+  p.address,
+  m.createddatetime        AS med_createddatetime,
+  m.createdby              AS med_createdby,
+  m.prescriber,
+  m.medicationname,
+  m.administeredexpirationdate,
+  m.numberofrefillsprescribed,
+  ins.insurance_primary,
+  ins.insurance_secondary,
+  l.visit_date             AS last_visit_date,
+  s.billedname             AS last_visit_billedname,
+  l.appointmentid          AS last_appointmentid
+FROM meds_one m
+JOIN PATIENT p
+  ON p.patientid = m.patientid
+LEFT JOIN ins
+  ON ins.patientid = m.patientid
+LEFT JOIN appts_latest l
+  ON l.patientid = m.patientid
+LEFT JOIN provider s
+  ON s.providerid = l.providerid
+WHERE m.rn = 1
+ORDER BY m.createddatetime DESC
 `;
 
 // SQL query for in-process orders from doctors
@@ -180,18 +275,31 @@ export class SnowflakeClient {
 
   // Transform Snowflake data to our local Order schema
   transformToLocalOrder(snowflakeRow: any, status: string = ORDER_STATUS.PENDING): any {
-    // Support both legacy (PATIENTID) and new (PATIENT_ID) field names
-    const patientId = snowflakeRow.PATIENT_ID || snowflakeRow.PATIENTID || snowflakeRow.patient_id || 'unknown';
-    const createdDate = snowflakeRow.CREATED_DATETIME || snowflakeRow.CREATEDDATETIME || snowflakeRow.created_datetime;
-    const medicationName = snowflakeRow.MEDICATION_NAME || snowflakeRow.MEDICATIONNAME || snowflakeRow.medication_name || 'unknown';
+    // Support both legacy and new field names from new query
+    const patientId = snowflakeRow.ID || snowflakeRow.PATIENT_ID || snowflakeRow.PATIENTID || snowflakeRow.patient_id || snowflakeRow.id || 'unknown';
+    const createdDate = snowflakeRow.MED_CREATEDDATETIME || snowflakeRow.CREATED_DATETIME || snowflakeRow.CREATEDDATETIME || snowflakeRow.created_datetime || snowflakeRow.med_createddatetime;
+    const medicationName = snowflakeRow.MEDICATIONNAME || snowflakeRow.MEDICATION_NAME || snowflakeRow.medication_name || snowflakeRow.medicationname || 'unknown';
     const prescriber = snowflakeRow.PRESCRIBER || snowflakeRow.prescriber || 'External Provider';
-    const createdBy = snowflakeRow.CREATED_BY || snowflakeRow.CREATEDBY || snowflakeRow.created_by || '';
-    const expirationDate = snowflakeRow.ADMINISTERED_EXPIRATION_DATE || 
-                          snowflakeRow.ADMINISTEREDEXPIRATIONDATE || 
-                          snowflakeRow.administered_expiration_date;
+    const createdBy = snowflakeRow.MED_CREATEDBY || snowflakeRow.CREATED_BY || snowflakeRow.CREATEDBY || snowflakeRow.created_by || snowflakeRow.med_createdby || '';
+    const expirationDate = snowflakeRow.ADMINISTEREDEXPIRATIONDATE || 
+                          snowflakeRow.ADMINISTERED_EXPIRATION_DATE || 
+                          snowflakeRow.administered_expiration_date ||
+                          snowflakeRow.administeredexpirationdate;
     const refillCount = snowflakeRow.NUMBEROFREFILLSPRESCRIBED || 
                        snowflakeRow.numberofrefillsprescribed || 
-                       1; // Default to 1 if not available
+                       1;
+    
+    // New fields from updated query
+    const lastName = snowflakeRow.LASTNAME || snowflakeRow.lastname || '';
+    const firstName = snowflakeRow.FIRSTNAME || snowflakeRow.firstname || '';
+    const dob = snowflakeRow.DOB || snowflakeRow.dob;
+    const sex = snowflakeRow.SEX || snowflakeRow.sex || '';
+    const address = snowflakeRow.ADDRESS || snowflakeRow.address || '';
+    const insurancePrimary = snowflakeRow.INSURANCE_PRIMARY || snowflakeRow.insurance_primary || '';
+    const insuranceSecondary = snowflakeRow.INSURANCE_SECONDARY || snowflakeRow.insurance_secondary || '';
+    const lastVisitDate = snowflakeRow.LAST_VISIT_DATE || snowflakeRow.last_visit_date;
+    const lastVisitBilledName = snowflakeRow.LAST_VISIT_BILLEDNAME || snowflakeRow.last_visit_billedname || '';
+    const lastAppointmentId = snowflakeRow.LAST_APPOINTMENTID || snowflakeRow.last_appointmentid || '';
     
     // Create more unique deterministic ID by combining multiple fields
     const timestamp = createdDate ? new Date(createdDate).getTime() : 0;
@@ -221,15 +329,26 @@ export class SnowflakeClient {
       return {
         id: uniqueId,
         patientId: String(patientId),
+        lastName: lastName,
+        firstName: firstName,
+        dob: dob ? new Date(dob) : null,
+        sex: sex,
+        address: address,
         vaccineName: medicationName,
-        ndc: null, // NDC debe estar vacío para asignación manual via escáner
+        ndc: null,
         quantity: 1,
-        refills: Math.max(1, parseInt(refillCount) || 1), // Use real refills from Snowflake
+        refills: Math.max(1, parseInt(refillCount) || 1),
         status: status,
         prescriber: prescriber,
+        medCreatedBy: createdBy,
         orderDate: createdDate ? new Date(createdDate) : new Date(0),
         dueDate: expirationDate ? new Date(expirationDate) : null,
         notes: `Orden externa desde Snowflake - Medicamento: ${medicationName}`,
+        insurancePrimary: insurancePrimary,
+        insuranceSecondary: insuranceSecondary,
+        lastVisitDate: lastVisitDate ? new Date(lastVisitDate) : null,
+        lastVisitBilledName: lastVisitBilledName,
+        lastAppointmentId: lastAppointmentId,
         isExternal: true
       };
     }
@@ -253,19 +372,29 @@ export class SnowflakeClient {
     const deterministicId = `sf-${safePatientId}-${safeMedicationId}-${safeCreatedBy}-${Math.abs(uniqueHash)}-${timestamp}`;
     
     return {
-      // Use deterministic ID to maintain identity across fetches
       id: deterministicId,
       patientId: String(patientId),
+      lastName: lastName,
+      firstName: firstName,
+      dob: dob ? new Date(dob) : null,
+      sex: sex,
+      address: address,
       vaccineName: medicationName,
-      ndc: null, // NDC debe estar vacío para asignación manual via escáner
-      quantity: 1, // Default for vaccines
-      refills: Math.max(1, parseInt(refillCount) || 1), // Use real refills from Snowflake
+      ndc: null,
+      quantity: 1,
+      refills: Math.max(1, parseInt(refillCount) || 1),
       status: status,
       prescriber: prescriber,
+      medCreatedBy: createdBy,
       orderDate: createdDate ? new Date(createdDate) : new Date(0),
       dueDate: expirationDate ? new Date(expirationDate) : null,
       notes: `Orden externa desde Snowflake - Medicamento: ${medicationName}`,
-      isExternal: true // Flag to identify external orders
+      insurancePrimary: insurancePrimary,
+      insuranceSecondary: insuranceSecondary,
+      lastVisitDate: lastVisitDate ? new Date(lastVisitDate) : null,
+      lastVisitBilledName: lastVisitBilledName,
+      lastAppointmentId: lastAppointmentId,
+      isExternal: true
     };
   }
 

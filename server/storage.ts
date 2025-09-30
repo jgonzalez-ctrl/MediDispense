@@ -564,15 +564,26 @@ export class DatabaseStorage implements IStorage {
           // Create the order in local database
           console.log("Creating order in local database from external data:", entry.orderId);
           try {
-            const insertData: InsertOrder = {
-              id: externalOrder.id, // Preserve the original Snowflake ID
+            const insertData = {
+              id: externalOrder.id,
               patientId: externalOrder.patientId || '',
-              vaccineName: externalOrder.medicationName || externalOrder.vaccineName || 'Unknown Medication',
+              lastName: externalOrder.lastName || null,
+              firstName: externalOrder.firstName || null,
+              dob: externalOrder.dob || null,
+              sex: externalOrder.sex || null,
+              address: externalOrder.address || null,
+              vaccineName: externalOrder.vaccineName || 'Unknown Medication',
               ndc: externalOrder.ndc || null,
               quantity: externalOrder.quantity || 1,
-              refills: 1,
+              refills: externalOrder.refills || 1,
               prescriber: externalOrder.prescriber || '',
-              status: externalOrder.status || 'pending'
+              medCreatedBy: externalOrder.medCreatedBy || null,
+              status: externalOrder.status || 'pending',
+              insurancePrimary: externalOrder.insurancePrimary || null,
+              insuranceSecondary: externalOrder.insuranceSecondary || null,
+              lastVisitDate: externalOrder.lastVisitDate || null,
+              lastVisitBilledName: externalOrder.lastVisitBilledName || null,
+              lastAppointmentId: externalOrder.lastAppointmentId || null,
             };
             console.log("Creating order with data:", insertData);
             order = await this.createOrder(insertData);

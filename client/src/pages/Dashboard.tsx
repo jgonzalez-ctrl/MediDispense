@@ -428,6 +428,7 @@ export default function Dashboard({ medicationFilter, statusFilter }: DashboardP
                   <th className="text-left p-3">Refills</th>
                   <th className="text-left p-3">Created</th>
                   <th className="text-left p-3">Prescriber</th>
+                  <th className="text-left p-3">Insurance</th>
                   <th className="text-left p-3">NDC</th>
                   <th className="text-left p-3">Status</th>
                   <th className="text-left p-3">Actions</th>
@@ -453,6 +454,16 @@ export default function Dashboard({ medicationFilter, statusFilter }: DashboardP
                     </td>
                     <td className="p-3">{new Date(o.orderDate).toLocaleString()}</td>
                     <td className="p-3">{o.prescriber || ''}</td>
+                    <td className="p-3">
+                      {o.insurancePrimary ? (
+                        <div className="text-sm">
+                          <div className="font-medium">{o.insurancePrimary}</div>
+                          {o.insuranceSecondary && (
+                            <div className="text-muted-foreground text-xs">{o.insuranceSecondary}</div>
+                          )}
+                        </div>
+                      ) : '—'}
+                    </td>
                     <td className="p-3">{o.ndc || '—'}</td>
                     <td className="p-3">
                       <Badge variant={statusBadgeClass ? 'default' : 'secondary'} className={statusBadgeClass}>
@@ -494,7 +505,7 @@ export default function Dashboard({ medicationFilter, statusFilter }: DashboardP
                 })}
                 {filteredOrders.length === 0 && (
                   <tr>
-                    <td colSpan={8} className="p-8 text-center">
+                    <td colSpan={9} className="p-8 text-center">
                       <div className="flex flex-col items-center gap-4">
                         <Package className="h-12 w-12 text-muted-foreground" />
                         <div>
