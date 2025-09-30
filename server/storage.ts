@@ -23,12 +23,14 @@ import {
 import { db } from "./db";
 import { eq, like, and, desc, or, sql, gte, lte, count, sum, max, countDistinct } from "drizzle-orm";
 import { snowflakeClient } from "./snowflake-client";
+import bcrypt from "bcryptjs";
 
 export interface IStorage {
   // User methods
   getUser(id: string): Promise<User | undefined>;
   getUserByUsername(username: string): Promise<User | undefined>;
   createUser(user: InsertUser): Promise<User>;
+  validateCredentials(username: string, password: string): Promise<User | null>;
   
   // Order methods - Local + External hybrid
   getOrders(): Promise<Order[]>;
@@ -151,10 +153,29 @@ export class DatabaseStorage implements IStorage {
   }
 
   async createUser(insertUser: InsertUser): Promise<User> {
+    // Hash password before storing
+    const hashedPassword = await bcrypt.hash(insertUser.password, 10);
     const [user] = await db
       .insert(users)
-      .values(insertUser)
+      .values({
+        ...insertUser,
+        password: hashedPassword,
+      })
       .returning();
+    return user;
+  }
+
+  async validateCredentials(username: string, password: string): Promise<User | null> {
+    const user = await this.getUserByUsername(username);
+    if (!user || !user.isActive) {
+      return null;
+    }
+    
+    const isValid = await bcrypt.compare(password, user.password);
+    if (!isValid) {
+      return null;
+    }
+    
     return user;
   }
 

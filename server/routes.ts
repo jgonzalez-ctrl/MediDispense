@@ -7,9 +7,16 @@ import {
   insertMedicationSchema,
   insertInventorySchema,
   insertInventoryMovementSchema,
-  manualNdcEntrySchema
+  manualNdcEntrySchema,
+  insertUserSchema
 } from "@shared/schema";
 import { z } from "zod";
+
+// Auth schemas
+const loginSchema = z.object({
+  username: z.string().min(1, "Username is required"),
+  password: z.string().min(1, "Password is required"),
+});
 
 export async function registerRoutes(app: Express): Promise<Server> {
   // Health check endpoint
@@ -30,6 +37,111 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // ==================== AUTH ENDPOINTS ====================
+  
+  // Login
+  app.post("/api/auth/login", async (req, res) => {
+    try {
+      const { username, password } = loginSchema.parse(req.body);
+      
+      const user = await storage.validateCredentials(username, password);
+      
+      if (!user) {
+        return res.status(401).json({ error: "Invalid credentials" });
+      }
+      
+      // Regenerate session to prevent session fixation attacks
+      req.session.regenerate((err) => {
+        if (err) {
+          console.error("Session regeneration error:", err);
+          return res.status(500).json({ error: "Login failed" });
+        }
+        
+        // Store user in new session
+        req.session.userId = user.id;
+        req.session.userRole = user.role;
+        
+        // Don't send password back to client
+        const { password: _, ...userWithoutPassword } = user;
+        
+        res.json({ user: userWithoutPassword });
+      });
+    } catch (error) {
+      console.error("Login error:", error);
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: "Invalid request data", details: error.errors });
+      }
+      res.status(500).json({ error: "Login failed" });
+    }
+  });
+  
+  // Logout
+  app.post("/api/auth/logout", async (req, res) => {
+    req.session.destroy((err) => {
+      if (err) {
+        return res.status(500).json({ error: "Logout failed" });
+      }
+      // Clear the session cookie on the client
+      res.clearCookie("connect.sid");
+      res.json({ success: true });
+    });
+  });
+  
+  // Get current user
+  app.get("/api/auth/me", async (req, res) => {
+    try {
+      if (!req.session.userId) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+      
+      const user = await storage.getUser(req.session.userId);
+      
+      if (!user || !user.isActive) {
+        req.session.destroy(() => {});
+        return res.status(401).json({ error: "User not found or inactive" });
+      }
+      
+      // Don't send password back to client
+      const { password: _, ...userWithoutPassword } = user;
+      
+      res.json({ user: userWithoutPassword });
+    } catch (error) {
+      console.error("Get current user error:", error);
+      res.status(500).json({ error: "Failed to get user" });
+    }
+  });
+  
+  // Register new user (admin only)
+  app.post("/api/auth/register", async (req, res) => {
+    try {
+      // Check if user is authenticated and is admin/manager
+      if (!req.session.userId) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+      
+      const currentUser = await storage.getUser(req.session.userId);
+      if (!currentUser || !['admin', 'manager'].includes(currentUser.role)) {
+        return res.status(403).json({ error: "Unauthorized - admin/manager access required" });
+      }
+      
+      const userData = insertUserSchema.parse(req.body);
+      const newUser = await storage.createUser(userData);
+      
+      // Don't send password back to client
+      const { password: _, ...userWithoutPassword } = newUser;
+      
+      res.status(201).json({ user: userWithoutPassword });
+    } catch (error) {
+      console.error("Register error:", error);
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: "Invalid request data", details: error.errors });
+      }
+      res.status(500).json({ error: "Registration failed" });
+    }
+  });
+
+  // ==================== ORDER ENDPOINTS ====================
+  
   // Get all orders (hybrid: local + external Snowflake)
   app.get("/api/orders", async (req, res) => {
     try {
