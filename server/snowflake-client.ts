@@ -295,7 +295,7 @@ export class SnowflakeClient {
     const dob = snowflakeRow.DOB || snowflakeRow.dob;
     const sex = snowflakeRow.SEX || snowflakeRow.sex || '';
     const address = snowflakeRow.ADDRESS || snowflakeRow.address || '';
-    const insurancePrimary = snowflakeRow.INSURANCE_PRIMARY || snowflakeRow.insurance_primary || '';
+    const insurancePrimary = snowflakeRow.INSURANCE_PRIMARY || snowflakeRow.insurance_primary || 'BLISS CARES PROGRAM';
     const insuranceSecondary = snowflakeRow.INSURANCE_SECONDARY || snowflakeRow.insurance_secondary || '';
     const lastVisitDate = snowflakeRow.LAST_VISIT_DATE || snowflakeRow.last_visit_date;
     const lastVisitBilledName = snowflakeRow.LAST_VISIT_BILLEDNAME || snowflakeRow.last_visit_billedname || '';
