@@ -435,16 +435,16 @@ export default function Dashboard({ medicationFilter, statusFilter }: DashboardP
               </thead>
               <tbody>
                 {filteredOrders.map((o) => {
-                  const bgColor = o.comments 
-                    ? 'bg-red-50 dark:bg-red-950/20' 
+                  const statusBadgeClass = o.comments 
+                    ? 'bg-red-500 text-white hover:bg-red-600' 
                     : o.appointmentDate 
-                    ? 'bg-green-50 dark:bg-green-950/20' 
+                    ? 'bg-green-500 text-white hover:bg-green-600' 
                     : '';
                   
                   return (
                   <tr 
                     key={o.id} 
-                    className={`border-b ${bgColor}`}
+                    className="border-b"
                   >
                     <td className="p-3 font-mono text-sm">{o.patientId}</td>
                     <td className="p-3">{o.vaccineName}</td>
@@ -455,7 +455,9 @@ export default function Dashboard({ medicationFilter, statusFilter }: DashboardP
                     <td className="p-3">{o.prescriber || ''}</td>
                     <td className="p-3">{o.ndc || '—'}</td>
                     <td className="p-3">
-                      <Badge variant="secondary">{o.status}</Badge>
+                      <Badge variant={statusBadgeClass ? 'default' : 'secondary'} className={statusBadgeClass}>
+                        {o.status}
+                      </Badge>
                     </td>
                     <td className="p-3">
                       <div className="flex gap-2 items-center">
