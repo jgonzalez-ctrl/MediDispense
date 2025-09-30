@@ -18,7 +18,7 @@ export const CAPABILITIES = {
   },
   // Nurse: set dispense dates
   [USER_ROLE.NURSE]: {
-    viewOrders: ['pending', 'in_process', 'prepared', 'dispensed'],
+    viewOrders: ['prepared', 'dispensed'],
     setAppointment: false,
     addComment: true,
     editInsurance: false,
@@ -42,7 +42,7 @@ export const CAPABILITIES = {
   },
   // Pharmacy: full medication management
   [USER_ROLE.PHARMACY]: {
-    viewOrders: ['pending', 'in_process', 'prepared', 'dispensed'],
+    viewOrders: ['pending', 'scanning', 'prepared', 'dispensed'],
     setAppointment: true,
     addComment: true,
     editInsurance: true,
@@ -54,7 +54,7 @@ export const CAPABILITIES = {
   },
   // Manager: everything + audit
   [USER_ROLE.MANAGER]: {
-    viewOrders: ['pending', 'in_process', 'prepared', 'dispensed'],
+    viewOrders: 'all',
     setAppointment: true,
     addComment: true,
     editInsurance: true,
@@ -66,7 +66,7 @@ export const CAPABILITIES = {
   },
   // Admin: full access
   [USER_ROLE.ADMIN]: {
-    viewOrders: ['pending', 'in_process', 'prepared', 'dispensed'],
+    viewOrders: 'all',
     setAppointment: true,
     addComment: true,
     editInsurance: true,

@@ -144,30 +144,65 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   // ==================== ORDER ENDPOINTS ====================
   
-  // Get all orders (hybrid: local + external Snowflake)
+  // Helper function to filter orders based on user role
+  function filterOrdersByRole(orders: any[], user: any) {
+    const userRole = user.role;
+    const viewPermission = CAPABILITIES[userRole]?.viewOrders;
+    
+    if (!viewPermission) {
+      return [];
+    }
+    
+    // Admin/Manager can see all
+    if (viewPermission === 'all') {
+      return orders;
+    }
+    
+    // Care Manager: only uninsured or BLISS CARES
+    if (viewPermission === 'uninsured') {
+      return orders.filter(order => 
+        !order.insurancePrimary || 
+        order.insurancePrimary.toUpperCase().includes('BLISS') ||
+        order.insurancePrimary.toUpperCase().includes('CARES')
+      );
+    }
+    
+    // Role-specific status filtering (Front Desk, Nurse, Pharmacy)
+    if (Array.isArray(viewPermission)) {
+      return orders.filter(order => viewPermission.includes(order.status));
+    }
+    
+    return [];
+  }
+  
+  // Get all orders (hybrid: local + external Snowflake, filtered by role)
   app.get("/api/orders", requireAuth, async (req, res) => {
     try {
-      const orders = await storage.getOrders();
-      res.json(orders);
+      const allOrders = await storage.getOrders();
+      const user = (req as any).user;
+      const filteredOrders = filterOrdersByRole(allOrders, user);
+      res.json(filteredOrders);
     } catch (error) {
       console.error("Error fetching orders:", error);
       res.status(500).json({ error: "Failed to fetch orders" });
     }
   });
 
-  // Get orders by status
+  // Get orders by status (filtered by role)
   app.get("/api/orders/status/:status", requireAuth, async (req, res) => {
     try {
       const { status } = req.params;
-      const orders = await storage.getOrdersByStatus(status);
-      res.json(orders);
+      const allOrders = await storage.getOrdersByStatus(status);
+      const user = (req as any).user;
+      const filteredOrders = filterOrdersByRole(allOrders, user);
+      res.json(filteredOrders);
     } catch (error) {
       console.error("Error fetching orders by status:", error);
       res.status(500).json({ error: "Failed to fetch orders" });
     }
   });
 
-  // Search orders
+  // Search orders (filtered by role)
   app.get("/api/orders/search", requireAuth, async (req, res) => {
     try {
       const { q } = req.query;
@@ -175,15 +210,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ error: "Query parameter 'q' is required" });
       }
       
-      const orders = await storage.searchOrders(q);
-      res.json(orders);
+      const allOrders = await storage.searchOrders(q);
+      const user = (req as any).user;
+      const filteredOrders = filterOrdersByRole(allOrders, user);
+      res.json(filteredOrders);
     } catch (error) {
       console.error("Error searching orders:", error);
       res.status(500).json({ error: "Failed to search orders" });
     }
   });
 
-  // Get specific order
+  // Get specific order (with role-based access check)
   app.get("/api/orders/:id", requireAuth, async (req, res) => {
     try {
       const { id } = req.params;
@@ -191,6 +228,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       if (!order) {
         return res.status(404).json({ error: "Order not found" });
+      }
+      
+      // Check if user can access this order based on role
+      const user = (req as any).user;
+      const allowedOrders = filterOrdersByRole([order], user);
+      
+      if (allowedOrders.length === 0) {
+        return res.status(403).json({ error: "Access denied to this order" });
       }
       
       res.json(order);
