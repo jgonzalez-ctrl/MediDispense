@@ -435,7 +435,10 @@ export default function Dashboard({ medicationFilter, statusFilter }: DashboardP
               </thead>
               <tbody>
                 {filteredOrders.map((o) => (
-                  <tr key={o.id} className="border-b">
+                  <tr 
+                    key={o.id} 
+                    className={`border-b ${o.appointmentDate ? 'bg-green-50 dark:bg-green-950/20' : ''}`}
+                  >
                     <td className="p-3 font-mono text-sm">{o.patientId}</td>
                     <td className="p-3">{o.vaccineName}</td>
                     <td className="p-3">
@@ -448,7 +451,7 @@ export default function Dashboard({ medicationFilter, statusFilter }: DashboardP
                       <Badge variant="secondary">{o.status}</Badge>
                     </td>
                     <td className="p-3">
-                      <div className="flex gap-2">
+                      <div className="flex gap-2 items-center">
                         <Button variant="secondary" size="sm" onClick={() => handleNdcCapture(o)} data-testid={`button-ndc-capture-${o.id}`}>
                           <CheckCircle className="h-4 w-4 mr-1" /> Confirm
                         </Button>
@@ -458,6 +461,23 @@ export default function Dashboard({ medicationFilter, statusFilter }: DashboardP
                         <Button variant="outline" size="sm" onClick={() => handleViewDetails(o)}>
                           Details
                         </Button>
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button variant="ghost" size="icon" data-testid={`button-menu-${o.id}`}>
+                              <MoreVertical className="h-4 w-4" />
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end">
+                            <DropdownMenuItem onClick={() => handleOpenAppointmentDialog(o)} data-testid={`menu-appointment-${o.id}`}>
+                              <Calendar className="h-4 w-4 mr-2" />
+                              Set Appointment
+                            </DropdownMenuItem>
+                            <DropdownMenuItem onClick={() => handleOpenCommentDialog(o)} data-testid={`menu-comment-${o.id}`}>
+                              <FileText className="h-4 w-4 mr-2" />
+                              Add Comment
+                            </DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
                       </div>
                     </td>
                   </tr>
@@ -509,6 +529,98 @@ export default function Dashboard({ medicationFilter, statusFilter }: DashboardP
           pharmacistId={`pharmacist-${Date.now()}`} // Generate unique ID for audit trail
         />
       )}
+
+      {/* Appointment Dialog */}
+      <Dialog open={isAppointmentDialogOpen} onOpenChange={setIsAppointmentDialogOpen}>
+        <DialogContent data-testid="dialog-appointment">
+          <DialogHeader>
+            <DialogTitle>Set Appointment Date</DialogTitle>
+            <DialogDescription>
+              Assign an appointment date for patient {appointmentOrder?.patientId}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="space-y-2">
+              <Label htmlFor="appointment-date">Appointment Date</Label>
+              <Input
+                id="appointment-date"
+                type="date"
+                value={appointmentDate}
+                onChange={(e) => setAppointmentDate(e.target.value)}
+                data-testid="input-appointment-date"
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button 
+              variant="outline" 
+              onClick={() => setIsAppointmentDialogOpen(false)}
+              data-testid="button-cancel-appointment"
+            >
+              Cancel
+            </Button>
+            <Button 
+              onClick={handleSaveAppointment}
+              disabled={appointmentMutation.isPending}
+              data-testid="button-save-appointment"
+            >
+              {appointmentMutation.isPending ? 'Saving...' : 'Save Appointment'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Comment Dialog */}
+      <Dialog open={isCommentDialogOpen} onOpenChange={setIsCommentDialogOpen}>
+        <DialogContent data-testid="dialog-comment">
+          <DialogHeader>
+            <DialogTitle>Add Comment</DialogTitle>
+            <DialogDescription>
+              Add a comment for patient {commentOrder?.patientId}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="space-y-2">
+              <Label htmlFor="comment-author">Your Name</Label>
+              <Input
+                id="comment-author"
+                type="text"
+                placeholder="Enter your name"
+                value={commentAuthor}
+                onChange={(e) => setCommentAuthor(e.target.value)}
+                data-testid="input-comment-author"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="comment-text">Comment</Label>
+              <Textarea
+                id="comment-text"
+                placeholder="Enter your comment here..."
+                value={comment}
+                onChange={(e) => setComment(e.target.value)}
+                rows={4}
+                data-testid="textarea-comment"
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button 
+              variant="outline" 
+              onClick={() => setIsCommentDialogOpen(false)}
+              data-testid="button-cancel-comment"
+            >
+              Cancel
+            </Button>
+            <Button 
+              onClick={handleSaveComment}
+              disabled={commentMutation.isPending}
+              data-testid="button-save-comment"
+            >
+              {commentMutation.isPending ? 'Saving...' : 'Save Comment'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

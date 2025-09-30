@@ -110,7 +110,7 @@ export default function OrderDetailsModal({
         <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
           <CardTitle className="text-xl font-semibold flex items-center gap-2">
             <FileText className="h-5 w-5" />
-            Detalles de la Orden
+            Order Details
           </CardTitle>
           <Button
             variant="ghost"
@@ -140,11 +140,11 @@ export default function OrderDetailsModal({
           <div className="space-y-3">
             <h3 className="text-lg font-semibold flex items-center gap-2">
               <User className="h-5 w-5" />
-              Información del Paciente
+              Patient Information
             </h3>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
-                <p className="text-sm text-muted-foreground">Nombre</p>
+                <p className="text-sm text-muted-foreground">Name</p>
                 <p className="font-medium" data-testid="text-patient-detail">
                   {order.patientName}
                 </p>
@@ -158,29 +158,29 @@ export default function OrderDetailsModal({
           <div className="space-y-3">
             <h3 className="text-lg font-semibold flex items-center gap-2">
               <Package className="h-5 w-5" />
-              Información de la Vacuna
+              Vaccine Information
             </h3>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
-                <p className="text-sm text-muted-foreground">Nombre de la Vacuna</p>
+                <p className="text-sm text-muted-foreground">Vaccine Name</p>
                 <p className="font-medium" data-testid="text-vaccine-detail">
                   {order.vaccineName}
                 </p>
               </div>
               <div>
-                <p className="text-sm text-muted-foreground">Código NDC</p>
+                <p className="text-sm text-muted-foreground">NDC Code</p>
                 <p className="font-mono text-sm bg-muted px-2 py-1 rounded" data-testid="text-ndc-detail">
                   {order.ndc}
                 </p>
               </div>
               <div>
-                <p className="text-sm text-muted-foreground">Cantidad</p>
+                <p className="text-sm text-muted-foreground">Quantity</p>
                 <p className="font-medium" data-testid="text-quantity-detail">
                   {order.quantity}
                 </p>
               </div>
               <div>
-                <p className="text-sm text-muted-foreground">Refills Restantes</p>
+                <p className="text-sm text-muted-foreground">Refills Remaining</p>
                 <p className="font-medium" data-testid="text-refills-detail">
                   {order.refillsRemaining}
                 </p>
@@ -194,24 +194,24 @@ export default function OrderDetailsModal({
           <div className="space-y-3">
             <h3 className="text-lg font-semibold flex items-center gap-2">
               <UserCheck className="h-5 w-5" />
-              Información de Prescripción
+              Prescription Information
             </h3>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
-                <p className="text-sm text-muted-foreground">Prescriptor</p>
+                <p className="text-sm text-muted-foreground">Prescriber</p>
                 <p className="font-medium" data-testid="text-prescriber-detail">
-                  {order.prescriber || 'No especificado'}
+                  {order.prescriber || 'Not specified'}
                 </p>
               </div>
               <div>
-                <p className="text-sm text-muted-foreground">Fecha de Orden</p>
+                <p className="text-sm text-muted-foreground">Order Date</p>
                 <p className="text-sm" data-testid="text-order-date">
                   {formatDate(order.orderDate)}
                 </p>
               </div>
               {order.dueDate && (
                 <div>
-                  <p className="text-sm text-muted-foreground">Fecha de Vencimiento</p>
+                  <p className="text-sm text-muted-foreground">Due Date</p>
                   <p className="text-sm" data-testid="text-due-date">
                     {formatDate(order.dueDate)}
                   </p>
@@ -220,12 +220,51 @@ export default function OrderDetailsModal({
             </div>
           </div>
 
+          {/* Appointment Date */}
+          {order.appointmentDate && (
+            <>
+              <Separator />
+              <div className="space-y-2">
+                <h3 className="font-semibold flex items-center gap-2">
+                  <Calendar className="h-4 w-4" />
+                  Appointment Date
+                </h3>
+                <p className="text-sm bg-green-50 dark:bg-green-950/20 text-green-800 dark:text-green-400 p-3 rounded-md font-medium" data-testid="text-appointment-date">
+                  {formatDate(order.appointmentDate)}
+                </p>
+              </div>
+            </>
+          )}
+
+          {/* Comments */}
+          {order.comments && (
+            <>
+              <Separator />
+              <div className="space-y-2">
+                <h3 className="font-semibold flex items-center gap-2">
+                  <FileText className="h-4 w-4" />
+                  Comments
+                </h3>
+                <div className="bg-muted p-3 rounded-md space-y-1">
+                  <p className="text-sm" data-testid="text-comments">
+                    {order.comments}
+                  </p>
+                  {order.commentAuthor && (
+                    <p className="text-xs text-muted-foreground italic" data-testid="text-comment-author">
+                      — {order.commentAuthor}
+                    </p>
+                  )}
+                </div>
+              </div>
+            </>
+          )}
+
           {/* Notes */}
           {order.notes && (
             <>
               <Separator />
               <div className="space-y-2">
-                <h3 className="font-semibold">Notas</h3>
+                <h3 className="font-semibold">Notes</h3>
                 <p className="text-sm bg-muted p-3 rounded-md" data-testid="text-notes">
                   {order.notes}
                 </p>
@@ -244,7 +283,7 @@ export default function OrderDetailsModal({
                 data-testid="button-scan-detail"
               >
                 <FileText className="h-4 w-4" />
-                Escanear NDC
+                Scan NDC
               </Button>
             )}
             
@@ -256,7 +295,7 @@ export default function OrderDetailsModal({
                 data-testid="button-prepare-detail"
               >
                 <CheckCircle className="h-4 w-4" />
-                Marcar como Preparado
+                Mark as Prepared
               </Button>
             )}
             
@@ -267,7 +306,7 @@ export default function OrderDetailsModal({
                 data-testid="button-dispense-detail"
               >
                 <Package className="h-4 w-4" />
-                Dispensar Vacuna
+                Dispense Vaccine
               </Button>
             )}
             
@@ -276,7 +315,7 @@ export default function OrderDetailsModal({
               onClick={onClose}
               data-testid="button-close-detail"
             >
-              Cerrar
+              Close
             </Button>
           </div>
         </CardContent>
