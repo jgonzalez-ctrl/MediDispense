@@ -358,25 +358,25 @@ export default function Dashboard({ medicationFilter, statusFilter }: DashboardP
         />
       </div>
 
-      {/* Filtros */}
+      {/* Filters */}
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <FileText className="h-5 w-5" />
-            Órdenes
+            Orders
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
-          {/* Filtros de Búsqueda y Fechas */}
+          {/* Search and Date Filters */}
           <div className="flex flex-col sm:flex-row gap-4">
             <div className="flex-1">
               <label htmlFor="search-input" className="block text-sm font-medium mb-2">
-                Buscar Órdenes
+                Search Orders
               </label>
               <input
                 id="search-input"
                 type="text"
-                placeholder="Buscar por Paciente ID, NDC, o Medicación..."
+                placeholder="Search by Patient ID, NDC, or Medication..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="w-full px-3 py-2 border border-input rounded-md bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
@@ -385,27 +385,27 @@ export default function Dashboard({ medicationFilter, statusFilter }: DashboardP
             </div>
             <div className="sm:w-48">
               <label htmlFor="date-filter" className="block text-sm font-medium mb-2">
-                Filtrar por Período
+                Filter by Period
               </label>
               <Select value={dateFilter} onValueChange={setDateFilter}>
                 <SelectTrigger id="date-filter" data-testid="select-date-filter">
                   <Calendar className="h-4 w-4 mr-2" />
-                  <SelectValue placeholder="Seleccionar período" />
+                  <SelectValue placeholder="Select period" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all">Todas las fechas</SelectItem>
-                  <SelectItem value="today">Hoy</SelectItem>
-                  <SelectItem value="week">Última semana</SelectItem>
-                  <SelectItem value="month">Último mes</SelectItem>
-                  <SelectItem value="3months">Últimos 3 meses</SelectItem>
-                  <SelectItem value="6months">Últimos 6 meses</SelectItem>
+                  <SelectItem value="all">All dates</SelectItem>
+                  <SelectItem value="today">Today</SelectItem>
+                  <SelectItem value="week">Last week</SelectItem>
+                  <SelectItem value="month">Last month</SelectItem>
+                  <SelectItem value="3months">Last 3 months</SelectItem>
+                  <SelectItem value="6months">Last 6 months</SelectItem>
                 </SelectContent>
               </Select>
             </div>
           </div>
           <div className="flex items-center justify-between">
             <p className="text-sm text-muted-foreground">
-              Mostrando {filteredOrders.length} de {orders.length} órdenes
+              Showing {filteredOrders.length} of {orders.length} orders
             </p>
             <div className="flex gap-2">
               <Badge variant="secondary">PENDING: {filteredOrders.filter(o => o.status === ORDER_STATUS.PENDING).length}</Badge>
@@ -416,21 +416,21 @@ export default function Dashboard({ medicationFilter, statusFilter }: DashboardP
         </CardContent>
       </Card>
 
-      {/* LISTA (Tabla) */}
+      {/* Orders List (Table) */}
       <Card>
         <CardContent className="p-0">
           <div className="overflow-x-auto">
             <table className="w-full border-separate border-spacing-0">
               <thead className="sticky top-0 bg-background">
                 <tr className="border-b">
-                  <th className="text-left p-3">ID Paciente</th>
-                  <th className="text-left p-3">Medicación</th>
+                  <th className="text-left p-3">Patient ID</th>
+                  <th className="text-left p-3">Medication</th>
                   <th className="text-left p-3">Refills</th>
-                  <th className="text-left p-3">Creada</th>
+                  <th className="text-left p-3">Created</th>
                   <th className="text-left p-3">Prescriber</th>
                   <th className="text-left p-3">NDC</th>
-                  <th className="text-left p-3">Estado</th>
-                  <th className="text-left p-3">Acciones</th>
+                  <th className="text-left p-3">Status</th>
+                  <th className="text-left p-3">Actions</th>
                 </tr>
               </thead>
               <tbody>
@@ -450,13 +450,13 @@ export default function Dashboard({ medicationFilter, statusFilter }: DashboardP
                     <td className="p-3">
                       <div className="flex gap-2">
                         <Button variant="secondary" size="sm" onClick={() => handleNdcCapture(o)} data-testid={`button-ndc-capture-${o.id}`}>
-                          <CheckCircle className="h-4 w-4 mr-1" /> Confirmar
+                          <CheckCircle className="h-4 w-4 mr-1" /> Confirm
                         </Button>
                         <Button variant="default" size="sm" onClick={() => handleDispense(o)}>
-                          Dispensar
+                          Dispense
                         </Button>
                         <Button variant="outline" size="sm" onClick={() => handleViewDetails(o)}>
-                          Detalles
+                          Details
                         </Button>
                       </div>
                     </td>
@@ -468,9 +468,9 @@ export default function Dashboard({ medicationFilter, statusFilter }: DashboardP
                       <div className="flex flex-col items-center gap-4">
                         <Package className="h-12 w-12 text-muted-foreground" />
                         <div>
-                          <h3 className="text-lg font-semibold">No se encontraron órdenes</h3>
+                          <h3 className="text-lg font-semibold">No orders found</h3>
                           <p className="text-muted-foreground">
-                            Ajusta filtros o sincroniza con Snowflake.
+                            Adjust filters or synchronize with Snowflake.
                           </p>
                         </div>
                       </div>
