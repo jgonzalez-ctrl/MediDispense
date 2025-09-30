@@ -8,7 +8,8 @@ import {
   Users,
   AlertTriangle,
   ChevronRight,
-  Syringe
+  Syringe,
+  Shield
 } from "lucide-react";
 import {
   Sidebar,
@@ -33,6 +34,8 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { useLocation } from "wouter";
 import { Link } from "wouter";
+import { useAuth } from "@/hooks/useAuth";
+import { hasCapability } from "@/lib/capabilities";
 
 // Medication navigation structure
 const medications = [
@@ -50,6 +53,8 @@ const medicationStatuses = [
 
 export function AppSidebar() {
   const [location] = useLocation();
+  const { user } = useAuth();
+  const canViewAudit = hasCapability(user?.role, 'viewAudit');
 
   return (
     <Sidebar data-testid="sidebar-main">
@@ -169,6 +174,20 @@ export function AppSidebar() {
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>
+              {canViewAudit && (
+                <SidebarMenuItem>
+                  <SidebarMenuButton 
+                    asChild 
+                    className={location === "/audit-logs" ? "bg-sidebar-accent" : ""}
+                    data-testid="nav-audit-logs"
+                  >
+                    <Link href="/audit-logs">
+                      <Shield className="h-4 w-4" />
+                      <span>Audit Logs</span>
+                    </Link>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              )}
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
