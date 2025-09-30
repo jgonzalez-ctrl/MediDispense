@@ -43,6 +43,12 @@ import { fetchOrders, scanNDC, dispense, syncSnowflake, fetchNdcStatistics, ORDE
 
 type Status = ApiOrder['status'];
 
+// Extract only the brand name from full medication name
+// Example: "Apretude 600 mg/3 mL (200 mg/mL) IM suspension, extended release" -> "Apretude"
+function getShortMedicationName(fullName: string): string {
+  return fullName.split(/\s+\d/)[0].trim();
+}
+
 interface DashboardProps {
   medicationFilter?: string;
   statusFilter?: string;
@@ -491,7 +497,7 @@ export default function Dashboard({ medicationFilter, statusFilter }: DashboardP
                     className="border-b"
                   >
                     <td className="p-3 font-mono text-sm">{o.patientId}</td>
-                    <td className="p-3">{o.vaccineName}</td>
+                    <td className="p-3">{getShortMedicationName(o.vaccineName)}</td>
                     <td className="p-3">
                       <Badge variant="outline">{o.refills || 0}</Badge>
                     </td>

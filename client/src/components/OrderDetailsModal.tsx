@@ -32,6 +32,12 @@ const statusColors = {
   dispensed: "bg-gray-100 text-gray-800 dark:bg-gray-900/20 dark:text-gray-400",
 };
 
+// Extract only the brand name from full medication name
+// Example: "Apretude 600 mg/3 mL (200 mg/mL) IM suspension, extended release" -> "Apretude"
+function getShortMedicationName(fullName: string): string {
+  return fullName.split(/\s+\d/)[0].trim();
+}
+
 export default function OrderDetailsModal({ 
   order, 
   isOpen, 
@@ -164,7 +170,7 @@ export default function OrderDetailsModal({
               <div>
                 <p className="text-sm text-muted-foreground">Vaccine Name</p>
                 <p className="font-medium" data-testid="text-vaccine-detail">
-                  {order.vaccineName}
+                  {getShortMedicationName(order.vaccineName)}
                 </p>
               </div>
               <div>
