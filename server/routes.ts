@@ -578,6 +578,25 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Update insurance for an order
+  app.patch("/api/orders/:id/insurance", async (req, res) => {
+    try {
+      const { id } = req.params;
+      const { insurancePrimary, insuranceSecondary } = req.body;
+      
+      const order = await storage.updateOrderInsurance(id, insurancePrimary, insuranceSecondary);
+      
+      if (!order) {
+        return res.status(404).json({ error: "Order not found" });
+      }
+      
+      res.json(order);
+    } catch (error) {
+      console.error("Error updating insurance:", error);
+      res.status(500).json({ error: "Failed to update insurance" });
+    }
+  });
+
   // Notification endpoints
   app.get("/api/notifications/low-stock", async (req, res) => {
     try {

@@ -190,3 +190,11 @@ export const updateComments = (orderId: string, comments: string, author: string
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ comments, author }),
   });
+
+// Update insurance for an order
+export const updateInsurance = (orderId: string, insurancePrimary: string | null, insuranceSecondary: string | null) =>
+  jfetch<ApiOrder>(`/api/orders/${orderId}/insurance`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ insurancePrimary, insuranceSecondary }),
+  });

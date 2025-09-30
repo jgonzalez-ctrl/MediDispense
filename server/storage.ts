@@ -41,6 +41,7 @@ export interface IStorage {
   updateOrderStatus(id: string, status: string): Promise<Order | undefined>;
   updateOrderAppointment(id: string, appointmentDate: string | null): Promise<Order | undefined>;
   updateOrderComments(id: string, comments: string, author: string): Promise<Order | undefined>;
+  updateOrderInsurance(id: string, insurancePrimary: string | null, insuranceSecondary: string | null): Promise<Order | undefined>;
   
   // External sync methods
   syncExternalOrders(): Promise<{ newOrdersCreated: number; totalExternal: number; medicationsCreated: number; inventoryItemsCreated: number }>;
@@ -376,6 +377,40 @@ export class DatabaseStorage implements IStorage {
         const [updatedOrder] = await db
           .update(orders)
           .set({ comments, commentAuthor: author })
+          .where(eq(orders.id, id))
+          .returning();
+        return updatedOrder || undefined;
+      }
+    }
+    
+    return undefined;
+  }
+
+  async updateOrderInsurance(id: string, insurancePrimary: string | null, insuranceSecondary: string | null): Promise<Order | undefined> {
+    const [localOrder] = await db.select().from(orders).where(eq(orders.id, id));
+    
+    if (localOrder) {
+      const [updatedOrder] = await db
+        .update(orders)
+        .set({ insurancePrimary, insuranceSecondary })
+        .where(eq(orders.id, id))
+        .returning();
+      return updatedOrder || undefined;
+    }
+    
+    // If order doesn't exist locally but is an external order, create it first
+    if (id.startsWith('sf-')) {
+      const externalOrders = await this.getExternalOrders();
+      const externalOrder = externalOrders.find(order => order.id === id);
+      
+      if (externalOrder) {
+        // Insert the order into local database
+        await db.insert(orders).values(externalOrder).onConflictDoNothing();
+        
+        // Now update with insurance
+        const [updatedOrder] = await db
+          .update(orders)
+          .set({ insurancePrimary, insuranceSecondary })
           .where(eq(orders.id, id))
           .returning();
         return updatedOrder || undefined;

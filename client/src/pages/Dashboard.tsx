@@ -37,7 +37,7 @@ interface SearchFilters {
 }
 
 import type { ApiOrder } from "@/api";
-import { fetchOrders, scanNDC, dispense, syncSnowflake, fetchNdcStatistics, ORDER_STATUS, updateAppointment, updateComments } from "@/api";
+import { fetchOrders, scanNDC, dispense, syncSnowflake, fetchNdcStatistics, ORDER_STATUS, updateAppointment, updateComments, updateInsurance } from "@/api";
 
 type Status = ApiOrder['status'];
 
@@ -67,6 +67,12 @@ export default function Dashboard({ medicationFilter, statusFilter }: DashboardP
   const [commentOrder, setCommentOrder] = useState<ApiOrder | null>(null);
   const [comment, setComment] = useState<string>('');
   const [commentAuthor, setCommentAuthor] = useState<string>('');
+
+  // Insurance dialog state
+  const [isInsuranceDialogOpen, setIsInsuranceDialogOpen] = useState(false);
+  const [insuranceOrder, setInsuranceOrder] = useState<ApiOrder | null>(null);
+  const [insurancePrimary, setInsurancePrimary] = useState<string>('');
+  const [insuranceSecondary, setInsuranceSecondary] = useState<string>('');
 
   const queryClient = useQueryClient();
   const { toast } = useToast();
@@ -149,6 +155,22 @@ export default function Dashboard({ medicationFilter, statusFilter }: DashboardP
       setCommentOrder(null);
       setComment('');
       setCommentAuthor('');
+    },
+    onError: (e: any) => {
+      toast({ title: "Error", description: e.message, variant: "destructive" });
+    },
+  });
+
+  const insuranceMutation = useMutation({
+    mutationFn: (vars: { orderId: string; insurancePrimary: string | null; insuranceSecondary: string | null }) =>
+      updateInsurance(vars.orderId, vars.insurancePrimary, vars.insuranceSecondary),
+    onSuccess: () => {
+      queryClient.refetchQueries({ queryKey: ['orders'] });
+      toast({ title: "Insurance updated", description: "Insurance information has been saved successfully." });
+      setIsInsuranceDialogOpen(false);
+      setInsuranceOrder(null);
+      setInsurancePrimary('');
+      setInsuranceSecondary('');
     },
     onError: (e: any) => {
       toast({ title: "Error", description: e.message, variant: "destructive" });
@@ -278,6 +300,22 @@ export default function Dashboard({ medicationFilter, statusFilter }: DashboardP
       orderId: commentOrder.id,
       comments: comment,
       author: commentAuthor,
+    });
+  };
+
+  const handleOpenInsuranceDialog = (order: ApiOrder) => {
+    setInsuranceOrder(order);
+    setInsurancePrimary(order.insurancePrimary || '');
+    setInsuranceSecondary(order.insuranceSecondary || '');
+    setIsInsuranceDialogOpen(true);
+  };
+
+  const handleSaveInsurance = () => {
+    if (!insuranceOrder) return;
+    insuranceMutation.mutate({
+      orderId: insuranceOrder.id,
+      insurancePrimary: insurancePrimary.trim() || null,
+      insuranceSecondary: insuranceSecondary.trim() || null,
     });
   };
 
@@ -455,14 +493,16 @@ export default function Dashboard({ medicationFilter, statusFilter }: DashboardP
                     <td className="p-3">{new Date(o.orderDate).toLocaleString()}</td>
                     <td className="p-3">{o.prescriber || ''}</td>
                     <td className="p-3">
-                      {o.insurancePrimary ? (
-                        <div className="text-sm">
-                          <div className="font-medium">{o.insurancePrimary}</div>
-                          {o.insuranceSecondary && (
-                            <div className="text-muted-foreground text-xs">{o.insuranceSecondary}</div>
-                          )}
+                      <div className="text-sm max-w-[200px]">
+                        <div className="font-medium truncate" title={o.insurancePrimary || 'No insurance'}>
+                          {o.insurancePrimary || 'BLISS CARES PROGRAM'}
                         </div>
-                      ) : '—'}
+                        {o.insuranceSecondary && (
+                          <div className="text-muted-foreground text-xs truncate" title={o.insuranceSecondary}>
+                            {o.insuranceSecondary}
+                          </div>
+                        )}
+                      </div>
                     </td>
                     <td className="p-3">{o.ndc || '—'}</td>
                     <td className="p-3">
@@ -495,6 +535,10 @@ export default function Dashboard({ medicationFilter, statusFilter }: DashboardP
                             <DropdownMenuItem onClick={() => handleOpenCommentDialog(o)} data-testid={`menu-comment-${o.id}`}>
                               <FileText className="h-4 w-4 mr-2" />
                               Add Comment
+                            </DropdownMenuItem>
+                            <DropdownMenuItem onClick={() => handleOpenInsuranceDialog(o)} data-testid={`menu-insurance-${o.id}`}>
+                              <FileText className="h-4 w-4 mr-2" />
+                              Edit Insurance
                             </DropdownMenuItem>
                           </DropdownMenuContent>
                         </DropdownMenu>
@@ -638,6 +682,58 @@ export default function Dashboard({ medicationFilter, statusFilter }: DashboardP
               data-testid="button-save-comment"
             >
               {commentMutation.isPending ? 'Saving...' : 'Save Comment'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Insurance Dialog */}
+      <Dialog open={isInsuranceDialogOpen} onOpenChange={setIsInsuranceDialogOpen}>
+        <DialogContent data-testid="dialog-insurance">
+          <DialogHeader>
+            <DialogTitle>Edit Insurance</DialogTitle>
+            <DialogDescription>
+              Update insurance information for patient {insuranceOrder?.patientId}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="space-y-2">
+              <Label htmlFor="insurance-primary">Primary Insurance</Label>
+              <Input
+                id="insurance-primary"
+                type="text"
+                placeholder="Enter primary insurance"
+                value={insurancePrimary}
+                onChange={(e) => setInsurancePrimary(e.target.value)}
+                data-testid="input-insurance-primary"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="insurance-secondary">Secondary Insurance (Optional)</Label>
+              <Input
+                id="insurance-secondary"
+                type="text"
+                placeholder="Enter secondary insurance"
+                value={insuranceSecondary}
+                onChange={(e) => setInsuranceSecondary(e.target.value)}
+                data-testid="input-insurance-secondary"
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button 
+              variant="outline" 
+              onClick={() => setIsInsuranceDialogOpen(false)}
+              data-testid="button-cancel-insurance"
+            >
+              Cancel
+            </Button>
+            <Button 
+              onClick={handleSaveInsurance}
+              disabled={insuranceMutation.isPending}
+              data-testid="button-save-insurance"
+            >
+              {insuranceMutation.isPending ? 'Saving...' : 'Save Insurance'}
             </Button>
           </DialogFooter>
         </DialogContent>
