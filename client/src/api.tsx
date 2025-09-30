@@ -26,11 +26,11 @@ export async function jfetch<T>(url: string, init?: RequestInit): Promise<T> {
   const ct = (r.headers.get('content-type') || '').toLowerCase();
   if (!ct.includes('application/json')) {
     const text = await r.text().catch(() => '');
-    throw new Error(`Esperaba JSON en ${url}. Body: ${text.slice(0, 200)}`);
+    throw new Error(`Expected JSON at ${url}. Body: ${text.slice(0, 200)}`);
   }
   if (!r.ok) {
     const text = await r.text().catch(() => '');
-    throw new Error(`HTTP ${r.status} en ${url}: ${text || r.statusText}`);
+    throw new Error(`HTTP ${r.status} at ${url}: ${text || r.statusText}`);
   }
   return r.json();
 }

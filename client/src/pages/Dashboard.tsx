@@ -3,11 +3,28 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
 import {
   Package, FileText, Clock, CheckCircle, AlertTriangle,
-  Scan, RefreshCw, Database, Calendar
+  Scan, RefreshCw, Database, Calendar, MoreVertical
 } from "lucide-react";
 import BarcodeScanner from "@/components/BarcodeScanner";
 import OrderDetailsModal from "@/components/OrderDetailsModal";
@@ -20,7 +37,7 @@ interface SearchFilters {
 }
 
 import type { ApiOrder } from "@/api";
-import { fetchOrders, scanNDC, dispense, syncSnowflake, fetchNdcStatistics, ORDER_STATUS } from "@/api";
+import { fetchOrders, scanNDC, dispense, syncSnowflake, fetchNdcStatistics, ORDER_STATUS, updateAppointment, updateComments } from "@/api";
 
 type Status = ApiOrder['status'];
 
@@ -39,6 +56,17 @@ export default function Dashboard({ medicationFilter, statusFilter }: DashboardP
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [activeFilters, setActiveFilters] = useState<SearchFilters>({});
   const [dateFilter, setDateFilter] = useState<string>('all');
+  
+  // Appointment dialog state
+  const [isAppointmentDialogOpen, setIsAppointmentDialogOpen] = useState(false);
+  const [appointmentOrder, setAppointmentOrder] = useState<ApiOrder | null>(null);
+  const [appointmentDate, setAppointmentDate] = useState<string>('');
+  
+  // Comment dialog state
+  const [isCommentDialogOpen, setIsCommentDialogOpen] = useState(false);
+  const [commentOrder, setCommentOrder] = useState<ApiOrder | null>(null);
+  const [comment, setComment] = useState<string>('');
+  const [commentAuthor, setCommentAuthor] = useState<string>('');
 
   const queryClient = useQueryClient();
   const { toast } = useToast();
@@ -62,10 +90,10 @@ export default function Dashboard({ medicationFilter, statusFilter }: DashboardP
     mutationFn: (vars: { id: string; ndc: string }) => scanNDC(vars.id, vars.ndc),
     onSuccess: (order) => {
       queryClient.invalidateQueries({ queryKey: ['orders'] });
-      toast({ title: "NDC registrado", description: "Orden actualizada exitosamente." });
+      toast({ title: "NDC registered", description: "Order updated successfully." });
     },
     onError: (e: any) => {
-      toast({ title: "Error al escanear NDC", description: e.message, variant: "destructive" });
+      toast({ title: "NDC scan error", description: e.message, variant: "destructive" });
     },
   });
 
@@ -73,10 +101,10 @@ export default function Dashboard({ medicationFilter, statusFilter }: DashboardP
     mutationFn: (vars: { id: string; ndc: string }) => dispense(vars.id, vars.ndc),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['orders'] });
-      toast({ title: "Dispensado", description: `La orden fue marcada como ${ORDER_STATUS.DISPENSED}.` });
+      toast({ title: "Dispensed", description: `Order has been marked as ${ORDER_STATUS.DISPENSED}.` });
     },
     onError: (e: any) => {
-      toast({ title: "Error al dispensar", description: e.message, variant: "destructive" });
+      toast({ title: "Dispensing error", description: e.message, variant: "destructive" });
     },
   });
 
@@ -87,12 +115,43 @@ export default function Dashboard({ medicationFilter, statusFilter }: DashboardP
       queryClient.invalidateQueries({ queryKey: ['medications'] });
       queryClient.invalidateQueries({ queryKey: ['inventory'] });
       toast({ 
-        title: "Sincronización completada", 
-        description: `Órdenes: ${res.synced}, Medicamentos: ${res.medicationsCreated}, Inventarios: ${res.inventoryItemsCreated}` 
+        title: "Synchronization completed", 
+        description: `Orders: ${res.synced}, Medications: ${res.medicationsCreated}, Inventory: ${res.inventoryItemsCreated}` 
       });
     },
     onError: (e: any) => {
-      toast({ title: "Error de sincronización", description: e.message ?? "No se pudo sincronizar", variant: "destructive" });
+      toast({ title: "Synchronization error", description: e.message ?? "Could not synchronize", variant: "destructive" });
+    },
+  });
+
+  const appointmentMutation = useMutation({
+    mutationFn: (vars: { orderId: string; appointmentDate: string | null }) => 
+      updateAppointment(vars.orderId, vars.appointmentDate),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['orders'] });
+      toast({ title: "Appointment updated", description: "Appointment date has been set successfully." });
+      setIsAppointmentDialogOpen(false);
+      setAppointmentOrder(null);
+      setAppointmentDate('');
+    },
+    onError: (e: any) => {
+      toast({ title: "Error", description: e.message, variant: "destructive" });
+    },
+  });
+
+  const commentMutation = useMutation({
+    mutationFn: (vars: { orderId: string; comments: string; author: string }) =>
+      updateComments(vars.orderId, vars.comments, vars.author),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['orders'] });
+      toast({ title: "Comment added", description: "Comment has been saved successfully." });
+      setIsCommentDialogOpen(false);
+      setCommentOrder(null);
+      setComment('');
+      setCommentAuthor('');
+    },
+    onError: (e: any) => {
+      toast({ title: "Error", description: e.message, variant: "destructive" });
     },
   });
 
@@ -184,9 +243,42 @@ export default function Dashboard({ medicationFilter, statusFilter }: DashboardP
   };
 
   const handleDispense = (order: ApiOrder) => {
-    const ndc = order.ndc || prompt("NDC para dispensar:") || "";
+    const ndc = order.ndc || prompt("NDC to dispense:") || "";
     if (!ndc) return;
     dispenseMutation.mutate({ id: order.id, ndc });
+  };
+
+  const handleOpenAppointmentDialog = (order: ApiOrder) => {
+    setAppointmentOrder(order);
+    setAppointmentDate(order.appointmentDate ? new Date(order.appointmentDate).toISOString().split('T')[0] : '');
+    setIsAppointmentDialogOpen(true);
+  };
+
+  const handleSaveAppointment = () => {
+    if (!appointmentOrder) return;
+    appointmentMutation.mutate({
+      orderId: appointmentOrder.id,
+      appointmentDate: appointmentDate || null,
+    });
+  };
+
+  const handleOpenCommentDialog = (order: ApiOrder) => {
+    setCommentOrder(order);
+    setComment(order.comments || '');
+    setCommentAuthor('');
+    setIsCommentDialogOpen(true);
+  };
+
+  const handleSaveComment = () => {
+    if (!commentOrder || !commentAuthor.trim()) {
+      toast({ title: "Error", description: "Author name is required.", variant: "destructive" });
+      return;
+    }
+    commentMutation.mutate({
+      orderId: commentOrder.id,
+      comments: comment,
+      author: commentAuthor,
+    });
   };
 
   const handleViewDetails = (order: ApiOrder) => {
@@ -230,9 +322,9 @@ export default function Dashboard({ medicationFilter, statusFilter }: DashboardP
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-3xl font-bold">Dashboard de Farmacia</h1>
+          <h1 className="text-3xl font-bold">Pharmacy Dashboard</h1>
           <p className="text-muted-foreground">
-            Gestión local + sincronización desde Snowflake
+            Local management + Snowflake synchronization
           </p>
         </div>
         <div className="flex gap-2">
@@ -241,23 +333,24 @@ export default function Dashboard({ medicationFilter, statusFilter }: DashboardP
             variant="outline"
             disabled={syncMutation.isPending}
             className="flex items-center gap-2"
+            data-testid="button-sync-snowflake"
           >
             {syncMutation.isPending ? <RefreshCw className="h-4 w-4 animate-spin" /> : <Database className="h-4 w-4" />}
-            Sincronizar
+            Synchronize
           </Button>
         </div>
       </div>
 
       {/* Stats */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-6">
-        <StatCard title="Total de Órdenes" value={stats.totalOrders} icon={FileText} color="text-blue-600" bgColor="bg-blue-100 dark:bg-blue-900/20" />
-        <StatCard title="Pendientes" value={stats.pending} icon={Clock} color="text-amber-600" bgColor="bg-amber-100 dark:bg-amber-900/20" />
-        <StatCard title="En Proceso" value={stats.inProcess} icon={Package} color="text-cyan-600" bgColor="bg-cyan-100 dark:bg-cyan-900/20" />
-        <StatCard title="Dispensadas" value={stats.dispensed} icon={CheckCircle} color="text-green-600" bgColor="bg-green-100 dark:bg-green-900/20" />
+        <StatCard title="Total Orders" value={stats.totalOrders} icon={FileText} color="text-blue-600" bgColor="bg-blue-100 dark:bg-blue-900/20" />
+        <StatCard title="Pending" value={stats.pending} icon={Clock} color="text-amber-600" bgColor="bg-amber-100 dark:bg-amber-900/20" />
+        <StatCard title="In Process" value={stats.inProcess} icon={Package} color="text-cyan-600" bgColor="bg-cyan-100 dark:bg-cyan-900/20" />
+        <StatCard title="Dispensed" value={stats.dispensed} icon={CheckCircle} color="text-green-600" bgColor="bg-green-100 dark:bg-green-900/20" />
         <StatCard 
-          title="NDC Asignados" 
+          title="NDC Assigned" 
           value={ndcStats ? `${ndcStats.medicationsWithNdc}/${ndcStats.totalMedications}` : "0/0"}
-          subtitle={ndcStats ? `${ndcStats.percentageAssigned}% asignados` : "0% asignados"}
+          subtitle={ndcStats ? `${ndcStats.percentageAssigned}% assigned` : "0% assigned"}
           icon={Database}
           color="text-purple-600" 
           bgColor="bg-purple-100 dark:bg-purple-900/20"
