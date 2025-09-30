@@ -128,7 +128,7 @@ export default function Dashboard({ medicationFilter, statusFilter }: DashboardP
     mutationFn: (vars: { orderId: string; appointmentDate: string | null }) => 
       updateAppointment(vars.orderId, vars.appointmentDate),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['orders'] });
+      queryClient.refetchQueries({ queryKey: ['orders'] });
       toast({ title: "Appointment updated", description: "Appointment date has been set successfully." });
       setIsAppointmentDialogOpen(false);
       setAppointmentOrder(null);
@@ -143,7 +143,7 @@ export default function Dashboard({ medicationFilter, statusFilter }: DashboardP
     mutationFn: (vars: { orderId: string; comments: string; author: string }) =>
       updateComments(vars.orderId, vars.comments, vars.author),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['orders'] });
+      queryClient.refetchQueries({ queryKey: ['orders'] });
       toast({ title: "Comment added", description: "Comment has been saved successfully." });
       setIsCommentDialogOpen(false);
       setCommentOrder(null);
