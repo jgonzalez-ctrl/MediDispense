@@ -116,7 +116,7 @@ export default function Dashboard({ medicationFilter, statusFilter }: DashboardP
       queryClient.invalidateQueries({ queryKey: ['inventory'] });
       toast({ 
         title: "Synchronization completed", 
-        description: `Orders: ${res.synced}, Medications: ${res.medicationsCreated}, Inventory: ${res.inventoryItemsCreated}` 
+        description: `${res.synced} orders saved to local database. Medications: ${res.medicationsCreated}, Inventory: ${res.inventoryItemsCreated}` 
       });
     },
     onError: (e: any) => {

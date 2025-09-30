@@ -729,7 +729,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Sync external orders from Snowflake
+  // Sync external orders from Snowflake to local database
   app.post("/api/sync/external", async (req, res) => {
     try {
       const result = await storage.syncExternalOrders();
@@ -739,7 +739,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         totalExternal: result.totalExternal,
         medicationsCreated: result.medicationsCreated,
         inventoryItemsCreated: result.inventoryItemsCreated,
-        message: `Sincronizados: ${result.totalExternal} órdenes, ${result.medicationsCreated} medicamentos, ${result.inventoryItemsCreated} inventarios`
+        message: `Synchronized: ${result.newOrdersCreated} new orders saved to local database, ${result.totalExternal} total orders, ${result.medicationsCreated} medications, ${result.inventoryItemsCreated} inventory items`
       });
     } catch (error) {
       console.error("Error syncing external orders:", error);

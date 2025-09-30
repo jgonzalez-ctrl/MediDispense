@@ -353,22 +353,34 @@ export class DatabaseStorage implements IStorage {
       const externalData = await snowflakeClient.syncExternalOrders();
       const newOrders = [...externalData.pending, ...externalData.inProcess];
       
+      // Get existing local order IDs to avoid duplicates
+      const existingOrders = await db.select({ id: orders.id }).from(orders);
+      const existingOrderIds = new Set(existingOrders.map(o => o.id));
+      
+      // Filter out orders that already exist in local database
+      const ordersToInsert = newOrders.filter(order => !existingOrderIds.has(order.id));
+      
+      // Insert new orders into local database
+      let actualNewOrders = 0;
+      if (ordersToInsert.length > 0) {
+        await db.insert(orders).values(ordersToInsert).onConflictDoNothing();
+        actualNewOrders = ordersToInsert.length;
+        console.log(`Inserted ${actualNewOrders} new orders into local database`);
+      }
+      
       // Update cache - always refresh completely
-      const previousCount = this.externalOrdersCache.length;
       this.externalOrdersCache = newOrders;
       this.lastSyncTime = Date.now();
       
       const totalExternal = newOrders.length;
-      // When forcing fresh sync, consider all orders as new to reflect complete refresh
-      const newOrdersCreated = totalExternal;
       
-      console.log(`Synced ${totalExternal} external orders from Snowflake (forced refresh)`);
+      console.log(`Synced ${totalExternal} external orders from Snowflake (${actualNewOrders} new, ${totalExternal - actualNewOrders} existing)`);
       
       // Create medications and inventory items from synced orders
       const { medicationsCreated, inventoryItemsCreated } = await this.createMedicationsFromExternalOrders(newOrders);
       
       return {
-        newOrdersCreated,
+        newOrdersCreated: actualNewOrders,
         totalExternal,
         medicationsCreated,
         inventoryItemsCreated
