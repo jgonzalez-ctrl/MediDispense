@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { pgTable, text, varchar, integer, timestamp, boolean, decimal } from "drizzle-orm/pg-core";
+import { pgTable, text, varchar, integer, timestamp, boolean, decimal, pgEnum } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
@@ -13,10 +13,37 @@ export const ORDER_STATUS = {
 
 export type OrderStatus = typeof ORDER_STATUS[keyof typeof ORDER_STATUS];
 
+// User roles enum - database-enforced
+export const USER_ROLE = {
+  FRONT_DESK: 'front_desk',
+  NURSE: 'nurse',
+  CARE_MANAGER: 'care_manager',
+  PHARMACY: 'pharmacy',
+  MANAGER: 'manager',
+  ADMIN: 'admin'
+} as const;
+
+export type UserRole = typeof USER_ROLE[keyof typeof USER_ROLE];
+
+// PostgreSQL enum for user roles (database-enforced)
+export const userRoleEnum = pgEnum('user_role', [
+  'front_desk',
+  'nurse', 
+  'care_manager',
+  'pharmacy',
+  'manager',
+  'admin'
+]);
+
 export const users = pgTable("users", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   username: text("username").notNull().unique(),
   password: text("password").notNull(),
+  role: userRoleEnum("role").notNull().default('front_desk'),
+  fullName: text("full_name"),
+  email: text("email"),
+  isActive: boolean("is_active").default(true),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
 export const orders = pgTable("orders", {
@@ -36,6 +63,7 @@ export const orders = pgTable("orders", {
   medCreatedBy: text("med_created_by"),
   orderDate: timestamp("order_date").notNull().defaultNow(),
   dueDate: timestamp("due_date"),
+  dispenseDate: timestamp("dispense_date"),
   notes: text("notes"),
   appointmentDate: timestamp("appointment_date"),
   comments: text("comments"),
@@ -45,6 +73,8 @@ export const orders = pgTable("orders", {
   lastVisitDate: timestamp("last_visit_date"),
   lastVisitBilledName: text("last_visit_billed_name"),
   lastAppointmentId: text("last_appointment_id"),
+  preparedBy: varchar("prepared_by").references(() => users.id),
+  dispensedBy: varchar("dispensed_by").references(() => users.id),
 });
 
 // Entry method enum for scan logs
@@ -64,6 +94,20 @@ export const scanLogs = pgTable("scan_logs", {
   pharmacistId: varchar("pharmacist_id").references(() => users.id),
   entryMethod: text("entry_method").notNull().default(ENTRY_METHOD.SCAN),
   overrideReason: text("override_reason"), // Optional reason when NDC doesn't match but pharmacist proceeds
+});
+
+// Audit trail for tracking all user actions
+export const auditLogs = pgTable("audit_logs", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").references(() => users.id).notNull(),
+  userName: text("user_name"), // Denormalized for easier reporting
+  userRole: userRoleEnum("user_role"), // Denormalized for easier reporting - database-enforced
+  action: text("action").notNull(), // 'create', 'update', 'delete', 'dispense', 'set_appointment', etc
+  entityType: text("entity_type").notNull(), // 'order', 'user', 'medication', etc
+  entityId: text("entity_id"), // ID of the affected entity
+  changes: text("changes"), // JSON string with before/after values
+  ipAddress: text("ip_address"),
+  timestamp: timestamp("timestamp").notNull().defaultNow(),
 });
 
 // Inventory Management Tables
@@ -109,9 +153,9 @@ export const inventoryMovements = pgTable("inventory_movements", {
   timestamp: timestamp("timestamp").notNull().defaultNow(),
 });
 
-export const insertUserSchema = createInsertSchema(users).pick({
-  username: true,
-  password: true,
+export const insertUserSchema = createInsertSchema(users).omit({
+  id: true,
+  createdAt: true,
 });
 
 export const insertOrderSchema = createInsertSchema(orders).omit({
@@ -122,6 +166,11 @@ export const insertOrderSchema = createInsertSchema(orders).omit({
 export const insertScanLogSchema = createInsertSchema(scanLogs).omit({
   id: true,
   scanTimestamp: true,
+});
+
+export const insertAuditLogSchema = createInsertSchema(auditLogs).omit({
+  id: true,
+  timestamp: true,
 });
 
 // Manual NDC entry schema with validation
@@ -174,6 +223,8 @@ export type InsertOrder = z.infer<typeof insertOrderSchema>;
 export type ScanLog = typeof scanLogs.$inferSelect;
 export type InsertScanLog = z.infer<typeof insertScanLogSchema>;
 export type ManualNdcEntry = z.infer<typeof manualNdcEntrySchema>;
+export type AuditLog = typeof auditLogs.$inferSelect;
+export type InsertAuditLog = z.infer<typeof insertAuditLogSchema>;
 
 // Inventory types
 export type Medication = typeof medications.$inferSelect;
