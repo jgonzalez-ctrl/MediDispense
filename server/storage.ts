@@ -329,6 +329,25 @@ export class DatabaseStorage implements IStorage {
       return updatedOrder || undefined;
     }
     
+    // If order doesn't exist locally but is an external order, create it first
+    if (id.startsWith('sf-')) {
+      const externalOrders = await this.getExternalOrders();
+      const externalOrder = externalOrders.find(order => order.id === id);
+      
+      if (externalOrder) {
+        // Insert the order into local database
+        await db.insert(orders).values(externalOrder).onConflictDoNothing();
+        
+        // Now update with appointment date
+        const [updatedOrder] = await db
+          .update(orders)
+          .set({ appointmentDate: appointmentDate ? new Date(appointmentDate) : null })
+          .where(eq(orders.id, id))
+          .returning();
+        return updatedOrder || undefined;
+      }
+    }
+    
     return undefined;
   }
 
@@ -342,6 +361,25 @@ export class DatabaseStorage implements IStorage {
         .where(eq(orders.id, id))
         .returning();
       return updatedOrder || undefined;
+    }
+    
+    // If order doesn't exist locally but is an external order, create it first
+    if (id.startsWith('sf-')) {
+      const externalOrders = await this.getExternalOrders();
+      const externalOrder = externalOrders.find(order => order.id === id);
+      
+      if (externalOrder) {
+        // Insert the order into local database
+        await db.insert(orders).values(externalOrder).onConflictDoNothing();
+        
+        // Now update with comments
+        const [updatedOrder] = await db
+          .update(orders)
+          .set({ comments, commentAuthor: author })
+          .where(eq(orders.id, id))
+          .returning();
+        return updatedOrder || undefined;
+      }
     }
     
     return undefined;
