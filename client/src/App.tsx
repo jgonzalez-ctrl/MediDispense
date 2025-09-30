@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { Switch, Route } from "wouter";
+import { useState, useEffect } from "react";
+import { Switch, Route, useLocation } from "wouter";
 import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
@@ -11,12 +11,15 @@ import { ThemeToggle } from "@/components/ThemeToggle";
 import { Button } from "@/components/ui/button";
 import { I18nProvider, useT } from "@/i18n/I18nContext";
 import { LanguageSelector } from "@/components/LanguageSelector";
+import { useAuth } from "@/hooks/useAuth";
 import Dashboard from "@/pages/Dashboard";
 import Inventory from "@/pages/Inventory";
 import Reports from "@/pages/Reports";
 import NotFound from "@/pages/NotFound";
 import MedicationView from "@/pages/MedicationView";
+import Login from "@/pages/Login";
 import { NotificationCenter, NotificationBadge } from "@/components/NotificationCenter";
+import { Loader2 } from "lucide-react";
 
 function DashboardRoute() {
   return <Dashboard />;
@@ -26,11 +29,31 @@ function SettingsRoute() {
   return <Dashboard />;
 }
 
-function Router() {
+function ProtectedRouter() {
+  const { user, isLoading, isAuthenticated } = useAuth();
+  const [location, setLocation] = useLocation();
+
+  useEffect(() => {
+    if (!isLoading && !isAuthenticated) {
+      setLocation("/login");
+    }
+  }, [isLoading, isAuthenticated, setLocation]);
+
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center h-screen">
+        <Loader2 className="h-8 w-8 animate-spin" />
+      </div>
+    );
+  }
+
+  if (!isAuthenticated) {
+    return null;
+  }
+
   return (
     <Switch>
       <Route path="/" component={DashboardRoute} />
-      {/* Medication-specific routes */}
       <Route path="/:medication/:status" component={MedicationView} />
       <Route path="/inventory" component={Inventory} />
       <Route path="/reports" component={Reports} />
@@ -42,12 +65,51 @@ function Router() {
 
 function AppContent() {
   const [isNotificationCenterOpen, setIsNotificationCenterOpen] = useState(false);
+  const [location, setLocation] = useLocation();
+  const { isAuthenticated, isLoading, logout, user } = useAuth();
   const t = useT();
   
   const style = {
     "--sidebar-width": "20rem",
     "--sidebar-width-icon": "4rem",
   };
+
+  const isLoginPage = location === "/login";
+
+  useEffect(() => {
+    if (isLoading) return;
+    
+    if (isLoginPage && isAuthenticated) {
+      setLocation("/");
+    } else if (!isLoginPage && !isAuthenticated) {
+      setLocation("/login");
+    }
+  }, [isLoading, isLoginPage, isAuthenticated, setLocation]);
+
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center h-screen">
+        <Loader2 className="h-8 w-8 animate-spin" />
+      </div>
+    );
+  }
+
+  if (isLoginPage && isAuthenticated) {
+    return null;
+  }
+
+  if (isLoginPage) {
+    return (
+      <TooltipProvider>
+        <Login />
+        <Toaster />
+      </TooltipProvider>
+    );
+  }
+
+  if (!isAuthenticated) {
+    return null;
+  }
 
   return (
     <TooltipProvider>
@@ -56,7 +118,19 @@ function AppContent() {
           <AppSidebar />
           <div className="flex flex-col flex-1">
             <header className="flex items-center justify-between p-4 border-b bg-card">
-              <SidebarTrigger data-testid="button-sidebar-toggle" />
+              <div className="flex items-center gap-3">
+                <SidebarTrigger data-testid="button-sidebar-toggle" />
+                {user && (
+                  <div className="flex items-center gap-2">
+                    <span className="text-sm text-muted-foreground" data-testid="text-username">
+                      {user.fullName}
+                    </span>
+                    <span className="text-xs px-2 py-0.5 rounded-md bg-muted" data-testid="text-role">
+                      {user.role.replace('_', ' ').toUpperCase()}
+                    </span>
+                  </div>
+                )}
+              </div>
               <div className="flex items-center gap-2">
                 <Button
                   variant="outline"
@@ -69,10 +143,18 @@ function AppContent() {
                 </Button>
                 <LanguageSelector />
                 <ThemeToggle />
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => logout()}
+                  data-testid="button-logout"
+                >
+                  Logout
+                </Button>
               </div>
             </header>
             <main className="flex-1 overflow-hidden">
-              <Router />
+              <ProtectedRouter />
             </main>
           </div>
         </div>

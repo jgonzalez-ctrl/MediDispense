@@ -22,6 +22,8 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/hooks/useAuth";
+import { hasCapability, canSyncSnowflake } from "@/lib/capabilities";
 import {
   Package, FileText, Clock, CheckCircle, AlertTriangle,
   Scan, RefreshCw, Database, Calendar, MoreVertical
@@ -76,6 +78,7 @@ export default function Dashboard({ medicationFilter, statusFilter }: DashboardP
 
   const queryClient = useQueryClient();
   const { toast } = useToast();
+  const { user } = useAuth();
 
   // ---------- DATA ----------
   const { data: orders = [], isLoading, error } = useQuery<ApiOrder[]>({
@@ -366,16 +369,18 @@ export default function Dashboard({ medicationFilter, statusFilter }: DashboardP
           </p>
         </div>
         <div className="flex gap-2">
-          <Button
-            onClick={() => syncMutation.mutate()}
-            variant="outline"
-            disabled={syncMutation.isPending}
-            className="flex items-center gap-2"
-            data-testid="button-sync-snowflake"
-          >
-            {syncMutation.isPending ? <RefreshCw className="h-4 w-4 animate-spin" /> : <Database className="h-4 w-4" />}
-            Synchronize
-          </Button>
+          {canSyncSnowflake(user?.role) && (
+            <Button
+              onClick={() => syncMutation.mutate()}
+              variant="outline"
+              disabled={syncMutation.isPending}
+              className="flex items-center gap-2"
+              data-testid="button-sync-snowflake"
+            >
+              {syncMutation.isPending ? <RefreshCw className="h-4 w-4 animate-spin" /> : <Database className="h-4 w-4" />}
+              Synchronize
+            </Button>
+          )}
         </div>
       </div>
 
@@ -512,36 +517,48 @@ export default function Dashboard({ medicationFilter, statusFilter }: DashboardP
                     </td>
                     <td className="p-3">
                       <div className="flex gap-2 items-center">
-                        <Button variant="secondary" size="sm" onClick={() => handleNdcCapture(o)} data-testid={`button-ndc-capture-${o.id}`}>
-                          <CheckCircle className="h-4 w-4 mr-1" /> Confirm
-                        </Button>
-                        <Button variant="default" size="sm" onClick={() => handleDispense(o)}>
-                          Dispense
-                        </Button>
+                        {hasCapability(user?.role, 'addNdc') && (
+                          <Button variant="secondary" size="sm" onClick={() => handleNdcCapture(o)} data-testid={`button-ndc-capture-${o.id}`}>
+                            <CheckCircle className="h-4 w-4 mr-1" /> Confirm
+                          </Button>
+                        )}
+                        {hasCapability(user?.role, 'dispense') && (
+                          <Button variant="default" size="sm" onClick={() => handleDispense(o)}>
+                            Dispense
+                          </Button>
+                        )}
                         <Button variant="outline" size="sm" onClick={() => handleViewDetails(o)}>
                           Details
                         </Button>
-                        <DropdownMenu>
-                          <DropdownMenuTrigger asChild>
-                            <Button variant="ghost" size="icon" data-testid={`button-menu-${o.id}`}>
-                              <MoreVertical className="h-4 w-4" />
-                            </Button>
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end">
-                            <DropdownMenuItem onClick={() => handleOpenAppointmentDialog(o)} data-testid={`menu-appointment-${o.id}`}>
-                              <Calendar className="h-4 w-4 mr-2" />
-                              Set Appointment
-                            </DropdownMenuItem>
-                            <DropdownMenuItem onClick={() => handleOpenCommentDialog(o)} data-testid={`menu-comment-${o.id}`}>
-                              <FileText className="h-4 w-4 mr-2" />
-                              Add Comment
-                            </DropdownMenuItem>
-                            <DropdownMenuItem onClick={() => handleOpenInsuranceDialog(o)} data-testid={`menu-insurance-${o.id}`}>
-                              <FileText className="h-4 w-4 mr-2" />
-                              Edit Insurance
-                            </DropdownMenuItem>
-                          </DropdownMenuContent>
-                        </DropdownMenu>
+                        {(hasCapability(user?.role, 'setAppointment') || hasCapability(user?.role, 'addComment') || hasCapability(user?.role, 'editInsurance')) && (
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                              <Button variant="ghost" size="icon" data-testid={`button-menu-${o.id}`}>
+                                <MoreVertical className="h-4 w-4" />
+                              </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end">
+                              {hasCapability(user?.role, 'setAppointment') && (
+                                <DropdownMenuItem onClick={() => handleOpenAppointmentDialog(o)} data-testid={`menu-appointment-${o.id}`}>
+                                  <Calendar className="h-4 w-4 mr-2" />
+                                  Set Appointment
+                                </DropdownMenuItem>
+                              )}
+                              {hasCapability(user?.role, 'addComment') && (
+                                <DropdownMenuItem onClick={() => handleOpenCommentDialog(o)} data-testid={`menu-comment-${o.id}`}>
+                                  <FileText className="h-4 w-4 mr-2" />
+                                  Add Comment
+                                </DropdownMenuItem>
+                              )}
+                              {hasCapability(user?.role, 'editInsurance') && (
+                                <DropdownMenuItem onClick={() => handleOpenInsuranceDialog(o)} data-testid={`menu-insurance-${o.id}`}>
+                                  <FileText className="h-4 w-4 mr-2" />
+                                  Edit Insurance
+                                </DropdownMenuItem>
+                              )}
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                        )}
                       </div>
                     </td>
                   </tr>
