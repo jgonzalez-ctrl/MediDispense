@@ -20,6 +20,33 @@ const loginSchema = z.object({
   password: z.string().min(1, "Password is required"),
 });
 
+// Helper function to create audit log
+async function createAuditLog(
+  req: any, 
+  action: string, 
+  entityType: string, 
+  entityId?: string, 
+  changes?: any
+) {
+  const user = req.user;
+  if (!user) return;
+  
+  try {
+    await storage.createAuditLog({
+      userId: user.id,
+      userName: user.fullName ?? user.username,
+      userRole: user.role,
+      action,
+      entityType,
+      entityId: entityId || null,
+      changes: changes ? JSON.stringify(changes) : null,
+      ipAddress: req.ip || req.connection.remoteAddress || null,
+    });
+  } catch (error) {
+    console.error("Failed to create audit log:", error);
+  }
+}
+
 export async function registerRoutes(app: Express): Promise<Server> {
   // Health check endpoint
   app.get("/api/health", async (req, res) => {
@@ -63,6 +90,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
         req.session.userId = user.id;
         req.session.userRole = user.role;
         
+        // Audit log for login (attach user temporarily to req for helper)
+        (req as any).user = user;
+        createAuditLog(req, 'login', 'user', user.id, { username: user.username, role: user.role }).catch(err => {
+          console.error("Failed to create audit log for login:", err);
+        });
+        
         // Don't send password back to client
         const { password: _, ...userWithoutPassword } = user;
         
@@ -79,6 +112,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
   
   // Logout
   app.post("/api/auth/logout", async (req, res) => {
+    // Capture user info before destroying session for audit log
+    const userId = req.session.userId;
+    let user = null;
+    if (userId) {
+      user = await storage.getUser(userId);
+      if (user) {
+        (req as any).user = user;
+        await createAuditLog(req, 'logout', 'user', userId, { username: user.username });
+      }
+    }
+    
     req.session.destroy((err) => {
       if (err) {
         return res.status(500).json({ error: "Logout failed" });
@@ -255,11 +299,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ error: "Invalid status" });
       }
       
+      const previousOrder = await storage.getOrder(id);
       const order = await storage.updateOrderStatus(id, status);
       
       if (!order) {
         return res.status(404).json({ error: "Order not found" });
       }
+      
+      // Audit log for status change
+      await createAuditLog(req, 'update_status', 'order', id, {
+        previousStatus: previousOrder?.status,
+        newStatus: status,
+        patientId: order.patientId
+      });
       
       res.json(order);
     } catch (error) {
@@ -341,6 +393,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
         responseMessage = `NDC escaneo exitoso para ${medicationName} - ${stockMessage}`;
       }
       
+      // Audit log for NDC scan
+      await createAuditLog(req, 'scan_ndc', 'order', orderId, {
+        scannedNdc,
+        isValid,
+        stockAvailable,
+        medication: medicationName,
+        result: isValid && stockAvailable ? 'success' : 'failed'
+      });
+      
       res.json({
         valid: isValid && stockAvailable,
         scanLog,
@@ -398,6 +459,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
           stockVerified: result.stockVerified
         });
       }
+      
+      // Audit log for manual NDC entry
+      await createAuditLog(req, 'manual_ndc_entry', 'order', id, {
+        ndc: validatedEntry.ndc,
+        overrideReason: validatedEntry.overrideReason,
+        stockVerified: result.stockVerified
+      });
       
       res.json({
         success: true,
@@ -551,6 +619,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       // Update order status to dispensed
       const dispensedOrder = await storage.updateOrderStatus(id, 'dispensed');
+      
+      // Audit log for dispense action
+      await createAuditLog(req, 'dispense', 'order', id, {
+        medication: medication.name,
+        ndc,
+        location: selectedInventory.location,
+        stockChange: `${movement.previousStock} → ${movement.newStock}`,
+        patientId: order.patientId
+      });
       
       res.json({
         success: true,
@@ -707,6 +784,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ error: "Order not found" });
       }
       
+      // Audit log for appointment update
+      await createAuditLog(req, 'update_appointment', 'order', id, {
+        appointmentDate,
+        patientId: order.patientId
+      });
+      
       res.json(order);
     } catch (error) {
       console.error("Error updating appointment:", error);
@@ -730,6 +813,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ error: "Order not found" });
       }
       
+      // Audit log for comments update
+      await createAuditLog(req, 'update_comments', 'order', id, {
+        author,
+        comments: comments?.substring(0, 100), // Truncate for audit log
+        patientId: order.patientId
+      });
+      
       res.json(order);
     } catch (error) {
       console.error("Error updating comments:", error);
@@ -748,6 +838,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (!order) {
         return res.status(404).json({ error: "Order not found" });
       }
+      
+      // Audit log for insurance update
+      await createAuditLog(req, 'update_insurance', 'order', id, {
+        insurancePrimary,
+        insuranceSecondary,
+        patientId: order.patientId
+      });
       
       res.json(order);
     } catch (error) {
@@ -819,6 +916,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       
       const result = await storage.refillInventory(id, quantity, userId, reason);
+      
+      // Audit log for inventory refill
+      await createAuditLog(req, 'refill_inventory', 'inventory', id, {
+        quantity,
+        reason,
+        previousStock: result.movement.previousStock,
+        newStock: result.movement.newStock
+      });
       
       res.json({
         success: true,
@@ -892,11 +997,59 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Audit log endpoints (Manager/Admin only)
+  app.get("/api/audit-logs", requireAuth, requireCapability('viewAudit'), async (req, res) => {
+    try {
+      const { limit, offset } = req.query;
+      const parsedLimit = limit ? parseInt(limit as string) : 100;
+      const parsedOffset = offset ? parseInt(offset as string) : 0;
+      
+      const logs = await storage.getAuditLogs(parsedLimit, parsedOffset);
+      res.json(logs);
+    } catch (error) {
+      console.error("Error fetching audit logs:", error);
+      res.status(500).json({ error: "Failed to fetch audit logs" });
+    }
+  });
+
+  app.get("/api/audit-logs/user/:userId", requireAuth, requireCapability('viewAudit'), async (req, res) => {
+    try {
+      const { userId } = req.params;
+      const { limit } = req.query;
+      const parsedLimit = limit ? parseInt(limit as string) : 100;
+      
+      const logs = await storage.getAuditLogsByUser(userId, parsedLimit);
+      res.json(logs);
+    } catch (error) {
+      console.error("Error fetching user audit logs:", error);
+      res.status(500).json({ error: "Failed to fetch user audit logs" });
+    }
+  });
+
+  app.get("/api/audit-logs/entity/:entityType/:entityId", requireAuth, requireCapability('viewAudit'), async (req, res) => {
+    try {
+      const { entityType, entityId } = req.params;
+      const logs = await storage.getAuditLogsByEntity(entityType, entityId);
+      res.json(logs);
+    } catch (error) {
+      console.error("Error fetching entity audit logs:", error);
+      res.status(500).json({ error: "Failed to fetch entity audit logs" });
+    }
+  });
+
   // Create manual order (for testing)
   app.post("/api/orders", requireAuth, async (req, res) => {
     try {
       const validatedOrder = insertOrderSchema.parse(req.body);
       const order = await storage.createOrder(validatedOrder);
+      
+      // Audit log for order creation
+      await createAuditLog(req, 'create_order', 'order', order.id, {
+        patientId: order.patientId,
+        vaccineName: order.vaccineName,
+        status: order.status
+      });
+      
       res.status(201).json(order);
     } catch (error) {
       if (error instanceof z.ZodError) {
@@ -911,6 +1064,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/sync/external", requireAuth, async (req, res) => {
     try {
       const result = await storage.syncExternalOrders();
+      
+      // Audit log for sync operation
+      await createAuditLog(req, 'sync_external', 'system', 'snowflake', {
+        newOrdersCreated: result.newOrdersCreated,
+        totalExternal: result.totalExternal,
+        medicationsCreated: result.medicationsCreated,
+        inventoryItemsCreated: result.inventoryItemsCreated
+      });
+      
       res.json({
         success: true,
         newOrdersCreated: result.newOrdersCreated,

@@ -2,6 +2,7 @@ import {
   users, 
   orders, 
   scanLogs,
+  auditLogs,
   medications,
   inventory,
   inventoryMovements,
@@ -12,6 +13,8 @@ import {
   type InsertOrder,
   type ScanLog,
   type InsertScanLog,
+  type AuditLog,
+  type InsertAuditLog,
   type Medication,
   type InsertMedication,
   type Inventory,
@@ -135,6 +138,12 @@ export interface IStorage {
     administeredExpirationDate: Date | null;
     createdDateTime: Date;
   }> | null>;
+  
+  // Audit log methods
+  createAuditLog(auditLog: InsertAuditLog): Promise<AuditLog>;
+  getAuditLogs(limit?: number, offset?: number): Promise<AuditLog[]>;
+  getAuditLogsByUser(userId: string, limit?: number): Promise<AuditLog[]>;
+  getAuditLogsByEntity(entityType: string, entityId: string): Promise<AuditLog[]>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -1201,6 +1210,49 @@ export class DatabaseStorage implements IStorage {
       console.error(`Error fetching medication history for patient ${patientId}:`, error);
       return null;
     }
+  }
+
+  // Audit log methods
+  async createAuditLog(insertAuditLog: InsertAuditLog): Promise<AuditLog> {
+    const [auditLog] = await db
+      .insert(auditLogs)
+      .values(insertAuditLog)
+      .returning();
+    return auditLog;
+  }
+
+  async getAuditLogs(limit: number = 100, offset: number = 0): Promise<AuditLog[]> {
+    const logs = await db
+      .select()
+      .from(auditLogs)
+      .orderBy(desc(auditLogs.timestamp))
+      .limit(limit)
+      .offset(offset);
+    return logs;
+  }
+
+  async getAuditLogsByUser(userId: string, limit: number = 100): Promise<AuditLog[]> {
+    const logs = await db
+      .select()
+      .from(auditLogs)
+      .where(eq(auditLogs.userId, userId))
+      .orderBy(desc(auditLogs.timestamp))
+      .limit(limit);
+    return logs;
+  }
+
+  async getAuditLogsByEntity(entityType: string, entityId: string): Promise<AuditLog[]> {
+    const logs = await db
+      .select()
+      .from(auditLogs)
+      .where(
+        and(
+          eq(auditLogs.entityType, entityType),
+          eq(auditLogs.entityId, entityId)
+        )
+      )
+      .orderBy(desc(auditLogs.timestamp));
+    return logs;
   }
 }
 
