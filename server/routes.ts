@@ -8,9 +8,11 @@ import {
   insertInventorySchema,
   insertInventoryMovementSchema,
   manualNdcEntrySchema,
-  insertUserSchema
+  insertUserSchema,
+  USER_ROLE
 } from "@shared/schema";
 import { z } from "zod";
+import { requireAuth, requireRole, requireCapability } from "./auth-middleware";
 
 // Auth schemas
 const loginSchema = z.object({
@@ -143,7 +145,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // ==================== ORDER ENDPOINTS ====================
   
   // Get all orders (hybrid: local + external Snowflake)
-  app.get("/api/orders", async (req, res) => {
+  app.get("/api/orders", requireAuth, async (req, res) => {
     try {
       const orders = await storage.getOrders();
       res.json(orders);
@@ -154,7 +156,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Get orders by status
-  app.get("/api/orders/status/:status", async (req, res) => {
+  app.get("/api/orders/status/:status", requireAuth, async (req, res) => {
     try {
       const { status } = req.params;
       const orders = await storage.getOrdersByStatus(status);
@@ -166,7 +168,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Search orders
-  app.get("/api/orders/search", async (req, res) => {
+  app.get("/api/orders/search", requireAuth, async (req, res) => {
     try {
       const { q } = req.query;
       if (!q || typeof q !== 'string') {
@@ -182,7 +184,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Get specific order
-  app.get("/api/orders/:id", async (req, res) => {
+  app.get("/api/orders/:id", requireAuth, async (req, res) => {
     try {
       const { id } = req.params;
       const order = await storage.getOrder(id);
@@ -199,7 +201,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Update order status
-  app.patch("/api/orders/:id/status", async (req, res) => {
+  app.patch("/api/orders/:id/status", requireAuth, async (req, res) => {
     try {
       const { id } = req.params;
       const { status } = req.body;
@@ -222,7 +224,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Scan NDC code
-  app.post("/api/scan", async (req, res) => {
+  app.post("/api/scan", requireAuth, requireCapability('addNdc'), async (req, res) => {
     try {
       const { orderId, scannedNdc, pharmacistId } = req.body;
       
@@ -314,7 +316,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Get scan logs for an order
-  app.get("/api/orders/:id/scans", async (req, res) => {
+  app.get("/api/orders/:id/scans", requireAuth, async (req, res) => {
     try {
       const { id } = req.params;
       const scanLogs = await storage.getScanLogsByOrder(id);
@@ -326,7 +328,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Manual NDC entry for an order
-  app.post("/api/orders/:id/manual-ndc", async (req, res) => {
+  app.post("/api/orders/:id/manual-ndc", requireAuth, requireCapability('addNdc'), async (req, res) => {
     try {
       const { id } = req.params;
       
@@ -382,7 +384,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
   
   // Dispense medication and reduce stock
-  app.post("/api/orders/:id/dispense", async (req, res) => {
+  app.post("/api/orders/:id/dispense", requireAuth, requireCapability('dispense'), async (req, res) => {
     try {
       const { id } = req.params;
       const { ndc, pharmacistId } = req.body;
@@ -535,7 +537,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Route to dispense after medication history review
-  app.post("/api/orders/:id/dispense-reviewed", async (req, res) => {
+  app.post("/api/orders/:id/dispense-reviewed", requireAuth, requireCapability('dispense'), async (req, res) => {
     try {
       const { id } = req.params;
       const { ndc, pharmacistId, reviewApproved } = req.body;
@@ -649,7 +651,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Update appointment date for an order
-  app.patch("/api/orders/:id/appointment", async (req, res) => {
+  app.patch("/api/orders/:id/appointment", requireAuth, requireCapability('setAppointment'), async (req, res) => {
     try {
       const { id } = req.params;
       const { appointmentDate } = req.body;
@@ -668,7 +670,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Update comments for an order
-  app.patch("/api/orders/:id/comments", async (req, res) => {
+  app.patch("/api/orders/:id/comments", requireAuth, requireCapability('addComment'), async (req, res) => {
     try {
       const { id } = req.params;
       const { comments, author } = req.body;
@@ -691,8 +693,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Update insurance for an order
-  app.patch("/api/orders/:id/insurance", async (req, res) => {
-    try {
+  app.patch("/api/orders/:id/insurance", requireAuth, requireCapability('editInsurance'), async (req, res) => {
+    try{
       const { id } = req.params;
       const { insurancePrimary, insuranceSecondary } = req.body;
       
@@ -710,7 +712,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Notification endpoints
-  app.get("/api/notifications/low-stock", async (req, res) => {
+  app.get("/api/notifications/low-stock", requireAuth, async (req, res) => {
     try {
       const lowStockNotifications = await storage.getLowStockNotifications();
       res.json(lowStockNotifications);
@@ -720,7 +722,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
   
-  app.get("/api/notifications/unassigned-medications", async (req, res) => {
+  app.get("/api/notifications/unassigned-medications", requireAuth, async (req, res) => {
     try {
       const unassignedNotifications = await storage.getUnassignedMedicationNotifications();
       res.json(unassignedNotifications);
@@ -730,7 +732,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
   
-  app.get("/api/notifications/summary", async (req, res) => {
+  app.get("/api/notifications/summary", requireAuth, async (req, res) => {
     try {
       const summary = await storage.getNotificationSummary();
       res.json(summary);
@@ -741,7 +743,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Statistics endpoints
-  app.get("/api/statistics/ndc", async (req, res) => {
+  app.get("/api/statistics/ndc", requireAuth, async (req, res) => {
     try {
       const ndcStats = await storage.getNdcStatistics();
       res.json(ndcStats);
@@ -752,7 +754,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Inventory management endpoints
-  app.get("/api/inventory", async (req, res) => {
+  app.get("/api/inventory", requireAuth, async (req, res) => {
     try {
       const inventory = await storage.getInventory();
       res.json(inventory);
@@ -762,7 +764,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/inventory/:id/refill", async (req, res) => {
+  app.post("/api/inventory/:id/refill", requireAuth, async (req, res) => {
     try {
       const { id } = req.params;
       const { quantity, userId, reason } = req.body;
@@ -788,7 +790,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get("/api/inventory/:id/movements", async (req, res) => {
+  app.get("/api/inventory/:id/movements", requireAuth, async (req, res) => {
     try {
       const { id } = req.params;
       const movements = await storage.getInventoryMovements(id);
@@ -800,7 +802,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Dispensed medications tracking endpoints
-  app.get("/api/reports/dispensed-medications", async (req, res) => {
+  app.get("/api/reports/dispensed-medications", requireAuth, async (req, res) => {
     try {
       const { startDate, endDate } = req.query;
       
@@ -815,7 +817,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get("/api/reports/patient/:patientId/medication-history", async (req, res) => {
+  app.get("/api/reports/patient/:patientId/medication-history", requireAuth, async (req, res) => {
     try {
       const { patientId } = req.params;
       const history = await storage.getPatientMedicationHistory(patientId);
@@ -826,7 +828,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get("/api/reports/dispensed-by-date", async (req, res) => {
+  app.get("/api/reports/dispensed-by-date", requireAuth, async (req, res) => {
     try {
       const { startDate, endDate } = req.query;
       
@@ -846,7 +848,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Create manual order (for testing)
-  app.post("/api/orders", async (req, res) => {
+  app.post("/api/orders", requireAuth, async (req, res) => {
     try {
       const validatedOrder = insertOrderSchema.parse(req.body);
       const order = await storage.createOrder(validatedOrder);
@@ -861,7 +863,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Sync external orders from Snowflake to local database
-  app.post("/api/sync/external", async (req, res) => {
+  app.post("/api/sync/external", requireAuth, async (req, res) => {
     try {
       const result = await storage.syncExternalOrders();
       res.json({
@@ -1001,8 +1003,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
   
-  app.post("/api/inventory", async (req, res) => {
-    try {
+  app.post("/api/inventory", requireAuth, async (req, res) => {
+    try{
       const validatedData = insertInventorySchema.parse(req.body);
       const inventory = await storage.createInventory(validatedData);
       res.status(201).json(inventory);
@@ -1015,11 +1017,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
   
-  app.patch("/api/inventory/:id/stock", async (req, res) => {
+  app.patch("/api/inventory/:id/stock", requireAuth, async (req, res) => {
     try {
       const { id } = req.params;
       const { newStock, reason } = req.body;
-      const userId = undefined; // TODO: Add user ID when authentication is implemented
+      const userId = req.user?.id;
       
       if (typeof newStock !== 'number' || newStock < 0) {
         return res.status(400).json({ error: "Valid stock quantity required" });
@@ -1039,7 +1041,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
   
   // Inventory movement routes
-  app.get("/api/inventory/movements", async (req, res) => {
+  app.get("/api/inventory/movements", requireAuth, async (req, res) => {
     try {
       const { inventoryId } = req.query;
       const movements = await storage.getInventoryMovements(
@@ -1052,10 +1054,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
   
-  app.post("/api/inventory/movements", async (req, res) => {
+  app.post("/api/inventory/movements", requireAuth, async (req, res) => {
     try {
       const { inventoryId, quantity, movementType, reason } = req.body;
-      const userId = undefined; // TODO: Add user ID when authentication is implemented
+      const userId = req.user?.id;
       
       if (!inventoryId || typeof quantity !== 'number' || !movementType) {
         return res.status(400).json({ 
