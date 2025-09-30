@@ -434,10 +434,17 @@ export default function Dashboard({ medicationFilter, statusFilter }: DashboardP
                 </tr>
               </thead>
               <tbody>
-                {filteredOrders.map((o) => (
+                {filteredOrders.map((o) => {
+                  const bgColor = o.comments 
+                    ? 'bg-red-50 dark:bg-red-950/20' 
+                    : o.appointmentDate 
+                    ? 'bg-green-50 dark:bg-green-950/20' 
+                    : '';
+                  
+                  return (
                   <tr 
                     key={o.id} 
-                    className={`border-b ${o.appointmentDate ? 'bg-green-50 dark:bg-green-950/20' : ''}`}
+                    className={`border-b ${bgColor}`}
                   >
                     <td className="p-3 font-mono text-sm">{o.patientId}</td>
                     <td className="p-3">{o.vaccineName}</td>
@@ -481,7 +488,8 @@ export default function Dashboard({ medicationFilter, statusFilter }: DashboardP
                       </div>
                     </td>
                   </tr>
-                ))}
+                );
+                })}
                 {filteredOrders.length === 0 && (
                   <tr>
                     <td colSpan={8} className="p-8 text-center">
