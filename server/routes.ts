@@ -9,10 +9,12 @@ import {
   insertInventoryMovementSchema,
   manualNdcEntrySchema,
   insertUserSchema,
-  USER_ROLE
+  USER_ROLE,
+  type UserRole,
+  type User
 } from "@shared/schema";
 import { z } from "zod";
-import { requireAuth, requireRole, requireCapability } from "./auth-middleware";
+import { requireAuth, requireRole, requireCapability, CAPABILITIES } from "./auth-middleware";
 
 // Auth schemas
 const loginSchema = z.object({
@@ -189,8 +191,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // ==================== ORDER ENDPOINTS ====================
   
   // Helper function to filter orders based on user role
-  function filterOrdersByRole(orders: any[], user: any) {
-    const userRole = user.role;
+  function filterOrdersByRole(orders: any[], user: User) {
+    const userRole = user.role as UserRole;
     const viewPermission = CAPABILITIES[userRole]?.viewOrders;
     
     if (!viewPermission) {
