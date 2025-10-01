@@ -49,6 +49,25 @@ function getShortMedicationName(fullName: string): string {
   return fullName.split(/\s+\d/)[0].trim();
 }
 
+// Get display insurance - hides SLIDING FEE SCHEDULE and shows secondary instead
+function getDisplayInsurance(primary: string | null, secondary: string | null): { primary: string; secondary: string | null } {
+  const hasSlidingFee = primary && primary.includes('SLIDING FEE SCHEDULE');
+  
+  if (hasSlidingFee) {
+    // If primary is SLIDING FEE, show secondary as primary (or default)
+    return {
+      primary: secondary || 'BLISS CARES PROGRAM',
+      secondary: null // Don't show SLIDING FEE at all
+    };
+  }
+  
+  // Normal case: show both as-is
+  return {
+    primary: primary || 'BLISS CARES PROGRAM',
+    secondary: secondary
+  };
+}
+
 interface DashboardProps {
   medicationFilter?: string;
   statusFilter?: string | string[];
@@ -538,16 +557,24 @@ export default function Dashboard({ medicationFilter, statusFilter }: DashboardP
                     <td className="p-3">{new Date(o.orderDate).toLocaleString()}</td>
                     <td className="p-3">{o.prescriber || ''}</td>
                     <td className="p-3">
-                      <div className="text-sm max-w-[200px]">
-                        <div className="font-medium truncate" title={o.insurancePrimary || 'No insurance'}>
-                          {o.insurancePrimary || 'BLISS CARES PROGRAM'}
-                        </div>
-                        {o.insuranceSecondary && (
-                          <div className="text-muted-foreground text-xs truncate" title={o.insuranceSecondary}>
-                            {o.insuranceSecondary}
+                      {(() => {
+                        const displayInsurance = getDisplayInsurance(
+                          o.insurancePrimary || null, 
+                          o.insuranceSecondary || null
+                        );
+                        return (
+                          <div className="text-sm max-w-[200px]">
+                            <div className="font-medium truncate" title={displayInsurance.primary}>
+                              {displayInsurance.primary}
+                            </div>
+                            {displayInsurance.secondary && (
+                              <div className="text-muted-foreground text-xs truncate" title={displayInsurance.secondary}>
+                                {displayInsurance.secondary}
+                              </div>
+                            )}
                           </div>
-                        )}
-                      </div>
+                        );
+                      })()}
                     </td>
                     <td className="p-3">{o.ndc || '—'}</td>
                     <td className="p-3">
