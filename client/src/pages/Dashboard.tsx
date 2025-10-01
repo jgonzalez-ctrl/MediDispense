@@ -540,11 +540,20 @@ export default function Dashboard({ medicationFilter, statusFilter }: DashboardP
               </thead>
               <tbody>
                 {filteredOrders.map((o) => {
+                  // Define status colors
+                  const statusColors: Record<string, string> = {
+                    pending: 'bg-amber-100 text-amber-800 dark:bg-amber-900/20 dark:text-amber-400',
+                    in_process: 'bg-blue-100 text-blue-800 dark:bg-blue-900/20 dark:text-blue-400',
+                    prepared: 'bg-green-100 text-green-800 dark:bg-green-900/20 dark:text-green-400',
+                    dispensed: 'bg-gray-100 text-gray-800 dark:bg-gray-900/20 dark:text-gray-400',
+                  };
+                  
+                  // Override with special colors for comments/appointments if needed
                   const statusBadgeClass = o.comments 
                     ? 'bg-red-500 text-white hover:bg-red-600' 
                     : o.appointmentDate 
                     ? 'bg-green-500 text-white hover:bg-green-600' 
-                    : '';
+                    : statusColors[o.status] || '';
                   
                   return (
                   <tr 
@@ -580,8 +589,8 @@ export default function Dashboard({ medicationFilter, statusFilter }: DashboardP
                     </td>
                     <td className="p-3">{o.ndc || '—'}</td>
                     <td className="p-3">
-                      <Badge variant={statusBadgeClass ? 'default' : 'secondary'} className={statusBadgeClass}>
-                        {o.status}
+                      <Badge className={statusBadgeClass}>
+                        {o.status === 'prepared' ? 'Ready to Schedule' : o.status}
                       </Badge>
                     </td>
                     <td className="p-3">
