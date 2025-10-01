@@ -48,7 +48,7 @@ const medications = [
 
 const medicationStatuses = [
   { label: "Process", path: "process", status: "in_process" },
-  { label: "Prepared", path: "prepared", status: "prepared" },
+  { label: "Ready to Schedule", path: "prepared", status: "prepared" },
   { label: "Dispensed", path: "dispensed", status: "dispensed" },
 ];
 

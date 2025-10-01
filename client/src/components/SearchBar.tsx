@@ -155,7 +155,7 @@ export default function SearchBar({
                       <SelectItem value="">Todos los estados</SelectItem>
                       <SelectItem value="pending">Pendiente</SelectItem>
                       <SelectItem value="scanning">Escaneando</SelectItem>
-                      <SelectItem value="prepared">Preparado</SelectItem>
+                      <SelectItem value="prepared">Listo para Agendar</SelectItem>
                       <SelectItem value="dispensed">Dispensado</SelectItem>
                     </SelectContent>
                   </Select>

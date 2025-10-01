@@ -301,7 +301,7 @@ export default function OrderDetailsModal({
                 data-testid="button-prepare-detail"
               >
                 <CheckCircle className="h-4 w-4" />
-                Mark as Prepared
+                Mark as Ready to Schedule
               </Button>
             )}
             
