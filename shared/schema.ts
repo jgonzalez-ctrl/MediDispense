@@ -58,7 +58,7 @@ export const orders = pgTable("orders", {
   ndc: text("ndc"),
   quantity: integer("quantity").notNull().default(1),
   refills: integer("refills").notNull().default(1),
-  status: text("status").notNull().default(ORDER_STATUS.PENDING),
+  status: text("status").notNull().default(ORDER_STATUS.IN_PROCESS),
   prescriber: text("prescriber"),
   medCreatedBy: text("med_created_by"),
   orderDate: timestamp("order_date").notNull().defaultNow(),
