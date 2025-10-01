@@ -50,38 +50,20 @@ function getShortMedicationName(fullName: string): string {
 }
 
 // Get display insurance - hides SLIDING FEE SCHEDULE and shows secondary instead
-// BLISS CARES PROGRAM means "no insurance"
 function getDisplayInsurance(primary: string | null, secondary: string | null): { primary: string; secondary: string | null } {
   const hasSlidingFee = primary && primary.includes('SLIDING FEE SCHEDULE');
-  const isBlissCares = primary === 'BLISS CARES PROGRAM';
   
   if (hasSlidingFee) {
-    // If primary is SLIDING FEE, show secondary as primary (or "No Insurance")
+    // If primary is SLIDING FEE, show secondary as primary (or BLISS CARES)
     return {
-      primary: secondary || 'No Insurance',
+      primary: secondary || 'BLISS CARES PROGRAM',
       secondary: null // Don't show SLIDING FEE at all
     };
   }
   
-  if (isBlissCares && secondary) {
-    // If BLISS CARES with secondary insurance, show the secondary instead
-    return {
-      primary: secondary,
-      secondary: null
-    };
-  }
-  
-  if (isBlissCares || !primary) {
-    // BLISS CARES PROGRAM or null = No Insurance
-    return {
-      primary: 'No Insurance',
-      secondary: null
-    };
-  }
-  
-  // Normal case: show both as-is
+  // Normal case: show as-is (or default to BLISS CARES if null)
   return {
-    primary: primary,
+    primary: primary || 'BLISS CARES PROGRAM',
     secondary: secondary
   };
 }
