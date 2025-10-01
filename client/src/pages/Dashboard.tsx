@@ -50,20 +50,38 @@ function getShortMedicationName(fullName: string): string {
 }
 
 // Get display insurance - hides SLIDING FEE SCHEDULE and shows secondary instead
+// BLISS CARES PROGRAM means "no insurance"
 function getDisplayInsurance(primary: string | null, secondary: string | null): { primary: string; secondary: string | null } {
   const hasSlidingFee = primary && primary.includes('SLIDING FEE SCHEDULE');
+  const isBlissCares = primary === 'BLISS CARES PROGRAM';
   
   if (hasSlidingFee) {
-    // If primary is SLIDING FEE, show secondary as primary (or default)
+    // If primary is SLIDING FEE, show secondary as primary (or "No Insurance")
     return {
-      primary: secondary || 'BLISS CARES PROGRAM',
+      primary: secondary || 'No Insurance',
       secondary: null // Don't show SLIDING FEE at all
+    };
+  }
+  
+  if (isBlissCares && secondary) {
+    // If BLISS CARES with secondary insurance, show the secondary instead
+    return {
+      primary: secondary,
+      secondary: null
+    };
+  }
+  
+  if (isBlissCares || !primary) {
+    // BLISS CARES PROGRAM or null = No Insurance
+    return {
+      primary: 'No Insurance',
+      secondary: null
     };
   }
   
   // Normal case: show both as-is
   return {
-    primary: primary || 'BLISS CARES PROGRAM',
+    primary: primary,
     secondary: secondary
   };
 }
@@ -263,8 +281,10 @@ export default function Dashboard({ medicationFilter, statusFilter }: DashboardP
         if (insuranceFilter === 'all') return true;
         
         const hasSlidingFee = o.insurancePrimary && o.insurancePrimary.includes('SLIDING FEE SCHEDULE');
-        const hasInsurance = o.insurancePrimary && !hasSlidingFee;
-        const noInsurance = !o.insurancePrimary;
+        const isBlissCares = o.insurancePrimary === 'BLISS CARES PROGRAM';
+        const isSelfPay = o.insurancePrimary === '*SELF PAY*';
+        const noInsurance = !o.insurancePrimary || isBlissCares || isSelfPay;
+        const hasInsurance = o.insurancePrimary && !hasSlidingFee && !isBlissCares && !isSelfPay;
         
         if (insuranceFilter === 'has_insurance') return hasInsurance;
         if (insuranceFilter === 'no_insurance') return noInsurance;
