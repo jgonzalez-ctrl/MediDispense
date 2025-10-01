@@ -64,6 +64,7 @@ export default function Dashboard({ medicationFilter, statusFilter }: DashboardP
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [activeFilters, setActiveFilters] = useState<SearchFilters>({});
   const [dateFilter, setDateFilter] = useState<string>('all');
+  const [insuranceFilter, setInsuranceFilter] = useState<string>('all');
   
   // Appointment dialog state
   const [isAppointmentDialogOpen, setIsAppointmentDialogOpen] = useState(false);
@@ -238,9 +239,24 @@ export default function Dashboard({ medicationFilter, statusFilter }: DashboardP
       const matchesStatus = !statusFilter || 
         (Array.isArray(statusFilter) ? statusFilter.includes(o.status) : o.status === statusFilter);
       
-      return matchesSearch && matchesDate && matchesMedication && matchesStatus;
+      // Insurance filter
+      const matchesInsurance = (() => {
+        if (insuranceFilter === 'all') return true;
+        
+        const hasSlidingFee = o.insurancePrimary && o.insurancePrimary.includes('SLIDING FEE SCHEDULE');
+        const hasInsurance = o.insurancePrimary && !hasSlidingFee;
+        const noInsurance = !o.insurancePrimary;
+        
+        if (insuranceFilter === 'has_insurance') return hasInsurance;
+        if (insuranceFilter === 'no_insurance') return noInsurance;
+        if (insuranceFilter === 'sliding_fee') return hasSlidingFee;
+        
+        return true;
+      })();
+      
+      return matchesSearch && matchesDate && matchesMedication && matchesStatus && matchesInsurance;
     });
-  }, [orders, searchQuery, dateFilter, medicationFilter, statusFilter]);
+  }, [orders, searchQuery, dateFilter, medicationFilter, statusFilter, insuranceFilter]);
 
   // ---------- HANDLERS ----------
   const handleSearch = useCallback((query: string) => {
@@ -449,6 +465,23 @@ export default function Dashboard({ medicationFilter, statusFilter }: DashboardP
                   <SelectItem value="month">Last month</SelectItem>
                   <SelectItem value="3months">Last 3 months</SelectItem>
                   <SelectItem value="6months">Last 6 months</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="sm:w-48">
+              <label htmlFor="insurance-filter" className="block text-sm font-medium mb-2">
+                Insurance Type
+              </label>
+              <Select value={insuranceFilter} onValueChange={setInsuranceFilter}>
+                <SelectTrigger id="insurance-filter" data-testid="select-insurance-filter">
+                  <Package className="h-4 w-4 mr-2" />
+                  <SelectValue placeholder="All types" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All types</SelectItem>
+                  <SelectItem value="has_insurance">Has Insurance</SelectItem>
+                  <SelectItem value="no_insurance">No Insurance</SelectItem>
+                  <SelectItem value="sliding_fee">Sliding Fee Schedule</SelectItem>
                 </SelectContent>
               </Select>
             </div>
