@@ -42,7 +42,7 @@ export const CAPABILITIES = {
   },
   // Pharmacy: full medication management
   [USER_ROLE.PHARMACY]: {
-    viewOrders: ['pending', 'scanning', 'prepared', 'dispensed'],
+    viewOrders: ['pending', 'in_process', 'prepared', 'dispensed'],
     setAppointment: true,
     addComment: true,
     editInsurance: true,
