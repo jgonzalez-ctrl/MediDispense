@@ -897,6 +897,40 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Get medication statistics by status
+  app.get("/api/statistics/medications", requireAuth, async (req, res) => {
+    try {
+      const allOrders = await storage.getOrders();
+      const user = (req as any).user;
+      const filteredOrders = filterOrdersByRole(allOrders, user);
+      
+      // Group orders by medication and status
+      const medicationStats: Record<string, Record<string, number>> = {};
+      
+      filteredOrders.forEach(order => {
+        // Extract short medication name
+        const medicationName = order.vaccineName.split(/\s+\d/)[0].trim();
+        
+        if (!medicationStats[medicationName]) {
+          medicationStats[medicationName] = {
+            in_process: 0,
+            prepared: 0,
+            dispensed: 0
+          };
+        }
+        
+        if (medicationStats[medicationName][order.status] !== undefined) {
+          medicationStats[medicationName][order.status]++;
+        }
+      });
+      
+      res.json(medicationStats);
+    } catch (error) {
+      console.error("Error fetching medication statistics:", error);
+      res.status(500).json({ error: "Failed to fetch medication statistics" });
+    }
+  });
+
   // Inventory management endpoints
   app.get("/api/inventory", requireAuth, async (req, res) => {
     try {

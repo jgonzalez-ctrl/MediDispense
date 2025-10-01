@@ -36,6 +36,7 @@ import { useLocation } from "wouter";
 import { Link } from "wouter";
 import { useAuth } from "@/hooks/useAuth";
 import { hasCapability } from "@/lib/capabilities";
+import { useQuery } from "@tanstack/react-query";
 
 // Medication navigation structure
 const medications = [
@@ -55,6 +56,12 @@ export function AppSidebar() {
   const [location] = useLocation();
   const { user } = useAuth();
   const canViewAudit = hasCapability(user?.role, 'viewAudit');
+  
+  // Fetch medication statistics
+  const { data: medicationStats } = useQuery<Record<string, Record<string, number>>>({
+    queryKey: ['/api/statistics/medications'],
+    refetchInterval: 30000, // Refetch every 30 seconds
+  });
 
   return (
     <Sidebar data-testid="sidebar-main">
@@ -110,6 +117,7 @@ export function AppSidebar() {
                       <SidebarMenuSub>
                         {medicationStatuses.map((status) => {
                           const path = `/${medication.id}/${status.path}`;
+                          const count = medicationStats?.[medication.name]?.[status.status] || 0;
                           return (
                             <SidebarMenuSubItem key={status.path}>
                               <SidebarMenuSubButton 
@@ -119,6 +127,15 @@ export function AppSidebar() {
                               >
                                 <Link href={path}>
                                   <span>{status.label}</span>
+                                  {count > 0 && (
+                                    <Badge 
+                                      variant="secondary" 
+                                      className="ml-auto"
+                                      data-testid={`badge-${medication.id}-${status.path}-count`}
+                                    >
+                                      {count}
+                                    </Badge>
+                                  )}
                                 </Link>
                               </SidebarMenuSubButton>
                             </SidebarMenuSubItem>
