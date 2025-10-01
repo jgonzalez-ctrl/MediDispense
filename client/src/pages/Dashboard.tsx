@@ -51,7 +51,7 @@ function getShortMedicationName(fullName: string): string {
 
 interface DashboardProps {
   medicationFilter?: string;
-  statusFilter?: string;
+  statusFilter?: string | string[];
 }
 
 export default function Dashboard({ medicationFilter, statusFilter }: DashboardProps = { medicationFilter: undefined, statusFilter: undefined }) {
@@ -234,8 +234,9 @@ export default function Dashboard({ medicationFilter, statusFilter }: DashboardP
       const matchesMedication = !medicationFilter || 
         (o.vaccineName || "").toLowerCase().includes(medicationFilter.toLowerCase());
       
-      // Status filter (from route params)
-      const matchesStatus = !statusFilter || o.status === statusFilter;
+      // Status filter (from route params) - can be string or array
+      const matchesStatus = !statusFilter || 
+        (Array.isArray(statusFilter) ? statusFilter.includes(o.status) : o.status === statusFilter);
       
       return matchesSearch && matchesDate && matchesMedication && matchesStatus;
     });

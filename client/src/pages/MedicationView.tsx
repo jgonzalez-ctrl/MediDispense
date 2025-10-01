@@ -16,8 +16,8 @@ export default function MedicationView() {
     "sunlenca": "Sunlenca",
   };
 
-  const statusMap: Record<string, string> = {
-    "process": ORDER_STATUS.IN_PROCESS,
+  const statusMap: Record<string, string | string[]> = {
+    "process": [ORDER_STATUS.PENDING, ORDER_STATUS.IN_PROCESS], // Show both pending and in_process
     "prepared": ORDER_STATUS.PREPARED,
     "dispensed": ORDER_STATUS.DISPENSED,
   };

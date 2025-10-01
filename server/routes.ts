@@ -908,8 +908,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const medicationStats: Record<string, Record<string, number>> = {};
       
       filteredOrders.forEach(order => {
-        // Extract short medication name
-        const medicationName = order.vaccineName.split(/\s+\d/)[0].trim();
+        // Extract short medication name - take everything before the first digit
+        const match = order.vaccineName.match(/^([^\d]+)/);
+        const medicationName = match ? match[1].trim() : order.vaccineName.trim();
         
         if (!medicationStats[medicationName]) {
           medicationStats[medicationName] = {
@@ -919,7 +920,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
           };
         }
         
-        if (medicationStats[medicationName][order.status] !== undefined) {
+        // Count both 'pending' and 'in_process' as 'in_process' for display
+        if (order.status === 'pending' || order.status === 'in_process') {
+          medicationStats[medicationName].in_process++;
+        } else if (medicationStats[medicationName][order.status] !== undefined) {
           medicationStats[medicationName][order.status]++;
         }
       });
