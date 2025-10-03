@@ -4,6 +4,7 @@ import connectPgSimple from "connect-pg-simple";
 import { registerRoutes } from "./routes";
 import { setupVite, serveStatic, log } from "./vite";
 import { seedDefaultUsers } from "./seed";
+import { injectionNotificationService } from "./injection-notification-service";
 
 const app = express();
 
@@ -72,6 +73,9 @@ app.use((req, res, next) => {
 
   // Seed default users on startup (creates them if they don't exist)
   await seedDefaultUsers();
+  
+  // Start injection notification service (checks every hour)
+  injectionNotificationService.start(60 * 60 * 1000);
 
   app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
     const status = err.status || err.statusCode || 500;
