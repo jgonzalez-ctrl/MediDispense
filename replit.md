@@ -27,6 +27,9 @@ NDC barcode scanning is implemented using the ZXing library (@zxing/browser and 
 ### External Data Synchronization
 The application integrates with Snowflake databases for prescription order management using the snowflake-sdk. The system implements periodic synchronization to fetch pending vaccine orders and in-process medications. Data transformation logic converts Snowflake schema to local database format, with conflict resolution for existing orders. The sync process filters specifically for vaccine-related medications using predefined keywords.
 
+### Injection Scheduling and Notifications
+The system implements automated injection scheduling for long-acting medications (Apretude/Cabenuva) following a Day 0/30/60-day protocol. The notification service runs hourly to create in-app notifications for: 7-day advance reminders to patients and clinical teams, same-day reminders to patients, and no-show alerts to clinical staff when appointments are missed. Notifications are displayed within the platform's Injection Schedules page, eliminating the need for external SMS or email services. The service tracks notification status (sent/pending/failed) and prevents duplicate sends through schedule-based deduplication. Clinical staff (nurses, care managers) can check-in patients, mark injections as administered, and handle recovery workflows for missed appointments directly through the web interface.
+
 ### Design System and Styling
 The UI implements a healthcare-focused design system using Tailwind CSS with custom CSS variables for theming. The design follows Material Design principles adapted for medical environments, emphasizing clarity, efficiency, and accessibility. Color schemes are specifically chosen for medical contexts with semantic color coding for order statuses, alerts, and actions. Typography uses Inter font for optimal readability of medical data and NDC codes.
 

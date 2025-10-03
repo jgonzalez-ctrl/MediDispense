@@ -154,7 +154,7 @@ export class InjectionNotificationService {
   ): Promise<boolean> {
     const message = this.buildNotificationMessage(schedule, notificationType, recipientType);
     
-    console.log(`[NOTIFICATION] Would send: ${message}`);
+    console.log(`[NOTIFICATION] Created in-app notification: ${message}`);
     
     return true;
   }

@@ -1406,6 +1406,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
   
+  // Get today's notifications
+  app.get("/api/injection-schedules/notifications", requireAuth, async (req, res) => {
+    try {
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      const tomorrow = new Date(today);
+      tomorrow.setDate(tomorrow.getDate() + 1);
+      
+      const notifications = await storage.getNotificationsInDateRange(today, tomorrow);
+      res.json(notifications);
+    } catch (error) {
+      console.error("Error fetching notifications:", error);
+      res.status(500).json({ error: "Failed to fetch notifications" });
+    }
+  });
+  
   // Check-in patient
   app.post("/api/injection-schedules/:id/check-in", requireAuth, requireCapability('addNdc'), async (req, res) => {
     try {

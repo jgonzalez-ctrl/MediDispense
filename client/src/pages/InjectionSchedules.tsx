@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Calendar, CheckCircle, AlertCircle, Clock } from "lucide-react";
+import { Calendar, CheckCircle, AlertCircle, Clock, Bell } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { hasCapability } from "@/lib/capabilities";
 import { apiRequest, queryClient } from "@/lib/queryClient";
@@ -24,6 +24,19 @@ interface InjectionSchedule {
   notes: string | null;
 }
 
+interface InjectionNotification {
+  id: string;
+  scheduleId: string;
+  notificationType: string;
+  recipientType: string;
+  recipientContact: string;
+  method: string;
+  status: string;
+  sentAt: string | null;
+  createdAt: string;
+  errorMessage: string | null;
+}
+
 export default function InjectionSchedules() {
   const { user } = useAuth();
   const { toast } = useToast();
@@ -38,6 +51,10 @@ export default function InjectionSchedules() {
   
   const { data: missedSchedules = [], isLoading: loadingMissed } = useQuery<InjectionSchedule[]>({
     queryKey: ['/api/injection-schedules/missed'],
+  });
+  
+  const { data: notifications = [], isLoading: loadingNotifications } = useQuery<InjectionNotification[]>({
+    queryKey: ['/api/injection-schedules/notifications'],
   });
   
   const handleCheckIn = async (scheduleId: string) => {
@@ -130,6 +147,27 @@ export default function InjectionSchedules() {
       hour: '2-digit',
       minute: '2-digit',
     });
+  };
+  
+  const formatTime = (date: string) => {
+    return new Date(date).toLocaleTimeString('en-US', {
+      hour: 'numeric',
+      minute: '2-digit',
+    });
+  };
+  
+  const getNotificationMessage = (notification: InjectionNotification) => {
+    const type = notification.notificationType;
+    if (type === '7_days_before') {
+      return notification.recipientType === 'patient' 
+        ? 'Recordatorio de 7 días enviado al paciente'
+        : 'Recordatorio de 7 días enviado al equipo clínico';
+    } else if (type === 'same_day') {
+      return 'Recordatorio del día enviado al paciente';
+    } else if (type === 'no_show') {
+      return 'Alerta de no-show enviada al equipo clínico';
+    }
+    return 'Notificación enviada';
   };
   
   return (
@@ -275,6 +313,38 @@ export default function InjectionSchedules() {
           </CardContent>
         </Card>
       </div>
+      
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Bell className="h-5 w-5 text-blue-600" />
+            Notificaciones del Día
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          {loadingNotifications ? (
+            <p className="text-muted-foreground">Cargando...</p>
+          ) : notifications.length === 0 ? (
+            <p className="text-muted-foreground">No hay notificaciones para hoy</p>
+          ) : (
+            <div className="space-y-3">
+              {notifications.map((notification) => (
+                <div 
+                  key={notification.id} 
+                  className="border rounded-lg p-3 space-y-1 bg-blue-50 dark:bg-blue-950/10"
+                  data-testid={`notification-${notification.id}`}
+                >
+                  <div className="flex justify-between items-start">
+                    <p className="text-sm font-medium">{getNotificationMessage(notification)}</p>
+                    <Badge variant="secondary" className="text-xs">{formatTime(notification.sentAt || notification.createdAt)}</Badge>
+                  </div>
+                  <p className="text-xs text-muted-foreground">ID de schedule: {notification.scheduleId}</p>
+                </div>
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
     </div>
   );
 }

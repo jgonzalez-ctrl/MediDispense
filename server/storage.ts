@@ -32,7 +32,7 @@ import {
   type InsertInjectionNotification
 } from "@shared/schema";
 import { db } from "./db";
-import { eq, like, and, desc, or, sql, gte, lte, count, sum, max, countDistinct } from "drizzle-orm";
+import { eq, like, and, desc, or, sql, gte, lte, lt, count, sum, max, countDistinct } from "drizzle-orm";
 import { snowflakeClient } from "./snowflake-client";
 import bcrypt from "bcryptjs";
 
@@ -167,6 +167,7 @@ export interface IStorage {
   createInjectionNotification(notification: InsertInjectionNotification): Promise<InjectionNotification>;
   getNotificationsBySchedule(scheduleId: string): Promise<InjectionNotification[]>;
   getPendingNotifications(): Promise<InjectionNotification[]>;
+  getNotificationsInDateRange(startDate: Date, endDate: Date): Promise<InjectionNotification[]>;
   markNotificationSent(id: string, errorMessage?: string): Promise<InjectionNotification | undefined>;
 }
 
@@ -1420,6 +1421,20 @@ export class DatabaseStorage implements IStorage {
       .from(injectionNotifications)
       .where(eq(injectionNotifications.status, 'pending'))
       .orderBy(injectionNotifications.createdAt);
+    return notifications;
+  }
+  
+  async getNotificationsInDateRange(startDate: Date, endDate: Date): Promise<InjectionNotification[]> {
+    const notifications = await db
+      .select()
+      .from(injectionNotifications)
+      .where(
+        and(
+          gte(sql`COALESCE(${injectionNotifications.sentAt}, ${injectionNotifications.createdAt})`, startDate),
+          lt(sql`COALESCE(${injectionNotifications.sentAt}, ${injectionNotifications.createdAt})`, endDate)
+        )
+      )
+      .orderBy(desc(sql`COALESCE(${injectionNotifications.sentAt}, ${injectionNotifications.createdAt})`));
     return notifications;
   }
   
