@@ -481,19 +481,39 @@ export class DatabaseStorage implements IStorage {
       const externalData = await snowflakeClient.syncExternalOrders();
       const newOrders = [...externalData.pending, ...externalData.inProcess];
       
-      // Get existing local order IDs to avoid duplicates
-      const existingOrders = await db.select({ id: orders.id }).from(orders);
-      const existingOrderIds = new Set(existingOrders.map(o => o.id));
-      
-      // Filter out orders that already exist in local database
-      const ordersToInsert = newOrders.filter(order => !existingOrderIds.has(order.id));
-      
-      // Insert new orders into local database
+      // Use UPSERT to insert or update orders - prevents duplicates and keeps data fresh
       let actualNewOrders = 0;
-      if (ordersToInsert.length > 0) {
-        await db.insert(orders).values(ordersToInsert).onConflictDoNothing();
-        actualNewOrders = ordersToInsert.length;
-        console.log(`Inserted ${actualNewOrders} new orders into local database`);
+      if (newOrders.length > 0) {
+        // Get existing order IDs before insert to count new ones
+        const existingOrders = await db.select({ id: orders.id }).from(orders);
+        const existingOrderIds = new Set(existingOrders.map(o => o.id));
+        
+        // Use onConflictDoUpdate to update existing orders with fresh Snowflake data
+        await db.insert(orders)
+          .values(newOrders)
+          .onConflictDoUpdate({
+            target: orders.id,
+            set: {
+              status: sql`EXCLUDED.status`,
+              lastName: sql`EXCLUDED.last_name`,
+              firstName: sql`EXCLUDED.first_name`,
+              vaccineName: sql`EXCLUDED.vaccine_name`,
+              ndc: sql`EXCLUDED.ndc`,
+              quantity: sql`EXCLUDED.quantity`,
+              refills: sql`EXCLUDED.refills`,
+              prescriber: sql`EXCLUDED.prescriber`,
+              appointmentDate: sql`EXCLUDED.appointment_date`,
+              insurancePrimary: sql`EXCLUDED.insurance_primary`,
+              insuranceSecondary: sql`EXCLUDED.insurance_secondary`,
+              lastVisitDate: sql`EXCLUDED.last_visit_date`,
+              lastVisitBilledName: sql`EXCLUDED.last_visit_billed_name`,
+              lastAppointmentId: sql`EXCLUDED.last_appointment_id`
+            }
+          });
+        
+        // Count only truly new orders
+        actualNewOrders = newOrders.filter(order => !existingOrderIds.has(order.id)).length;
+        console.log(`Inserted/Updated ${newOrders.length} orders: ${actualNewOrders} new, ${newOrders.length - actualNewOrders} updated`);
       }
       
       // Update cache - always refresh completely
@@ -524,6 +544,14 @@ export class DatabaseStorage implements IStorage {
     let medicationsCreated = 0;
     let inventoryItemsCreated = 0;
     
+    // Map medication names to NDCs - consistent mapping to prevent duplicates
+    const ndcMap: { [key: string]: string } = {
+      'apretude': '49281-0401-88',
+      'cabenuva': '49281-0402-88', 
+      'yeztugo': '49281-0403-88',
+      'sunlenca': '49281-0404-88'
+    };
+    
     // Extract unique medications from orders
     const uniqueMedications = new Map();
     
@@ -533,27 +561,35 @@ export class DatabaseStorage implements IStorage {
         continue;
       }
       
-      // Map medication names to NDCs
-      const ndcMap: { [key: string]: string } = {
-        'apretude': '49281-0401-88',
-        'cabenuva': '49281-0402-88', 
-        'yeztugo': '49281-0403-88',
-        'sunlenca': '49281-0404-88'
-      };
+      // First check if medication already exists in database to use existing NDC
+      const existingMeds = await db.select().from(medications).where(eq(medications.name, order.vaccineName));
+      const existingMed = existingMeds[0];
       
-      let mappedNdc = '00000-000-00'; // Default placeholder
-      for (const [medName, ndc] of Object.entries(ndcMap)) {
-        if (medicationKey.includes(medName)) {
-          mappedNdc = ndc;
-          break;
+      let mappedNdc: string = '00000-000-00'; // Default placeholder
+      
+      if (existingMed) {
+        // Use existing NDC to prevent duplicates
+        mappedNdc = existingMed.ndc;
+      } else {
+        // Check if this is a known medication
+        let foundKnownMed = false;
+        for (const [medName, ndc] of Object.entries(ndcMap)) {
+          if (medicationKey.includes(medName)) {
+            mappedNdc = ndc;
+            foundKnownMed = true;
+            break;
+          }
         }
-      }
-      
-      // Generate unique NDC for unknown medications using crypto UUID
-      if (mappedNdc === '00000-000-00') {
-        // Use crypto.randomUUID for truly unique NDC generation
-        const uuid = crypto.randomUUID().replace(/-/g, '');
-        mappedNdc = `99${uuid.substring(0,3)}-${uuid.substring(3,6)}-${uuid.substring(6,8)}`;
+        
+        // For unknown medications, use a consistent placeholder based on name hash
+        if (!foundKnownMed) {
+          // Create consistent NDC from medication name to prevent random NDCs on re-sync
+          const nameHash = medicationKey.split('').reduce((acc, char) => {
+            return ((acc << 5) - acc) + char.charCodeAt(0);
+          }, 0);
+          const hashStr = Math.abs(nameHash).toString().padStart(11, '0').substring(0, 11);
+          mappedNdc = `99${hashStr.substring(0,3)}-${hashStr.substring(3,7)}-${hashStr.substring(7,9)}`;
+        }
       }
       
       uniqueMedications.set(medicationKey, {
@@ -571,40 +607,57 @@ export class DatabaseStorage implements IStorage {
       });
     }
     
-    // Create or update medications
+    // Create or update medications using UPSERT
     for (const medicationData of uniqueMedications.values()) {
       try {
-        // Check if medication already exists by name (not NDC since placeholders can be duplicate)
+        // Check if medication exists before insert
         const existingMedications = await db.select().from(medications).where(eq(medications.name, medicationData.name));
         const existingMedication = existingMedications[0];
         
         if (!existingMedication) {
           // Create new medication
-          await this.createMedication(medicationData);
+          await db.insert(medications)
+            .values(medicationData)
+            .onConflictDoUpdate({
+              target: medications.name,
+              set: {
+                genericName: sql`EXCLUDED.generic_name`,
+                manufacturer: sql`EXCLUDED.manufacturer`,
+                isActive: sql`EXCLUDED.is_active`,
+                updatedAt: new Date()
+              }
+            });
           medicationsCreated++;
           
-          // Create initial inventory record - get the medication by name since we just created it
+          // Create initial inventory record
           const newMedications = await db.select().from(medications).where(eq(medications.name, medicationData.name));
           const newMedication = newMedications[0];
           if (newMedication) {
             try {
-              const inventoryData = {
-                medicationId: newMedication.id,
-                location: 'main',
-                currentStock: 0, // Start with 0 stock for external medications
-                reservedStock: 0,
-                lotNumber: 'External-LOT',
-                expirationDate: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000) // 1 year from now
-              };
+              // Check if inventory already exists for this medication
+              const existingInventory = await db.select()
+                .from(inventory)
+                .where(eq(inventory.medicationId, newMedication.id));
               
-              await this.createInventory(inventoryData);
-              inventoryItemsCreated++;
+              if (existingInventory.length === 0) {
+                const inventoryData = {
+                  medicationId: newMedication.id,
+                  location: 'main',
+                  currentStock: 0,
+                  reservedStock: 0,
+                  lotNumber: 'External-LOT',
+                  expirationDate: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000)
+                };
+                
+                await db.insert(inventory).values(inventoryData);
+                inventoryItemsCreated++;
+              }
             } catch (inventoryError) {
               console.warn(`Failed to create inventory for medication ${newMedication.name}:`, inventoryError);
             }
           }
         } else {
-          console.log(`Medication ${medicationData.name} already exists with NDC ${medicationData.ndc}`);
+          console.log(`Medication ${medicationData.name} already exists, skipping creation`);
         }
       } catch (error) {
         console.error(`Error creating medication ${medicationData.name}:`, error);
