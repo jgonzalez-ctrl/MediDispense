@@ -216,6 +216,79 @@ export const insertInventoryMovementSchema = createInsertSchema(inventoryMovemen
   timestamp: true,
 });
 
+// Injection Schedule Status Enum
+export const INJECTION_STATUS = {
+  SCHEDULED: 'scheduled',
+  COMPLETED: 'completed',
+  MISSED: 'missed',
+  RESCHEDULED: 'rescheduled',
+  CANCELLED: 'cancelled'
+} as const;
+
+export type InjectionStatus = typeof INJECTION_STATUS[keyof typeof INJECTION_STATUS];
+
+// Notification Type Enum
+export const NOTIFICATION_TYPE = {
+  SEVEN_DAYS_BEFORE: '7_days_before',
+  SAME_DAY: 'same_day',
+  NO_SHOW: 'no_show'
+} as const;
+
+export type NotificationType = typeof NOTIFICATION_TYPE[keyof typeof NOTIFICATION_TYPE];
+
+// Notification Method Enum
+export const NOTIFICATION_METHOD = {
+  SMS: 'sms',
+  EMAIL: 'email',
+  BOTH: 'both'
+} as const;
+
+export type NotificationMethod = typeof NOTIFICATION_METHOD[keyof typeof NOTIFICATION_METHOD];
+
+// Injection Schedules - Tracks Apretude/Cabenuva injection schedules
+export const injectionSchedules = pgTable("injection_schedules", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  orderId: varchar("order_id").references(() => orders.id).notNull(),
+  patientId: text("patient_id").notNull(),
+  patientName: text("patient_name"), // Denormalized for easier display
+  medicationName: text("medication_name").notNull(), // Apretude or Cabenuva
+  injectionNumber: integer("injection_number").notNull(), // 1, 2, 3, 4...
+  scheduledDate: timestamp("scheduled_date").notNull(),
+  completedDate: timestamp("completed_date"), // Null until administered
+  checkInTime: timestamp("check_in_time"), // When patient checks in
+  status: text("status").notNull().default(INJECTION_STATUS.SCHEDULED),
+  administeredBy: varchar("administered_by").references(() => users.id),
+  notes: text("notes"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+// Injection Notifications - Tracks all notifications sent for injections
+export const injectionNotifications = pgTable("injection_notifications", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  scheduleId: varchar("schedule_id").references(() => injectionSchedules.id).notNull(),
+  notificationType: text("notification_type").notNull(), // 7_days_before, same_day, no_show
+  recipientType: text("recipient_type").notNull(), // 'patient', 'clinical_team'
+  recipientContact: text("recipient_contact"), // Phone or email
+  method: text("method").notNull().default(NOTIFICATION_METHOD.SMS), // sms, email, both
+  status: text("status").notNull().default('pending'), // pending, sent, failed
+  sentAt: timestamp("sent_at"),
+  errorMessage: text("error_message"), // If failed
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+// Schemas for injection schedules
+export const insertInjectionScheduleSchema = createInsertSchema(injectionSchedules).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertInjectionNotificationSchema = createInsertSchema(injectionNotifications).omit({
+  id: true,
+  createdAt: true,
+});
+
 export type InsertUser = z.infer<typeof insertUserSchema>;
 export type User = typeof users.$inferSelect;
 export type Order = typeof orders.$inferSelect;
@@ -233,3 +306,9 @@ export type Inventory = typeof inventory.$inferSelect;
 export type InsertInventory = z.infer<typeof insertInventorySchema>;
 export type InventoryMovement = typeof inventoryMovements.$inferSelect;
 export type InsertInventoryMovement = z.infer<typeof insertInventoryMovementSchema>;
+
+// Injection schedule types
+export type InjectionSchedule = typeof injectionSchedules.$inferSelect;
+export type InsertInjectionSchedule = z.infer<typeof insertInjectionScheduleSchema>;
+export type InjectionNotification = typeof injectionNotifications.$inferSelect;
+export type InsertInjectionNotification = z.infer<typeof insertInjectionNotificationSchema>;
