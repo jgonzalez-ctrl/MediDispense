@@ -6,7 +6,11 @@ import {
   medications,
   inventory,
   inventoryMovements,
+  injectionSchedules,
+  injectionNotifications,
   ENTRY_METHOD,
+  INJECTION_STATUS,
+  NOTIFICATION_TYPE,
   type User, 
   type InsertUser,
   type Order,
@@ -21,7 +25,11 @@ import {
   type InsertInventory,
   type InventoryMovement,
   type InsertInventoryMovement,
-  type ManualNdcEntry
+  type ManualNdcEntry,
+  type InjectionSchedule,
+  type InsertInjectionSchedule,
+  type InjectionNotification,
+  type InsertInjectionNotification
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, like, and, desc, or, sql, gte, lte, count, sum, max, countDistinct } from "drizzle-orm";
@@ -144,6 +152,22 @@ export interface IStorage {
   getAuditLogs(limit?: number, offset?: number): Promise<AuditLog[]>;
   getAuditLogsByUser(userId: string, limit?: number): Promise<AuditLog[]>;
   getAuditLogsByEntity(entityType: string, entityId: string): Promise<AuditLog[]>;
+  
+  // Injection schedule methods
+  createInjectionSchedule(schedule: InsertInjectionSchedule): Promise<InjectionSchedule>;
+  getInjectionSchedulesByOrder(orderId: string): Promise<InjectionSchedule[]>;
+  getInjectionSchedulesByPatient(patientId: string): Promise<InjectionSchedule[]>;
+  getUpcomingInjections(daysAhead?: number): Promise<InjectionSchedule[]>;
+  updateInjectionScheduleStatus(id: string, status: string, administeredBy?: string): Promise<InjectionSchedule | undefined>;
+  checkInPatient(scheduleId: string): Promise<InjectionSchedule | undefined>;
+  completeInjection(scheduleId: string, userId: string, notes?: string): Promise<InjectionSchedule | undefined>;
+  getMissedInjections(): Promise<InjectionSchedule[]>;
+  
+  // Injection notification methods
+  createInjectionNotification(notification: InsertInjectionNotification): Promise<InjectionNotification>;
+  getNotificationsBySchedule(scheduleId: string): Promise<InjectionNotification[]>;
+  getPendingNotifications(): Promise<InjectionNotification[]>;
+  markNotificationSent(id: string, errorMessage?: string): Promise<InjectionNotification | undefined>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -1253,6 +1277,166 @@ export class DatabaseStorage implements IStorage {
       )
       .orderBy(desc(auditLogs.timestamp));
     return logs;
+  }
+  
+  // Injection Schedule Methods
+  async createInjectionSchedule(insertSchedule: InsertInjectionSchedule): Promise<InjectionSchedule> {
+    const [schedule] = await db
+      .insert(injectionSchedules)
+      .values(insertSchedule)
+      .returning();
+    return schedule;
+  }
+  
+  async getInjectionSchedulesByOrder(orderId: string): Promise<InjectionSchedule[]> {
+    const schedules = await db
+      .select()
+      .from(injectionSchedules)
+      .where(eq(injectionSchedules.orderId, orderId))
+      .orderBy(injectionSchedules.injectionNumber);
+    return schedules;
+  }
+  
+  async getInjectionSchedulesByPatient(patientId: string): Promise<InjectionSchedule[]> {
+    const schedules = await db
+      .select()
+      .from(injectionSchedules)
+      .where(eq(injectionSchedules.patientId, patientId))
+      .orderBy(desc(injectionSchedules.scheduledDate));
+    return schedules;
+  }
+  
+  async getUpcomingInjections(daysAhead: number = 30): Promise<InjectionSchedule[]> {
+    const now = new Date();
+    const futureDate = new Date();
+    futureDate.setDate(futureDate.getDate() + daysAhead);
+    
+    const schedules = await db
+      .select()
+      .from(injectionSchedules)
+      .where(
+        and(
+          eq(injectionSchedules.status, INJECTION_STATUS.SCHEDULED),
+          gte(injectionSchedules.scheduledDate, now),
+          lte(injectionSchedules.scheduledDate, futureDate)
+        )
+      )
+      .orderBy(injectionSchedules.scheduledDate);
+    return schedules;
+  }
+  
+  async updateInjectionScheduleStatus(
+    id: string, 
+    status: string, 
+    administeredBy?: string
+  ): Promise<InjectionSchedule | undefined> {
+    const updateData: any = { 
+      status,
+      updatedAt: new Date()
+    };
+    
+    if (administeredBy) {
+      updateData.administeredBy = administeredBy;
+    }
+    
+    const [schedule] = await db
+      .update(injectionSchedules)
+      .set(updateData)
+      .where(eq(injectionSchedules.id, id))
+      .returning();
+    return schedule || undefined;
+  }
+  
+  async checkInPatient(scheduleId: string): Promise<InjectionSchedule | undefined> {
+    const [schedule] = await db
+      .update(injectionSchedules)
+      .set({ 
+        checkInTime: new Date(),
+        updatedAt: new Date()
+      })
+      .where(eq(injectionSchedules.id, scheduleId))
+      .returning();
+    return schedule || undefined;
+  }
+  
+  async completeInjection(
+    scheduleId: string, 
+    userId: string, 
+    notes?: string
+  ): Promise<InjectionSchedule | undefined> {
+    const [schedule] = await db
+      .update(injectionSchedules)
+      .set({ 
+        status: INJECTION_STATUS.COMPLETED,
+        completedDate: new Date(),
+        administeredBy: userId,
+        notes: notes || undefined,
+        updatedAt: new Date()
+      })
+      .where(eq(injectionSchedules.id, scheduleId))
+      .returning();
+    return schedule || undefined;
+  }
+  
+  async getMissedInjections(): Promise<InjectionSchedule[]> {
+    const now = new Date();
+    
+    const schedules = await db
+      .select()
+      .from(injectionSchedules)
+      .where(
+        and(
+          eq(injectionSchedules.status, INJECTION_STATUS.SCHEDULED),
+          lte(injectionSchedules.scheduledDate, now)
+        )
+      )
+      .orderBy(injectionSchedules.scheduledDate);
+    return schedules;
+  }
+  
+  // Injection Notification Methods
+  async createInjectionNotification(
+    insertNotification: InsertInjectionNotification
+  ): Promise<InjectionNotification> {
+    const [notification] = await db
+      .insert(injectionNotifications)
+      .values(insertNotification)
+      .returning();
+    return notification;
+  }
+  
+  async getNotificationsBySchedule(scheduleId: string): Promise<InjectionNotification[]> {
+    const notifications = await db
+      .select()
+      .from(injectionNotifications)
+      .where(eq(injectionNotifications.scheduleId, scheduleId))
+      .orderBy(desc(injectionNotifications.createdAt));
+    return notifications;
+  }
+  
+  async getPendingNotifications(): Promise<InjectionNotification[]> {
+    const notifications = await db
+      .select()
+      .from(injectionNotifications)
+      .where(eq(injectionNotifications.status, 'pending'))
+      .orderBy(injectionNotifications.createdAt);
+    return notifications;
+  }
+  
+  async markNotificationSent(
+    id: string, 
+    errorMessage?: string
+  ): Promise<InjectionNotification | undefined> {
+    const [notification] = await db
+      .update(injectionNotifications)
+      .set({ 
+        status: errorMessage ? 'failed' : 'sent',
+        sentAt: new Date(),
+        errorMessage: errorMessage || undefined
+      })
+      .where(eq(injectionNotifications.id, id))
+      .returning();
+    return notification || undefined;
   }
 }
 

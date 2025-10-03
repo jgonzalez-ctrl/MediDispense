@@ -9,6 +9,8 @@ import {
   insertInventoryMovementSchema,
   manualNdcEntrySchema,
   insertUserSchema,
+  insertInjectionScheduleSchema,
+  insertInjectionNotificationSchema,
   USER_ROLE,
   type UserRole,
   type User
@@ -1329,6 +1331,195 @@ export async function registerRoutes(app: Express): Promise<Server> {
       console.error("Error processing inventory movement:", error);
       const message = error instanceof Error ? error.message : "Failed to process inventory movement";
       res.status(500).json({ error: message });
+    }
+  });
+  
+  // ==================== INJECTION SCHEDULE ENDPOINTS ====================
+  
+  // Create injection schedule (when order is prepared)
+  app.post("/api/injection-schedules", requireAuth, requireCapability('addNdc'), async (req, res) => {
+    try {
+      const validatedData = insertInjectionScheduleSchema.parse(req.body);
+      const schedule = await storage.createInjectionSchedule(validatedData);
+      await createAuditLog(req, 'create', 'injection_schedule', schedule.id, validatedData);
+      res.status(201).json(schedule);
+    } catch (error) {
+      console.error("Error creating injection schedule:", error);
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: "Invalid request data", details: error.errors });
+      }
+      res.status(500).json({ error: "Failed to create injection schedule" });
+    }
+  });
+  
+  // Get injection schedules by order
+  app.get("/api/injection-schedules/order/:orderId", requireAuth, async (req, res) => {
+    try {
+      const schedules = await storage.getInjectionSchedulesByOrder(req.params.orderId);
+      res.json(schedules);
+    } catch (error) {
+      console.error("Error fetching injection schedules:", error);
+      res.status(500).json({ error: "Failed to fetch injection schedules" });
+    }
+  });
+  
+  // Get injection schedules by patient
+  app.get("/api/injection-schedules/patient/:patientId", requireAuth, async (req, res) => {
+    try {
+      const schedules = await storage.getInjectionSchedulesByPatient(req.params.patientId);
+      res.json(schedules);
+    } catch (error) {
+      console.error("Error fetching patient injection schedules:", error);
+      res.status(500).json({ error: "Failed to fetch patient injection schedules" });
+    }
+  });
+  
+  // Get upcoming injections
+  app.get("/api/injection-schedules/upcoming", requireAuth, async (req, res) => {
+    try {
+      let daysAhead = 30; // default
+      
+      if (req.query.days) {
+        const parsedDays = parseInt(req.query.days as string);
+        if (isNaN(parsedDays) || parsedDays < 0) {
+          return res.status(400).json({ error: "Invalid 'days' parameter. Must be a positive number." });
+        }
+        daysAhead = parsedDays;
+      }
+      
+      const schedules = await storage.getUpcomingInjections(daysAhead);
+      res.json(schedules);
+    } catch (error) {
+      console.error("Error fetching upcoming injections:", error);
+      res.status(500).json({ error: "Failed to fetch upcoming injections" });
+    }
+  });
+  
+  // Get missed injections (no-shows)
+  app.get("/api/injection-schedules/missed", requireAuth, async (req, res) => {
+    try {
+      const schedules = await storage.getMissedInjections();
+      res.json(schedules);
+    } catch (error) {
+      console.error("Error fetching missed injections:", error);
+      res.status(500).json({ error: "Failed to fetch missed injections" });
+    }
+  });
+  
+  // Check-in patient
+  app.post("/api/injection-schedules/:id/check-in", requireAuth, requireCapability('addNdc'), async (req, res) => {
+    try {
+      const schedule = await storage.checkInPatient(req.params.id);
+      if (!schedule) {
+        return res.status(404).json({ error: "Injection schedule not found" });
+      }
+      await createAuditLog(req, 'check_in', 'injection_schedule', schedule.id, { checkInTime: schedule.checkInTime });
+      res.json(schedule);
+    } catch (error) {
+      console.error("Error checking in patient:", error);
+      res.status(500).json({ error: "Failed to check in patient" });
+    }
+  });
+  
+  // Complete injection (mark as administered)
+  app.post("/api/injection-schedules/:id/complete", requireAuth, requireCapability('dispense'), async (req, res) => {
+    try {
+      const { notes } = req.body;
+      const userId = req.user?.id;
+      
+      if (!userId) {
+        return res.status(401).json({ error: "User not authenticated" });
+      }
+      
+      const schedule = await storage.completeInjection(req.params.id, userId, notes);
+      if (!schedule) {
+        return res.status(404).json({ error: "Injection schedule not found" });
+      }
+      
+      await createAuditLog(req, 'complete_injection', 'injection_schedule', schedule.id, { 
+        completedDate: schedule.completedDate,
+        administeredBy: userId,
+        notes 
+      });
+      
+      res.json(schedule);
+    } catch (error) {
+      console.error("Error completing injection:", error);
+      res.status(500).json({ error: "Failed to complete injection" });
+    }
+  });
+  
+  // Update injection schedule status
+  app.patch("/api/injection-schedules/:id/status", requireAuth, requireCapability('dispense'), async (req, res) => {
+    try {
+      const { status, administeredBy } = req.body;
+      const schedule = await storage.updateInjectionScheduleStatus(req.params.id, status, administeredBy);
+      
+      if (!schedule) {
+        return res.status(404).json({ error: "Injection schedule not found" });
+      }
+      
+      await createAuditLog(req, 'update_status', 'injection_schedule', schedule.id, { status, administeredBy });
+      res.json(schedule);
+    } catch (error) {
+      console.error("Error updating injection schedule status:", error);
+      res.status(500).json({ error: "Failed to update injection schedule status" });
+    }
+  });
+  
+  // ==================== INJECTION NOTIFICATION ENDPOINTS ====================
+  
+  // Create notification
+  app.post("/api/injection-notifications", requireAuth, async (req, res) => {
+    try {
+      const validatedData = insertInjectionNotificationSchema.parse(req.body);
+      const notification = await storage.createInjectionNotification(validatedData);
+      res.status(201).json(notification);
+    } catch (error) {
+      console.error("Error creating notification:", error);
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: "Invalid request data", details: error.errors });
+      }
+      res.status(500).json({ error: "Failed to create notification" });
+    }
+  });
+  
+  // Get notifications by schedule
+  app.get("/api/injection-notifications/schedule/:scheduleId", requireAuth, async (req, res) => {
+    try {
+      const notifications = await storage.getNotificationsBySchedule(req.params.scheduleId);
+      res.json(notifications);
+    } catch (error) {
+      console.error("Error fetching notifications:", error);
+      res.status(500).json({ error: "Failed to fetch notifications" });
+    }
+  });
+  
+  // Get pending notifications
+  app.get("/api/injection-notifications/pending", requireAuth, async (req, res) => {
+    try {
+      const notifications = await storage.getPendingNotifications();
+      res.json(notifications);
+    } catch (error) {
+      console.error("Error fetching pending notifications:", error);
+      res.status(500).json({ error: "Failed to fetch pending notifications" });
+    }
+  });
+  
+  // Mark notification as sent
+  app.patch("/api/injection-notifications/:id/sent", requireAuth, async (req, res) => {
+    try {
+      const { errorMessage } = req.body;
+      const notification = await storage.markNotificationSent(req.params.id, errorMessage);
+      
+      if (!notification) {
+        return res.status(404).json({ error: "Notification not found" });
+      }
+      
+      res.json(notification);
+    } catch (error) {
+      console.error("Error marking notification as sent:", error);
+      res.status(500).json({ error: "Failed to mark notification as sent" });
     }
   });
 
