@@ -39,7 +39,7 @@ interface SearchFilters {
 }
 
 import type { ApiOrder } from "@/api";
-import { fetchOrders, scanNDC, dispense, syncSnowflake, fetchNdcStatistics, ORDER_STATUS, updateAppointment, updateComments, updateInsurance } from "@/api";
+import { fetchOrders, scanNDC, dispense, syncSnowflake, fetchNdcStatistics, ORDER_STATUS, updateAppointment, updateComments, updateInsurance, getPatientInjectionStatus } from "@/api";
 
 type Status = ApiOrder['status'];
 
@@ -118,6 +118,12 @@ export default function Dashboard({ medicationFilter, statusFilter }: DashboardP
     queryKey: ['ndc-statistics'],
     queryFn: fetchNdcStatistics,
     refetchInterval: 300000, // Refresh every 5 minutes
+  });
+
+  const { data: injectionStatus = {} } = useQuery({
+    queryKey: ['patient-injection-status'],
+    queryFn: getPatientInjectionStatus,
+    refetchInterval: 60000, // Refresh every minute
   });
 
   // ---------- MUTATIONS ----------
@@ -589,9 +595,21 @@ export default function Dashboard({ medicationFilter, statusFilter }: DashboardP
                     </td>
                     <td className="p-3">{o.ndc || '—'}</td>
                     <td className="p-3">
-                      <Badge className={statusBadgeClass}>
-                        {o.status === 'prepared' ? 'Ready to Schedule' : o.status}
-                      </Badge>
+                      <div className="flex flex-col gap-1">
+                        <Badge className={statusBadgeClass}>
+                          {o.status === 'prepared' ? 'Ready to Schedule' : o.status}
+                        </Badge>
+                        {injectionStatus[o.patientId]?.hasUpcoming && (
+                          <Badge variant="outline" className="text-xs bg-blue-50 text-blue-700 border-blue-300 dark:bg-blue-900/20 dark:text-blue-400 dark:border-blue-700">
+                            Injection Due Soon
+                          </Badge>
+                        )}
+                        {injectionStatus[o.patientId]?.hasMissed && (
+                          <Badge variant="outline" className="text-xs bg-red-50 text-red-700 border-red-300 dark:bg-red-900/20 dark:text-red-400 dark:border-red-700">
+                            Missed Injection
+                          </Badge>
+                        )}
+                      </div>
                     </td>
                     <td className="p-3">
                       <div className="flex gap-2 items-center">

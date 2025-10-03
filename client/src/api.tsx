@@ -60,6 +60,11 @@ export async function syncSnowflake(): Promise<{ synced: number; medicationsCrea
   };
 }
 
+// Get injection status for all patients
+export async function getPatientInjectionStatus(): Promise<Record<string, { hasUpcoming: boolean; hasMissed: boolean; upcomingCount: number; missedCount: number }>> {
+  return jfetch<Record<string, { hasUpcoming: boolean; hasMissed: boolean; upcomingCount: number; missedCount: number }>>('/api/injection-schedules/patient-status');
+}
+
 // POST /api/orders/{id}/scan-ndc { ndc }
 export const scanNDC = (orderId: string, ndc: string) =>
   jfetch<ApiOrder>(`/api/orders/${orderId}/scan-ndc`, {

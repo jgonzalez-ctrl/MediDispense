@@ -1421,6 +1421,38 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.status(500).json({ error: "Failed to fetch notifications" });
     }
   });
+
+  // Get injection status for all patients (for dashboard badges)
+  app.get("/api/injection-schedules/patient-status", requireAuth, async (req, res) => {
+    try {
+      const upcomingSchedules = await storage.getUpcomingInjections(30);
+      const missedSchedules = await storage.getMissedInjections();
+      
+      // Group by patient ID
+      const patientStatus: Record<string, { hasUpcoming: boolean; hasMissed: boolean; upcomingCount: number; missedCount: number }> = {};
+      
+      upcomingSchedules.forEach(schedule => {
+        if (!patientStatus[schedule.patientId]) {
+          patientStatus[schedule.patientId] = { hasUpcoming: false, hasMissed: false, upcomingCount: 0, missedCount: 0 };
+        }
+        patientStatus[schedule.patientId].hasUpcoming = true;
+        patientStatus[schedule.patientId].upcomingCount++;
+      });
+      
+      missedSchedules.forEach(schedule => {
+        if (!patientStatus[schedule.patientId]) {
+          patientStatus[schedule.patientId] = { hasUpcoming: false, hasMissed: false, upcomingCount: 0, missedCount: 0 };
+        }
+        patientStatus[schedule.patientId].hasMissed = true;
+        patientStatus[schedule.patientId].missedCount++;
+      });
+      
+      res.json(patientStatus);
+    } catch (error: any) {
+      console.error('Error fetching patient injection status:', error);
+      res.status(500).json({ error: error.message });
+    }
+  });
   
   // Check-in patient
   app.post("/api/injection-schedules/:id/check-in", requireAuth, requireCapability('addNdc'), async (req, res) => {
