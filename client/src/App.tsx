@@ -19,6 +19,7 @@ import NotFound from "@/pages/NotFound";
 import MedicationView from "@/pages/MedicationView";
 import Login from "@/pages/Login";
 import AuditLogs from "@/pages/AuditLogs";
+import InjectionSchedules from "@/pages/InjectionSchedules";
 import { NotificationCenter, NotificationBadge } from "@/components/NotificationCenter";
 import { Loader2 } from "lucide-react";
 
@@ -56,6 +57,7 @@ function ProtectedRouter() {
     <Switch>
       <Route path="/" component={DashboardRoute} />
       <Route path="/:medication/:status" component={MedicationView} />
+      <Route path="/injections" component={InjectionSchedules} />
       <Route path="/inventory" component={Inventory} />
       <Route path="/reports" component={Reports} />
       <Route path="/audit-logs" component={AuditLogs} />

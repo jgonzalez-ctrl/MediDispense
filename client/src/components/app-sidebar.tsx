@@ -9,7 +9,8 @@ import {
   AlertTriangle,
   ChevronRight,
   Syringe,
-  Shield
+  Shield,
+  Calendar
 } from "lucide-react";
 import {
   Sidebar,
@@ -155,6 +156,18 @@ export function AppSidebar() {
           <SidebarGroupLabel>System</SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
+              <SidebarMenuItem>
+                <SidebarMenuButton 
+                  asChild 
+                  className={location === "/injections" ? "bg-sidebar-accent" : ""}
+                  data-testid="nav-injections"
+                >
+                  <Link href="/injections">
+                    <Calendar className="h-4 w-4" />
+                    <span>Injection Schedules</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
               <SidebarMenuItem>
                 <SidebarMenuButton 
                   asChild 
