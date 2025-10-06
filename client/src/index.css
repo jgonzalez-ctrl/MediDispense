@@ -326,3 +326,83 @@
     inset: -1px;
   }
 }
+
+/* Print Styles for Role Manual */
+@media print {
+  /* Reset page margins and use full width */
+  @page {
+    margin: 1cm;
+    size: letter;
+  }
+
+  /* Hide elements that shouldn't be printed */
+  .print\:hidden {
+    display: none !important;
+  }
+
+  /* Ensure visible sections are displayed */
+  .print\:break-inside-avoid {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  /* Remove scrolling behavior for print */
+  .print\:h-auto {
+    height: auto !important;
+  }
+
+  .print\:overflow-visible {
+    overflow: visible !important;
+  }
+
+  /* Ensure cards and content flow properly */
+  body * {
+    visibility: visible !important;
+  }
+
+  /* Add page breaks between major sections */
+  [data-testid^="card-"] {
+    page-break-after: auto;
+    page-break-inside: avoid;
+  }
+
+  /* Ensure colors print correctly */
+  * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+    color-adjust: exact !important;
+  }
+
+  /* Optimize text for print */
+  body {
+    font-size: 11pt;
+    line-height: 1.4;
+  }
+
+  h1 {
+    font-size: 20pt;
+    margin-bottom: 12pt;
+  }
+
+  h2, h3 {
+    font-size: 14pt;
+    margin-top: 12pt;
+    margin-bottom: 6pt;
+  }
+
+  h4 {
+    font-size: 12pt;
+    margin-top: 8pt;
+    margin-bottom: 4pt;
+  }
+
+  /* Ensure borders and backgrounds print */
+  .border, .border-2, .border-l-4 {
+    border-color: #000 !important;
+  }
+
+  /* Print badges with visible borders */
+  .bg-amber-100, .bg-blue-100, .bg-green-100, .bg-gray-100, .bg-red-50, .bg-blue-50 {
+    border: 1px solid #666 !important;
+  }
+}

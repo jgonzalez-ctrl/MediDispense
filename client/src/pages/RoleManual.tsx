@@ -1,27 +1,76 @@
+import { useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { BookOpen, Users, Syringe, Heart, Pill, Shield, AlertCircle, CheckCircle, Clock, Package, Calendar, FileText, BarChart3, Eye, EyeOff, ArrowRight } from "lucide-react";
+import { BookOpen, Users, Syringe, Heart, Pill, Shield, AlertCircle, CheckCircle, Clock, Package, Calendar, FileText, BarChart3, Eye, EyeOff, ArrowRight, Printer } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
+import { Button } from "@/components/ui/button";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+
+type RoleFilter = "all" | "color-guide" | "front-desk" | "nurse" | "care-manager" | "pharmacy" | "manager-admin";
 
 export default function RoleManual() {
+  const [selectedRole, setSelectedRole] = useState<RoleFilter>("all");
+
+  const handlePrint = () => {
+    window.print();
+  };
+
+  const shouldShowSection = (section: RoleFilter) => {
+    if (selectedRole === "all") return true;
+    return selectedRole === section;
+  };
+
   return (
     <div className="h-full flex flex-col p-6 gap-6">
-      <div className="flex items-center gap-3">
-        <div className="flex items-center justify-center w-10 h-10 bg-primary rounded-md">
-          <BookOpen className="h-5 w-5 text-primary-foreground" />
+      <div className="flex items-center justify-between gap-3 print:flex-col print:items-start">
+        <div className="flex items-center gap-3">
+          <div className="flex items-center justify-center w-10 h-10 bg-primary rounded-md print:hidden">
+            <BookOpen className="h-5 w-5 text-primary-foreground" />
+          </div>
+          <div>
+            <h1 className="text-2xl font-bold">PharmDispense - Complete Role Manuals</h1>
+            <p className="text-sm text-muted-foreground print:hidden">Comprehensive user guides with visual references for each system role</p>
+          </div>
         </div>
-        <div>
-          <h1 className="text-2xl font-bold">PharmDispense - Complete Role Manuals</h1>
-          <p className="text-sm text-muted-foreground">Comprehensive user guides with visual references for each system role</p>
+
+        {/* Filter and Print Controls */}
+        <div className="flex items-center gap-3 print:hidden">
+          <Select value={selectedRole} onValueChange={(value) => setSelectedRole(value as RoleFilter)}>
+            <SelectTrigger className="w-[200px]" data-testid="select-role-filter">
+              <SelectValue placeholder="Select role to print" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All Manuals</SelectItem>
+              <SelectItem value="color-guide">Color System Guide</SelectItem>
+              <SelectItem value="front-desk">Front Desk</SelectItem>
+              <SelectItem value="nurse">Nurse</SelectItem>
+              <SelectItem value="care-manager">Care Manager</SelectItem>
+              <SelectItem value="pharmacy">Pharmacy</SelectItem>
+              <SelectItem value="manager-admin">Manager/Admin</SelectItem>
+            </SelectContent>
+          </Select>
+          
+          <Button onClick={handlePrint} variant="outline" data-testid="button-print-manual">
+            <Printer className="h-4 w-4 mr-2" />
+            Print
+          </Button>
         </div>
       </div>
 
-      <ScrollArea className="flex-1">
-        <div className="space-y-6 pr-4">
+      <ScrollArea className="flex-1 print:h-auto print:overflow-visible">
+        <div className="space-y-6 pr-4 print:pr-0">
           
           {/* COLOR SYSTEM GUIDE */}
-          <Card className="border-2 border-primary" data-testid="card-color-system">
+          <Card 
+            className={`border-2 border-primary print:break-inside-avoid ${!shouldShowSection("color-guide") ? "hidden print:hidden" : ""}`} 
+            data-testid="card-color-system">
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-xl">
                 <Package className="h-6 w-6" />
@@ -265,7 +314,9 @@ export default function RoleManual() {
           </Card>
 
           {/* ROLE 1: FRONT DESK */}
-          <Card data-testid="card-front-desk-manual">
+          <Card 
+            className={`print:break-inside-avoid ${!shouldShowSection("front-desk") ? "hidden print:hidden" : ""}`} 
+            data-testid="card-front-desk-manual">
             <CardHeader className="bg-muted/50">
               <CardTitle className="flex items-center gap-2 text-xl">
                 <Users className="h-6 w-6" />
@@ -465,7 +516,9 @@ export default function RoleManual() {
           </Card>
 
           {/* ROLE 2: NURSE */}
-          <Card data-testid="card-nurse-manual">
+          <Card 
+            className={`print:break-inside-avoid ${!shouldShowSection("nurse") ? "hidden print:hidden" : ""}`} 
+            data-testid="card-nurse-manual">
             <CardHeader className="bg-muted/50">
               <CardTitle className="flex items-center gap-2 text-xl">
                 <Syringe className="h-6 w-6" />
@@ -779,10 +832,10 @@ export default function RoleManual() {
             </CardContent>
           </Card>
 
-          {/* Continue with remaining roles... due to length, I'll add Care Manager next */}
-          
           {/* ROLE 3: CARE MANAGER */}
-          <Card data-testid="card-care-manager-manual">
+          <Card 
+            className={`print:break-inside-avoid ${!shouldShowSection("care-manager") ? "hidden print:hidden" : ""}`} 
+            data-testid="card-care-manager-manual">
             <CardHeader className="bg-muted/50">
               <CardTitle className="flex items-center gap-2 text-xl">
                 <Heart className="h-6 w-6" />
@@ -1000,10 +1053,10 @@ export default function RoleManual() {
             </CardContent>
           </Card>
 
-          {/* Due to length constraints, I'll create a summary card for Pharmacy and Manager/Admin with key highlights */}
-          
           {/* ROLE 4: PHARMACY - Summary */}
-          <Card data-testid="card-pharmacy-manual">
+          <Card 
+            className={`print:break-inside-avoid ${!shouldShowSection("pharmacy") ? "hidden print:hidden" : ""}`} 
+            data-testid="card-pharmacy-manual">
             <CardHeader className="bg-muted/50">
               <CardTitle className="flex items-center gap-2 text-xl">
                 <Pill className="h-6 w-6" />
@@ -1084,7 +1137,9 @@ export default function RoleManual() {
           </Card>
 
           {/* ROLE 5: MANAGER/ADMIN - Summary */}
-          <Card data-testid="card-manager-admin-manual">
+          <Card 
+            className={`print:break-inside-avoid ${!shouldShowSection("manager-admin") ? "hidden print:hidden" : ""}`} 
+            data-testid="card-manager-admin-manual">
             <CardHeader className="bg-muted/50">
               <CardTitle className="flex items-center gap-2 text-xl">
                 <Shield className="h-6 w-6" />
