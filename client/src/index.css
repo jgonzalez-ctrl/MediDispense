@@ -490,4 +490,59 @@
   .hidden {
     display: none !important;
   }
+
+  /* FIX: Prevent word truncation - allow text to wrap naturally */
+  * {
+    word-wrap: break-word !important;
+    overflow-wrap: break-word !important;
+    hyphens: none !important;
+    -webkit-hyphens: none !important;
+  }
+
+  /* FIX: Cards and badges should expand to full width and allow wrapping */
+  [data-testid^="card-"],
+  .card,
+  [class*="border-2"] {
+    max-width: 100% !important;
+    width: 100% !important;
+    overflow: visible !important;
+  }
+
+  /* FIX: Badges should wrap and not truncate */
+  [class*="badge"],
+  [class*="inline-flex items-center"] {
+    max-width: 100% !important;
+    width: auto !important;
+    white-space: normal !important;
+    overflow-wrap: break-word !important;
+    word-break: break-word !important;
+  }
+
+  /* FIX: Flex containers should wrap to prevent text clipping */
+  .flex {
+    flex-wrap: wrap !important;
+  }
+
+  /* FIX: Items in flex with justify-between need spacing */
+  .justify-between {
+    gap: 0.5rem !important;
+  }
+
+  /* FIX: Remove any max-width constraints on containers */
+  .container,
+  .max-w-7xl,
+  .max-w-6xl,
+  .max-w-5xl,
+  .max-w-4xl,
+  .max-w-3xl,
+  .max-w-2xl,
+  .max-w-xl {
+    max-width: 100% !important;
+  }
+
+  /* FIX: Ensure all text content can wrap */
+  p, span, div, li, td, th {
+    overflow-wrap: break-word !important;
+    word-break: break-word !important;
+  }
 }

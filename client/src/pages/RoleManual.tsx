@@ -48,7 +48,7 @@ export default function RoleManual() {
 
   const ManualContent = () => (
     <>
-      <div className="space-y-6 pr-4 print:pr-0">
+      <div className="space-y-6 pr-4 print:p-0 print:m-0 print:w-full">
           
         {/* COLOR SYSTEM GUIDE */}
           <Card 
