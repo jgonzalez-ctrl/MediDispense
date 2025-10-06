@@ -20,6 +20,7 @@ import MedicationView from "@/pages/MedicationView";
 import Login from "@/pages/Login";
 import AuditLogs from "@/pages/AuditLogs";
 import InjectionSchedules from "@/pages/InjectionSchedules";
+import RoleManual from "@/pages/RoleManual";
 import { NotificationCenter, NotificationBadge } from "@/components/NotificationCenter";
 import { Loader2 } from "lucide-react";
 
@@ -60,6 +61,7 @@ function ProtectedRouter() {
       <Route path="/injections" component={InjectionSchedules} />
       <Route path="/inventory" component={Inventory} />
       <Route path="/reports" component={Reports} />
+      <Route path="/role-manual" component={RoleManual} />
       <Route path="/audit-logs" component={AuditLogs} />
       <Route path="/settings" component={SettingsRoute} />
       <Route component={NotFound} />

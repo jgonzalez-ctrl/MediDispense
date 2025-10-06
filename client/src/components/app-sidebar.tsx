@@ -10,7 +10,8 @@ import {
   ChevronRight,
   Syringe,
   Shield,
-  Calendar
+  Calendar,
+  BookOpen
 } from "lucide-react";
 import {
   Sidebar,
@@ -189,6 +190,18 @@ export function AppSidebar() {
                   <Link href="/reports">
                     <BarChart3 className="h-4 w-4" />
                     <span>Reports</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+              <SidebarMenuItem>
+                <SidebarMenuButton 
+                  asChild 
+                  className={location === "/role-manual" ? "bg-sidebar-accent" : ""}
+                  data-testid="nav-role-manual"
+                >
+                  <Link href="/role-manual">
+                    <BookOpen className="h-4 w-4" />
+                    <span>Role Manual</span>
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>
