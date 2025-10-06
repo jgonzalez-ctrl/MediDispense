@@ -331,39 +331,69 @@
 @media print {
   /* Reset page margins and use full width */
   @page {
-    margin: 1cm;
+    margin: 1.5cm;
     size: letter;
   }
 
-  /* Hide elements that shouldn't be printed */
+  /* Hide sidebar, header, and navigation elements */
+  header, nav, .sidebar, [data-sidebar], button {
+    display: none !important;
+  }
+
+  /* Hide elements marked for print hiding */
   .print\:hidden {
     display: none !important;
   }
 
-  /* Ensure visible sections are displayed */
-  .print\:break-inside-avoid {
-    break-inside: avoid;
-    page-break-inside: avoid;
+  /* Force all content to be visible - critical fix */
+  body, html {
+    height: auto !important;
+    overflow: visible !important;
   }
 
-  /* Remove scrolling behavior for print */
-  .print\:h-auto {
+  /* Remove scroll container constraints */
+  [data-radix-scroll-area-viewport] {
     height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+    position: static !important;
+  }
+
+  /* Ensure ScrollArea shows all content */
+  .print\:h-auto,
+  [role="region"] {
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
   }
 
   .print\:overflow-visible {
     overflow: visible !important;
+    max-height: none !important;
   }
 
-  /* Ensure cards and content flow properly */
-  body * {
-    visibility: visible !important;
+  /* Make main container full height */
+  main, .h-full, .h-screen {
+    height: auto !important;
+    min-height: 0 !important;
+  }
+
+  /* Remove flex constraints that limit content */
+  .flex-1 {
+    flex: none !important;
+  }
+
+  /* Prevent page breaks inside important elements */
+  .print\:break-inside-avoid,
+  [data-testid^="card-"] {
+    break-inside: avoid;
+    page-break-inside: avoid;
   }
 
   /* Add page breaks between major sections */
   [data-testid^="card-"] {
     page-break-after: auto;
-    page-break-inside: avoid;
+    margin-bottom: 1rem;
   }
 
   /* Ensure colors print correctly */
@@ -375,34 +405,89 @@
 
   /* Optimize text for print */
   body {
-    font-size: 11pt;
-    line-height: 1.4;
+    font-size: 10pt;
+    line-height: 1.3;
+    color: #000;
+    background: #fff;
   }
 
   h1 {
-    font-size: 20pt;
-    margin-bottom: 12pt;
+    font-size: 18pt;
+    margin-bottom: 10pt;
+    page-break-after: avoid;
   }
 
   h2, h3 {
-    font-size: 14pt;
-    margin-top: 12pt;
-    margin-bottom: 6pt;
+    font-size: 13pt;
+    margin-top: 10pt;
+    margin-bottom: 5pt;
+    page-break-after: avoid;
   }
 
   h4 {
-    font-size: 12pt;
-    margin-top: 8pt;
-    margin-bottom: 4pt;
+    font-size: 11pt;
+    margin-top: 6pt;
+    margin-bottom: 3pt;
+    page-break-after: avoid;
   }
 
-  /* Ensure borders and backgrounds print */
+  /* Optimize spacing for print */
+  p {
+    margin-bottom: 6pt;
+    orphans: 3;
+    widows: 3;
+  }
+
+  /* Lists */
+  ul, ol {
+    margin: 6pt 0;
+  }
+
+  li {
+    orphans: 3;
+    widows: 3;
+  }
+
+  /* Cards and containers */
+  .space-y-6 > * + * {
+    margin-top: 1rem !important;
+  }
+
+  .space-y-4 > * + * {
+    margin-top: 0.75rem !important;
+  }
+
+  .space-y-3 > * + * {
+    margin-top: 0.5rem !important;
+  }
+
+  .space-y-2 > * + * {
+    margin-top: 0.35rem !important;
+  }
+
+  /* Ensure grid layouts work */
+  .grid {
+    display: grid !important;
+  }
+
+  /* Badges and colored elements */
+  .bg-amber-100, .bg-amber-800,
+  .bg-blue-100, .bg-blue-800,
+  .bg-green-100, .bg-green-800,
+  .bg-gray-100, .bg-gray-800,
+  .bg-red-50, .bg-red-700,
+  .bg-blue-50, .bg-blue-700,
+  .bg-purple-50 {
+    border: 1px solid #333 !important;
+  }
+
+  /* Ensure borders are visible */
   .border, .border-2, .border-l-4 {
-    border-color: #000 !important;
+    border-color: #666 !important;
   }
 
-  /* Print badges with visible borders */
-  .bg-amber-100, .bg-blue-100, .bg-green-100, .bg-gray-100, .bg-red-50, .bg-blue-50 {
-    border: 1px solid #666 !important;
+  /* Hidden class should work in print */
+  .hidden {
+    display: none !important;
   }
 }
