@@ -329,10 +329,10 @@
 
 /* Print Styles for Role Manual */
 @media print {
-  /* Reset page margins and use full width */
+  /* Reset page margins for Letter size paper (8.5" x 11") */
   @page {
-    margin: 1cm;
-    size: letter;
+    size: letter portrait;
+    margin: 0.5in 0.75in;
   }
 
   /* Ensure body uses full page width */
@@ -341,6 +341,11 @@
     max-width: 100% !important;
     margin: 0 !important;
     padding: 0 !important;
+  }
+  
+  /* Main content container optimization for Letter size */
+  .p-6 {
+    padding: 0.5in !important;
   }
 
   /* Hide sidebar, header, and navigation elements */
