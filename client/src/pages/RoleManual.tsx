@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { BookOpen, Users, Syringe, Heart, Pill, Shield, AlertCircle, CheckCircle, Clock, Package, Calendar, FileText, BarChart3, Eye, EyeOff, ArrowRight, Printer } from "lucide-react";
@@ -17,6 +17,7 @@ type RoleFilter = "all" | "color-guide" | "front-desk" | "nurse" | "care-manager
 
 export default function RoleManual() {
   const [selectedRole, setSelectedRole] = useState<RoleFilter>("all");
+  const [isPrinting, setIsPrinting] = useState(false);
 
   const handlePrint = () => {
     window.print();
@@ -27,47 +28,29 @@ export default function RoleManual() {
     return selectedRole === section;
   };
 
-  return (
-    <div className="h-full flex flex-col p-6 gap-6">
-      <div className="flex items-center justify-between gap-3 print:flex-col print:items-start">
-        <div className="flex items-center gap-3">
-          <div className="flex items-center justify-center w-10 h-10 bg-primary rounded-md print:hidden">
-            <BookOpen className="h-5 w-5 text-primary-foreground" />
-          </div>
-          <div>
-            <h1 className="text-2xl font-bold">PharmDispense - Complete Role Manuals</h1>
-            <p className="text-sm text-muted-foreground print:hidden">Comprehensive user guides with visual references for each system role</p>
-          </div>
-        </div>
+  useEffect(() => {
+    const handleBeforePrint = () => {
+      setIsPrinting(true);
+    };
+    
+    const handleAfterPrint = () => {
+      setIsPrinting(false);
+    };
 
-        {/* Filter and Print Controls */}
-        <div className="flex items-center gap-3 print:hidden">
-          <Select value={selectedRole} onValueChange={(value) => setSelectedRole(value as RoleFilter)}>
-            <SelectTrigger className="w-[200px]" data-testid="select-role-filter">
-              <SelectValue placeholder="Select role to print" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All Manuals</SelectItem>
-              <SelectItem value="color-guide">Color System Guide</SelectItem>
-              <SelectItem value="front-desk">Front Desk</SelectItem>
-              <SelectItem value="nurse">Nurse</SelectItem>
-              <SelectItem value="care-manager">Care Manager</SelectItem>
-              <SelectItem value="pharmacy">Pharmacy</SelectItem>
-              <SelectItem value="manager-admin">Manager/Admin</SelectItem>
-            </SelectContent>
-          </Select>
-          
-          <Button onClick={handlePrint} variant="outline" data-testid="button-print-manual">
-            <Printer className="h-4 w-4 mr-2" />
-            Print
-          </Button>
-        </div>
-      </div>
+    window.addEventListener('beforeprint', handleBeforePrint);
+    window.addEventListener('afterprint', handleAfterPrint);
 
-      <ScrollArea className="flex-1 print:h-auto print:overflow-visible">
-        <div className="space-y-6 pr-4 print:pr-0">
+    return () => {
+      window.removeEventListener('beforeprint', handleBeforePrint);
+      window.removeEventListener('afterprint', handleAfterPrint);
+    };
+  }, []);
+
+  const ManualContent = () => (
+    <>
+      <div className="space-y-6 pr-4 print:pr-0">
           
-          {/* COLOR SYSTEM GUIDE */}
+        {/* COLOR SYSTEM GUIDE */}
           <Card 
             className={`border-2 border-primary print:break-inside-avoid ${!shouldShowSection("color-guide") ? "hidden print:hidden" : ""}`} 
             data-testid="card-color-system">
@@ -1271,15 +1254,60 @@ export default function RoleManual() {
             </CardContent>
           </Card>
 
-          <div className="text-center py-6 space-y-2">
-            <Separator className="mb-4" />
-            <p className="text-sm font-semibold">PharmDispense System v1.0</p>
-            <p className="text-xs text-muted-foreground">Last Updated: October 2025</p>
-            <p className="text-xs text-muted-foreground">For technical support or questions, contact your system administrator</p>
-          </div>
-
+        <div className="text-center py-6 space-y-2">
+          <Separator className="mb-4" />
+          <p className="text-sm font-semibold">PharmDispense System v1.0</p>
+          <p className="text-xs text-muted-foreground">Last Updated: October 2025</p>
+          <p className="text-xs text-muted-foreground">For technical support or questions, contact your system administrator</p>
         </div>
-      </ScrollArea>
+      </div>
+    </>
+  );
+
+  return (
+    <div className="h-full flex flex-col p-6 gap-6">
+      <div className="flex items-center justify-between gap-3 print:flex-col print:items-start">
+        <div className="flex items-center gap-3">
+          <div className="flex items-center justify-center w-10 h-10 bg-primary rounded-md print:hidden">
+            <BookOpen className="h-5 w-5 text-primary-foreground" />
+          </div>
+          <div>
+            <h1 className="text-2xl font-bold">PharmDispense - Complete Role Manuals</h1>
+            <p className="text-sm text-muted-foreground print:hidden">Comprehensive user guides with visual references for each system role</p>
+          </div>
+        </div>
+
+        {/* Filter and Print Controls */}
+        <div className="flex items-center gap-3 print:hidden">
+          <Select value={selectedRole} onValueChange={(value) => setSelectedRole(value as RoleFilter)}>
+            <SelectTrigger className="w-[200px]" data-testid="select-role-filter">
+              <SelectValue placeholder="Select role to print" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All Manuals</SelectItem>
+              <SelectItem value="color-guide">Color System Guide</SelectItem>
+              <SelectItem value="front-desk">Front Desk</SelectItem>
+              <SelectItem value="nurse">Nurse</SelectItem>
+              <SelectItem value="care-manager">Care Manager</SelectItem>
+              <SelectItem value="pharmacy">Pharmacy</SelectItem>
+              <SelectItem value="manager-admin">Manager/Admin</SelectItem>
+            </SelectContent>
+          </Select>
+          
+          <Button onClick={handlePrint} variant="outline" data-testid="button-print-manual">
+            <Printer className="h-4 w-4 mr-2" />
+            Print
+          </Button>
+        </div>
+      </div>
+
+      {isPrinting ? (
+        <ManualContent />
+      ) : (
+        <ScrollArea className="flex-1">
+          <ManualContent />
+        </ScrollArea>
+      )}
     </div>
   );
 }
