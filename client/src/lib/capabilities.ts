@@ -19,7 +19,7 @@ export const CAPABILITIES = {
     editInsurance: false,
     setDispenseDate: true,
     addNdc: false,
-    dispense: false,
+    dispense: true,
     viewAudit: false,
     manageUsers: false,
   },
