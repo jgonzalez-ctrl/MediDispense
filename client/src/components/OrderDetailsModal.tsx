@@ -152,7 +152,9 @@ export default function OrderDetailsModal({
               <div>
                 <p className="text-sm text-muted-foreground">Name</p>
                 <p className="font-medium" data-testid="text-patient-detail">
-                  {order.patientName}
+                  {order.firstName && order.lastName 
+                    ? `${order.firstName} ${order.lastName}` 
+                    : order.firstName || order.lastName || 'N/A'}
                 </p>
               </div>
             </div>
@@ -186,9 +188,9 @@ export default function OrderDetailsModal({
                 </p>
               </div>
               <div>
-                <p className="text-sm text-muted-foreground">Refills Remaining</p>
+                <p className="text-sm text-muted-foreground">Refills</p>
                 <p className="font-medium" data-testid="text-refills-detail">
-                  {order.refillsRemaining}
+                  {order.refills}
                 </p>
               </div>
             </div>
