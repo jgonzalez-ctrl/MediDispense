@@ -47,16 +47,14 @@ export default function Settings() {
   // Fetch all users (only if user has permission)
   const { data: users = [], isLoading, error } = useQuery<Omit<User, 'password'>[]>({
     queryKey: ['/api/users'],
-    enabled: canManageUsers,
+    enabled: !!canManageUsers,
   });
 
   // Create user mutation
   const createMutation = useMutation({
     mutationFn: async (userData: typeof newUser) => {
-      return apiRequest('/api/users', {
-        method: 'POST',
-        body: JSON.stringify(userData),
-      });
+      const res = await apiRequest('POST', '/api/users', userData);
+      return res.json();
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/users'] });
@@ -79,10 +77,8 @@ export default function Settings() {
   // Update user mutation
   const updateMutation = useMutation({
     mutationFn: async ({ id, data }: { id: string; data: typeof editUser }) => {
-      return apiRequest(`/api/users/${id}`, {
-        method: 'PATCH',
-        body: JSON.stringify(data),
-      });
+      const res = await apiRequest('PATCH', `/api/users/${id}`, data);
+      return res.json();
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/users'] });
@@ -105,10 +101,8 @@ export default function Settings() {
   // Update password mutation
   const passwordMutation = useMutation({
     mutationFn: async ({ id, newPassword }: { id: string; newPassword: string }) => {
-      return apiRequest(`/api/users/${id}/password`, {
-        method: 'PATCH',
-        body: JSON.stringify({ newPassword }),
-      });
+      const res = await apiRequest('PATCH', `/api/users/${id}/password`, { newPassword });
+      return res.json();
     },
     onSuccess: () => {
       setPasswordDialogOpen(false);
