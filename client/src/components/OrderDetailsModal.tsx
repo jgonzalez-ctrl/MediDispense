@@ -76,7 +76,7 @@ export default function OrderDetailsModal({
 
   const formatDate = (dateString: Date | null) => {
     if (!dateString) return 'N/A';
-    return new Date(dateString).toLocaleDateString('es-ES', {
+    return new Date(dateString).toLocaleDateString('en-US', {
       year: 'numeric',
       month: 'long',
       day: 'numeric',
