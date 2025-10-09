@@ -36,8 +36,8 @@ export default function SimpleNdcEntry({ order, isOpen, onClose, onSuccess, phar
       if (result.success && result.order) {
         queryClient.invalidateQueries({ queryKey: ['orders'] });
         toast({ 
-          title: "Medicamento Confirmado", 
-          description: result.message || "Llegada del medicamento confirmada exitosamente.",
+          title: "Medication Confirmed", 
+          description: result.message || "Medication arrival confirmed successfully.",
           variant: "default"
         });
         onSuccess(result.order);
@@ -46,7 +46,7 @@ export default function SimpleNdcEntry({ order, isOpen, onClose, onSuccess, phar
     },
     onError: (error: any) => {
       toast({ 
-        title: "Error al Confirmar Medicamento", 
+        title: "Error Confirming Medication", 
         description: error.message, 
         variant: "destructive" 
       });
@@ -56,7 +56,7 @@ export default function SimpleNdcEntry({ order, isOpen, onClose, onSuccess, phar
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!ndc.trim()) {
-      toast({ title: "Error", description: "NDC es requerido", variant: "destructive" });
+      toast({ title: "Error", description: "NDC is required", variant: "destructive" });
       return;
     }
     manualMutation.mutate();
@@ -72,26 +72,26 @@ export default function SimpleNdcEntry({ order, isOpen, onClose, onSuccess, phar
       <DialogContent className="sm:max-w-[400px]">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            <CheckCircle className="h-5 w-5" /> Confirmar Llegada de Medicamento
+            <CheckCircle className="h-5 w-5" /> Confirm Medication Arrival
           </DialogTitle>
           <DialogDescription>
-            Confirma la llegada del medicamento ingresando el NDC para la orden: {order.patientId} - {order.vaccineName}
+            Confirm medication arrival by entering the NDC for order: {order.patientId} - {order.vaccineName}
           </DialogDescription>
         </DialogHeader>
 
         <Card>
           <CardHeader className="pb-3">
-            <CardTitle className="text-lg">Confirmar Medicamento Recibido</CardTitle>
+            <CardTitle className="text-lg">Confirm Medication Received</CardTitle>
           </CardHeader>
           <CardContent>
             <form onSubmit={handleSubmit} className="space-y-4">
               <div className="space-y-2">
-                <Label htmlFor="ndc-input">Código NDC del Medicamento Recibido</Label>
+                <Label htmlFor="ndc-input">NDC Code of Received Medication</Label>
                 <Input
                   id="ndc-input"
                   value={ndc}
                   onChange={(e) => setNdc(e.target.value)}
-                  placeholder="Escanea o ingresa NDC del medicamento recibido"
+                  placeholder="Scan or enter NDC of received medication"
                   data-testid="input-simple-ndc"
                 />
               </div>
@@ -105,9 +105,9 @@ export default function SimpleNdcEntry({ order, isOpen, onClose, onSuccess, phar
                   data-testid="button-submit-simple-ndc"
                 >
                   {manualMutation.isPending ? (
-                    <><Loader2 className="h-4 w-4 mr-2 animate-spin" /> Confirmando...</>
+                    <><Loader2 className="h-4 w-4 mr-2 animate-spin" /> Confirming...</>
                   ) : (
-                    <><CheckCircle className="h-4 w-4 mr-2" /> Confirmar Llegada</>
+                    <><CheckCircle className="h-4 w-4 mr-2" /> Confirm Arrival</>
                   )}
                 </Button>
                 <Button 
@@ -116,7 +116,7 @@ export default function SimpleNdcEntry({ order, isOpen, onClose, onSuccess, phar
                   onClick={handleClose}
                   data-testid="button-cancel-simple-ndc"
                 >
-                  Cancelar
+                  Cancel
                 </Button>
               </div>
             </form>
