@@ -25,7 +25,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
 import { hasCapability, canSyncSnowflake } from "@/lib/capabilities";
 import {
-  Package, FileText, Clock, CheckCircle, AlertTriangle,
+  Package, FileText, Clock, CheckCircle, AlertTriangle, AlertCircle,
   Scan, RefreshCw, Database, Calendar, MoreVertical
 } from "lucide-react";
 import BarcodeScanner from "@/components/BarcodeScanner";
@@ -597,15 +597,31 @@ export default function Dashboard({ medicationFilter, statusFilter }: DashboardP
                     <td className="p-3">
                       <div className="flex flex-col gap-1">
                         <Badge className={statusBadgeClass}>
-                          {o.status === 'prepared' ? 'Ready to Schedule' : o.status}
+                          {o.comments ? (
+                            <>
+                              <FileText className="h-3 w-3 mr-1" />
+                              WITH COMMENTS
+                            </>
+                          ) : o.appointmentDate ? (
+                            <>
+                              <Calendar className="h-3 w-3 mr-1" />
+                              SCHEDULED
+                            </>
+                          ) : o.status === 'prepared' ? (
+                            'Ready to Schedule'
+                          ) : (
+                            o.status
+                          )}
                         </Badge>
                         {injectionStatus[o.patientId]?.hasUpcoming && (
                           <Badge variant="outline" className="text-xs bg-blue-50 text-blue-700 border-blue-300 dark:bg-blue-900/20 dark:text-blue-400 dark:border-blue-700">
+                            <Clock className="h-3 w-3 mr-1" />
                             Injection Due Soon
                           </Badge>
                         )}
                         {injectionStatus[o.patientId]?.hasMissed && (
                           <Badge variant="outline" className="text-xs bg-red-50 text-red-700 border-red-300 dark:bg-red-900/20 dark:text-red-400 dark:border-red-700">
+                            <AlertCircle className="h-3 w-3 mr-1" />
                             Missed Injection
                           </Badge>
                         )}
