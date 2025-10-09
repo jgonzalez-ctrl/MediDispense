@@ -1574,7 +1574,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // ==================== USER MANAGEMENT ENDPOINTS (Settings) ====================
   
   // Get all users (Admin/Manager only)
-  app.get("/api/users", requireAuth, requireRole(['admin', 'manager']), async (req, res) => {
+  app.get("/api/users", requireAuth, requireRole('admin', 'manager'), async (req, res) => {
     try {
       const users = await storage.getAllUsers();
       // Remove passwords from response
@@ -1587,7 +1587,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Create new user (Admin/Manager only)
-  app.post("/api/users", requireAuth, requireRole(['admin', 'manager']), async (req, res) => {
+  app.post("/api/users", requireAuth, requireRole('admin', 'manager'), async (req, res) => {
     try {
       const userData = insertUserSchema.parse(req.body);
       const user = await storage.createUser(userData);
@@ -1609,7 +1609,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Update user (Admin/Manager only)
-  app.patch("/api/users/:id", requireAuth, requireRole(['admin', 'manager']), async (req, res) => {
+  app.patch("/api/users/:id", requireAuth, requireRole('admin', 'manager'), async (req, res) => {
     try {
       const updates = req.body;
       const oldUser = await storage.getUser(req.params.id);
@@ -1640,7 +1640,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Update user password (Admin/Manager only)
-  app.patch("/api/users/:id/password", requireAuth, requireRole(['admin', 'manager']), async (req, res) => {
+  app.patch("/api/users/:id/password", requireAuth, requireRole('admin', 'manager'), async (req, res) => {
     try {
       const { newPassword } = req.body;
       
