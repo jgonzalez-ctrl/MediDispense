@@ -218,7 +218,7 @@ export default function RoleManual() {
             <CardHeader className="bg-muted/50">
               <CardTitle className="flex items-center gap-2 text-xl">
                 <Users className="h-6 w-6" />
-                1. Front Desk (Recepción)
+                1. Front Desk
               </CardTitle>
               <CardDescription>
                 Patient-facing role responsible for appointment coordination and initial communication
@@ -420,7 +420,7 @@ export default function RoleManual() {
             <CardHeader className="bg-muted/50">
               <CardTitle className="flex items-center gap-2 text-xl">
                 <Syringe className="h-6 w-6" />
-                2. Nurse (Enfermera/o)
+                2. Nurse
               </CardTitle>
               <CardDescription>
                 Clinical role responsible for administering injections and managing injection schedules
@@ -737,7 +737,7 @@ export default function RoleManual() {
             <CardHeader className="bg-muted/50">
               <CardTitle className="flex items-center gap-2 text-xl">
                 <Heart className="h-6 w-6" />
-                3. Care Manager (Gerente de Cuidado)
+                3. Care Manager
               </CardTitle>
               <CardDescription>
                 Specialized role for managing uninsured patients and insurance coordination
@@ -958,7 +958,7 @@ export default function RoleManual() {
             <CardHeader className="bg-muted/50">
               <CardTitle className="flex items-center gap-2 text-xl">
                 <Pill className="h-6 w-6" />
-                4. Pharmacy (Farmacia)
+                4. Pharmacy
               </CardTitle>
               <CardDescription>
                 Core operational role - medication verification, preparation, inventory, and dispensing
@@ -1041,7 +1041,7 @@ export default function RoleManual() {
             <CardHeader className="bg-muted/50">
               <CardTitle className="flex items-center gap-2 text-xl">
                 <Shield className="h-6 w-6" />
-                5. Manager/Admin (Gerente/Administrador)
+                5. Manager/Admin
               </CardTitle>
               <CardDescription>
                 Supervisory role with full system access - user management, auditing, and oversight
