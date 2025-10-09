@@ -16,7 +16,7 @@ export const CAPABILITIES = {
     viewAudit: false,
     manageUsers: false,
   },
-  // Nurse: set dispense dates
+  // Nurse: set dispense dates and dispense medications
   [USER_ROLE.NURSE]: {
     viewOrders: ['prepared', 'dispensed'],
     setAppointment: false,
@@ -24,7 +24,7 @@ export const CAPABILITIES = {
     editInsurance: false,
     setDispenseDate: true,
     addNdc: false,
-    dispense: false,
+    dispense: true,
     viewAudit: false,
     manageUsers: false,
   },

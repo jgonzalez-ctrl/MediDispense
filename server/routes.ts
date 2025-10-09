@@ -504,13 +504,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/orders/:id/dispense", requireAuth, requireCapability('dispense'), async (req, res) => {
     try {
       const { id } = req.params;
-      const { ndc, pharmacistId } = req.body;
+      const { ndc } = req.body;
+      const userId = (req as any).user?.id;
       
-      console.log("DISPENSE REQUEST:", { id, ndc, pharmacistId });
+      console.log("DISPENSE REQUEST:", { id, ndc, userId, userRole: (req as any).user?.role });
       
       if (!ndc) {
         console.log("DISPENSE ERROR: NDC is required");
         return res.status(400).json({ error: "NDC is required for dispensing" });
+      }
+      
+      if (!userId) {
+        console.log("DISPENSE ERROR: User not authenticated");
+        return res.status(401).json({ error: "User not authenticated" });
       }
       
       // Get the order
@@ -609,7 +615,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const selectedInventory = availableInventoryRecords.sort((a, b) => {
         const stockDiff = (b.currentStock || 0) - (a.currentStock || 0);
         if (stockDiff !== 0) return stockDiff;
-        return a.location.localeCompare(b.location);
+        return (a.location || '').localeCompare(b.location || '');
       })[0];
       
       // Use processInventoryMovement for proper dispense recording
@@ -617,7 +623,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         selectedInventory.id,
         -1, // Negative quantity for stock reduction
         'dispense', // Explicit movement type for proper audit trail
-        pharmacistId,
+        userId,
         `Dispensed for order ${id} - ${medication.name}`
       );
       
@@ -666,9 +672,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/orders/:id/dispense-reviewed", requireAuth, requireCapability('dispense'), async (req, res) => {
     try {
       const { id } = req.params;
-      const { ndc, pharmacistId, reviewApproved } = req.body;
+      const { ndc, reviewApproved } = req.body;
+      const userId = (req as any).user?.id;
       
-      console.log("DISPENSE REVIEWED REQUEST:", { id, ndc, pharmacistId, reviewApproved });
+      console.log("DISPENSE REVIEWED REQUEST:", { id, ndc, userId, userRole: (req as any).user?.role, reviewApproved });
       
       if (!reviewApproved) {
         return res.status(400).json({ error: "Dispensing was not approved after medication history review" });
@@ -676,6 +683,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       if (!ndc) {
         return res.status(400).json({ error: "NDC is required for dispensing" });
+      }
+      
+      if (!userId) {
+        return res.status(401).json({ error: "User not authenticated" });
       }
       
       // Get the order
@@ -736,7 +747,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         selectedInventory.id,
         -quantityToDispense, // Negative for dispensing
         'dispense',
-        pharmacistId || undefined,
+        userId,
         `Dispensed to patient ${order.patientId} - Order ${order.id} (after medication history review)`
       );
       
