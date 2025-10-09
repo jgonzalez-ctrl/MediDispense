@@ -312,3 +312,59 @@ export type InjectionSchedule = typeof injectionSchedules.$inferSelect;
 export type InsertInjectionSchedule = z.infer<typeof insertInjectionScheduleSchema>;
 export type InjectionNotification = typeof injectionNotifications.$inferSelect;
 export type InsertInjectionNotification = z.infer<typeof insertInjectionNotificationSchema>;
+
+// Training System - Interactive mandatory training for users
+export const TRAINING_STATUS = {
+  NOT_STARTED: 'not_started',
+  IN_PROGRESS: 'in_progress',
+  COMPLETED: 'completed',
+  EXPIRED: 'expired'
+} as const;
+
+export type TrainingStatus = typeof TRAINING_STATUS[keyof typeof TRAINING_STATUS];
+
+// Training Modules - Define the training content for each role
+export const trainingModules = pgTable("training_modules", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  role: userRoleEnum("role").notNull(), // Which role this training is for
+  title: text("title").notNull(),
+  description: text("description"),
+  content: text("content").notNull(), // JSON string with training slides/steps
+  estimatedMinutes: integer("estimated_minutes").default(15),
+  isActive: boolean("is_active").default(true),
+  version: integer("version").default(1), // Track version for updates
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+// User Training Progress - Track each user's training completion
+export const userTrainings = pgTable("user_trainings", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").references(() => users.id).notNull(),
+  moduleId: varchar("module_id").references(() => trainingModules.id).notNull(),
+  role: userRoleEnum("role").notNull(), // Store role at assignment time
+  status: text("status").notNull().default(TRAINING_STATUS.NOT_STARTED),
+  progress: integer("progress").default(0), // Percentage 0-100
+  startedAt: timestamp("started_at"),
+  completedAt: timestamp("completed_at"),
+  expiresAt: timestamp("expires_at"), // 6 months after completion
+  assignedAt: timestamp("assigned_at").notNull().defaultNow(),
+  lastActivityAt: timestamp("last_activity_at"),
+});
+
+// Training schemas
+export const insertTrainingModuleSchema = createInsertSchema(trainingModules).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertUserTrainingSchema = createInsertSchema(userTrainings).omit({
+  id: true,
+  assignedAt: true,
+});
+
+export type TrainingModule = typeof trainingModules.$inferSelect;
+export type InsertTrainingModule = z.infer<typeof insertTrainingModuleSchema>;
+export type UserTraining = typeof userTrainings.$inferSelect;
+export type InsertUserTraining = z.infer<typeof insertUserTrainingSchema>;

@@ -1571,6 +1571,141 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // ==================== USER MANAGEMENT ENDPOINTS (Settings) ====================
+  
+  // Get all users (Admin/Manager only)
+  app.get("/api/users", requireAuth, requireRole(['admin', 'manager']), async (req, res) => {
+    try {
+      const users = await storage.getAllUsers();
+      // Remove passwords from response
+      const usersWithoutPasswords = users.map(({ password, ...user }) => user);
+      res.json(usersWithoutPasswords);
+    } catch (error) {
+      console.error("Error fetching users:", error);
+      res.status(500).json({ error: "Failed to fetch users" });
+    }
+  });
+
+  // Create new user (Admin/Manager only)
+  app.post("/api/users", requireAuth, requireRole(['admin', 'manager']), async (req, res) => {
+    try {
+      const userData = insertUserSchema.parse(req.body);
+      const user = await storage.createUser(userData);
+      
+      // Assign training to the new user based on their role
+      await storage.assignTrainingToUser(user.id, user.role);
+      
+      await createAuditLog(req, 'create', 'user', user.id, { username: user.username, role: user.role });
+      
+      const { password: _, ...userWithoutPassword } = user;
+      res.json(userWithoutPassword);
+    } catch (error) {
+      console.error("Error creating user:", error);
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: "Invalid request data", details: error.errors });
+      }
+      res.status(500).json({ error: "Failed to create user" });
+    }
+  });
+
+  // Update user (Admin/Manager only)
+  app.patch("/api/users/:id", requireAuth, requireRole(['admin', 'manager']), async (req, res) => {
+    try {
+      const updates = req.body;
+      const oldUser = await storage.getUser(req.params.id);
+      
+      if (!oldUser) {
+        return res.status(404).json({ error: "User not found" });
+      }
+      
+      const user = await storage.updateUser(req.params.id, updates);
+      
+      // If role changed, assign new training
+      if (updates.role && updates.role !== oldUser.role) {
+        await storage.assignTrainingToUser(req.params.id, updates.role);
+      }
+      
+      await createAuditLog(req, 'update', 'user', req.params.id, { before: oldUser, after: user });
+      
+      if (!user) {
+        return res.status(404).json({ error: "User not found" });
+      }
+      
+      const { password: _, ...userWithoutPassword } = user;
+      res.json(userWithoutPassword);
+    } catch (error) {
+      console.error("Error updating user:", error);
+      res.status(500).json({ error: "Failed to update user" });
+    }
+  });
+
+  // Update user password (Admin/Manager only)
+  app.patch("/api/users/:id/password", requireAuth, requireRole(['admin', 'manager']), async (req, res) => {
+    try {
+      const { newPassword } = req.body;
+      
+      if (!newPassword || newPassword.length < 6) {
+        return res.status(400).json({ error: "Password must be at least 6 characters" });
+      }
+      
+      const user = await storage.updateUserPassword(req.params.id, newPassword);
+      
+      if (!user) {
+        return res.status(404).json({ error: "User not found" });
+      }
+      
+      await createAuditLog(req, 'update_password', 'user', req.params.id);
+      
+      res.json({ message: "Password updated successfully" });
+    } catch (error) {
+      console.error("Error updating password:", error);
+      res.status(500).json({ error: "Failed to update password" });
+    }
+  });
+
+  // ==================== TRAINING SYSTEM ENDPOINTS ====================
+  
+  // Get pending training for current user
+  app.get("/api/training/pending", requireAuth, async (req, res) => {
+    try {
+      const training = await storage.getUserPendingTraining(req.user!.id);
+      res.json(training || null);
+    } catch (error) {
+      console.error("Error fetching pending training:", error);
+      res.status(500).json({ error: "Failed to fetch pending training" });
+    }
+  });
+
+  // Update training progress
+  app.post("/api/training/progress", requireAuth, async (req, res) => {
+    try {
+      const { moduleId, progress } = req.body;
+      
+      if (typeof progress !== 'number' || progress < 0 || progress > 100) {
+        return res.status(400).json({ error: "Invalid progress value" });
+      }
+      
+      await storage.updateTrainingProgress(req.user!.id, moduleId, progress);
+      res.json({ message: "Progress updated" });
+    } catch (error) {
+      console.error("Error updating training progress:", error);
+      res.status(500).json({ error: "Failed to update training progress" });
+    }
+  });
+
+  // Complete training
+  app.post("/api/training/complete", requireAuth, async (req, res) => {
+    try {
+      const { moduleId } = req.body;
+      await storage.completeTraining(req.user!.id, moduleId);
+      await createAuditLog(req, 'complete_training', 'training', moduleId);
+      res.json({ message: "Training completed" });
+    } catch (error) {
+      console.error("Error completing training:", error);
+      res.status(500).json({ error: "Failed to complete training" });
+    }
+  });
+
   const httpServer = createServer(app);
 
   return httpServer;

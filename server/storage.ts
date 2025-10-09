@@ -8,9 +8,12 @@ import {
   inventoryMovements,
   injectionSchedules,
   injectionNotifications,
+  trainingModules,
+  userTrainings,
   ENTRY_METHOD,
   INJECTION_STATUS,
   NOTIFICATION_TYPE,
+  TRAINING_STATUS,
   type User, 
   type InsertUser,
   type Order,
@@ -29,7 +32,9 @@ import {
   type InjectionSchedule,
   type InsertInjectionSchedule,
   type InjectionNotification,
-  type InsertInjectionNotification
+  type InsertInjectionNotification,
+  type TrainingModule,
+  type UserTraining
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, like, and, desc, or, sql, gte, lte, lt, count, sum, max, countDistinct } from "drizzle-orm";
@@ -40,7 +45,10 @@ export interface IStorage {
   // User methods
   getUser(id: string): Promise<User | undefined>;
   getUserByUsername(username: string): Promise<User | undefined>;
+  getAllUsers(): Promise<User[]>;
   createUser(user: InsertUser): Promise<User>;
+  updateUser(id: string, updates: Partial<InsertUser>): Promise<User | undefined>;
+  updateUserPassword(id: string, newPassword: string): Promise<User | undefined>;
   validateCredentials(username: string, password: string): Promise<User | null>;
   
   // Order methods - Local + External hybrid
@@ -169,6 +177,12 @@ export interface IStorage {
   getPendingNotifications(): Promise<InjectionNotification[]>;
   getNotificationsInDateRange(startDate: Date, endDate: Date): Promise<InjectionNotification[]>;
   markNotificationSent(id: string, errorMessage?: string): Promise<InjectionNotification | undefined>;
+  
+  // Training methods
+  getUserPendingTraining(userId: string): Promise<any | undefined>;
+  assignTrainingToUser(userId: string, role: string): Promise<void>;
+  updateTrainingProgress(userId: string, moduleId: string, progress: number): Promise<void>;
+  completeTraining(userId: string, moduleId: string): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -211,6 +225,35 @@ export class DatabaseStorage implements IStorage {
     }
     
     return user;
+  }
+
+  async getAllUsers(): Promise<User[]> {
+    return await db.select().from(users).orderBy(users.username);
+  }
+
+  async updateUser(id: string, updates: Partial<InsertUser>): Promise<User | undefined> {
+    // Don't hash password here - use updateUserPassword for password changes
+    const updateData = { ...updates };
+    if (updateData.password) {
+      delete updateData.password; // Remove password from general updates
+    }
+    
+    const [user] = await db
+      .update(users)
+      .set(updateData)
+      .where(eq(users.id, id))
+      .returning();
+    return user || undefined;
+  }
+
+  async updateUserPassword(id: string, newPassword: string): Promise<User | undefined> {
+    const hashedPassword = await bcrypt.hash(newPassword, 10);
+    const [user] = await db
+      .update(users)
+      .set({ password: hashedPassword })
+      .where(eq(users.id, id))
+      .returning();
+    return user || undefined;
   }
 
   // Order methods - Hybrid (Local + External)
@@ -1505,6 +1548,120 @@ export class DatabaseStorage implements IStorage {
       .where(eq(injectionNotifications.id, id))
       .returning();
     return notification || undefined;
+  }
+
+  // Training methods
+  async getUserPendingTraining(userId: string): Promise<any | undefined> {
+    const now = new Date();
+    const [training] = await db
+      .select({
+        training: userTrainings,
+        module: trainingModules
+      })
+      .from(userTrainings)
+      .innerJoin(trainingModules, eq(userTrainings.moduleId, trainingModules.id))
+      .where(
+        and(
+          eq(userTrainings.userId, userId),
+          or(
+            eq(userTrainings.status, TRAINING_STATUS.NOT_STARTED),
+            eq(userTrainings.status, TRAINING_STATUS.IN_PROGRESS),
+            and(
+              eq(userTrainings.status, TRAINING_STATUS.COMPLETED),
+              lt(userTrainings.expiresAt, now) // Expired training
+            )
+          )
+        )
+      )
+      .orderBy(userTrainings.assignedAt)
+      .limit(1);
+    
+    return training ? { ...training.training, module: training.module } : undefined;
+  }
+
+  async assignTrainingToUser(userId: string, role: string): Promise<void> {
+    // Get the active training module for this role
+    const [module] = await db
+      .select()
+      .from(trainingModules)
+      .where(
+        and(
+          eq(trainingModules.role, role as any),
+          eq(trainingModules.isActive, true)
+        )
+      )
+      .limit(1);
+    
+    if (!module) {
+      console.log(`No training module found for role: ${role}`);
+      return;
+    }
+
+    // Check if user already has this training assigned
+    const [existing] = await db
+      .select()
+      .from(userTrainings)
+      .where(
+        and(
+          eq(userTrainings.userId, userId),
+          eq(userTrainings.moduleId, module.id)
+        )
+      )
+      .limit(1);
+
+    if (existing) {
+      console.log(`Training already assigned to user: ${userId}`);
+      return;
+    }
+
+    // Assign new training
+    await db.insert(userTrainings).values({
+      userId,
+      moduleId: module.id,
+      role: role as any,
+      status: TRAINING_STATUS.NOT_STARTED,
+      progress: 0,
+    });
+  }
+
+  async updateTrainingProgress(userId: string, moduleId: string, progress: number): Promise<void> {
+    const now = new Date();
+    await db
+      .update(userTrainings)
+      .set({
+        progress,
+        status: progress > 0 ? TRAINING_STATUS.IN_PROGRESS : TRAINING_STATUS.NOT_STARTED,
+        startedAt: sql`COALESCE(started_at, ${now})`, // Set started_at only if null
+        lastActivityAt: now
+      })
+      .where(
+        and(
+          eq(userTrainings.userId, userId),
+          eq(userTrainings.moduleId, moduleId)
+        )
+      );
+  }
+
+  async completeTraining(userId: string, moduleId: string): Promise<void> {
+    const now = new Date();
+    const expiresAt = new Date(now);
+    expiresAt.setMonth(expiresAt.getMonth() + 6); // Expire in 6 months
+
+    await db
+      .update(userTrainings)
+      .set({
+        status: TRAINING_STATUS.COMPLETED,
+        progress: 100,
+        completedAt: now,
+        expiresAt,
+        lastActivityAt: now
+      })
+      .where(
+        and(
+          eq(userTrainings.userId, userId),
+          eq(userTrainings.moduleId, moduleId)
+        )
+      );
   }
 }
 

@@ -21,14 +21,12 @@ import Login from "@/pages/Login";
 import AuditLogs from "@/pages/AuditLogs";
 import InjectionSchedules from "@/pages/InjectionSchedules";
 import RoleManual from "@/pages/RoleManual";
+import Settings from "@/pages/Settings";
+import Training from "@/pages/Training";
 import { NotificationCenter, NotificationBadge } from "@/components/NotificationCenter";
 import { Loader2 } from "lucide-react";
 
 function DashboardRoute() {
-  return <Dashboard />;
-}
-
-function SettingsRoute() {
   return <Dashboard />;
 }
 
@@ -63,7 +61,8 @@ function ProtectedRouter() {
       <Route path="/reports" component={Reports} />
       <Route path="/role-manual" component={RoleManual} />
       <Route path="/audit-logs" component={AuditLogs} />
-      <Route path="/settings" component={SettingsRoute} />
+      <Route path="/settings" component={Settings} />
+      <Route path="/training" component={Training} />
       <Route component={NotFound} />
     </Switch>
   );
@@ -75,22 +74,37 @@ function AppContent() {
   const { isAuthenticated, isLoading, logout, user } = useAuth();
   const t = useT();
   
+  // Check for pending training
+  const { data: pendingTraining } = useQuery<any>({
+    queryKey: ['/api/training/pending'],
+    enabled: isAuthenticated && !isLoading,
+  });
+  
   const style = {
     "--sidebar-width": "20rem",
     "--sidebar-width-icon": "4rem",
   };
 
   const isLoginPage = location === "/login";
+  const isTrainingPage = location === "/training";
 
   useEffect(() => {
     if (isLoading) return;
     
     if (isLoginPage && isAuthenticated) {
-      setLocation("/");
+      // Check if user has pending training, redirect to training page
+      if (pendingTraining) {
+        setLocation("/training");
+      } else {
+        setLocation("/");
+      }
     } else if (!isLoginPage && !isAuthenticated) {
       setLocation("/login");
+    } else if (isAuthenticated && pendingTraining && !isTrainingPage) {
+      // Redirect to training if pending and not already on training page
+      setLocation("/training");
     }
-  }, [isLoading, isLoginPage, isAuthenticated, setLocation]);
+  }, [isLoading, isLoginPage, isAuthenticated, setLocation, pendingTraining, isTrainingPage]);
 
   if (isLoading) {
     return (
