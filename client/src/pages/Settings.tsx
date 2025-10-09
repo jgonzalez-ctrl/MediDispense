@@ -10,15 +10,21 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
-import { UserPlus, Key, Edit, Settings as SettingsIcon } from "lucide-react";
+import { UserPlus, Key, Edit, Settings as SettingsIcon, Shield } from "lucide-react";
 import type { User } from "@shared/schema";
+import { useAuth } from "@/hooks/useAuth";
+import { hasCapability } from "@/lib/capabilities";
 
 export default function Settings() {
   const { toast } = useToast();
+  const { user: currentUser } = useAuth();
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
   const [editDialogOpen, setEditDialogOpen] = useState(false);
   const [passwordDialogOpen, setPasswordDialogOpen] = useState(false);
   const [selectedUser, setSelectedUser] = useState<User | null>(null);
+  
+  // Check if user has permission to manage users
+  const canManageUsers = currentUser && (currentUser.role === 'admin' || currentUser.role === 'manager');
 
   // Form states
   const [newUser, setNewUser] = useState({
@@ -38,9 +44,10 @@ export default function Settings() {
 
   const [newPassword, setNewPassword] = useState("");
 
-  // Fetch all users
-  const { data: users = [], isLoading } = useQuery<Omit<User, 'password'>[]>({
+  // Fetch all users (only if user has permission)
+  const { data: users = [], isLoading, error } = useQuery<Omit<User, 'password'>[]>({
     queryKey: ['/api/users'],
+    enabled: canManageUsers,
   });
 
   // Create user mutation
@@ -187,6 +194,30 @@ export default function Settings() {
     return role.split('_').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ');
   };
 
+  // If user doesn't have permission
+  if (!canManageUsers) {
+    return (
+      <div className="container mx-auto p-6 max-w-7xl" data-testid="page-settings">
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Shield className="h-6 w-6" />
+              Access Restricted
+            </CardTitle>
+            <CardDescription>
+              You don't have permission to access this page
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <p className="text-muted-foreground">
+              Only Admin and Manager users can access System Settings. Please contact your administrator if you need access.
+            </p>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
   return (
     <div className="container mx-auto p-6 max-w-7xl" data-testid="page-settings">
       <div className="flex items-center justify-between mb-6">
@@ -218,6 +249,10 @@ export default function Settings() {
         <CardContent>
           {isLoading ? (
             <div className="text-center py-8" data-testid="loading-users">Loading users...</div>
+          ) : users.length === 0 ? (
+            <div className="text-center py-8 text-muted-foreground" data-testid="no-users">
+              No users found. Create your first user to get started.
+            </div>
           ) : (
             <Table>
               <TableHeader>
