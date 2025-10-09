@@ -75,27 +75,14 @@ export default function RoleManual() {
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
                   <div className="border rounded-lg p-4 space-y-2">
                     <div className="flex items-center justify-between">
-                      <span className="font-semibold">PENDING</span>
-                      <Badge className="bg-amber-100 text-amber-800 dark:bg-amber-900/20 dark:text-amber-400">PENDING</Badge>
-                    </div>
-                    <Separator />
-                    <p className="text-sm text-muted-foreground">
-                      <strong>Color:</strong> Amber/Yellow<br/>
-                      <strong>Meaning:</strong> Order has been imported from Snowflake and is awaiting pharmacy processing<br/>
-                      <strong>Next Action:</strong> Pharmacy must verify NDC code
-                    </p>
-                  </div>
-
-                  <div className="border rounded-lg p-4 space-y-2">
-                    <div className="flex items-center justify-between">
                       <span className="font-semibold">IN_PROCESS</span>
                       <Badge className="bg-blue-100 text-blue-800 dark:bg-blue-900/20 dark:text-blue-400">IN_PROCESS</Badge>
                     </div>
                     <Separator />
                     <p className="text-sm text-muted-foreground">
                       <strong>Color:</strong> Blue<br/>
-                      <strong>Meaning:</strong> NDC has been verified and medication is being physically prepared<br/>
-                      <strong>Next Action:</strong> Pharmacy completes preparation
+                      <strong>Meaning:</strong> Waiting for pharmacy or insurance approval<br/>
+                      <strong>Next Action:</strong> Ready to schedule
                     </p>
                   </div>
 
@@ -108,8 +95,7 @@ export default function RoleManual() {
                     <p className="text-sm text-muted-foreground">
                       <strong>Color:</strong> Green<br/>
                       <strong>Display:</strong> Shows as "Ready to Schedule"<br/>
-                      <strong>Meaning:</strong> Medication is prepared and ready for patient pickup<br/>
-                      <strong>Next Action:</strong> Front Desk schedules appointment OR Pharmacy dispenses directly
+                      <strong>Meaning:</strong> Medication in stock ready to make appointment
                     </p>
                   </div>
 
@@ -121,8 +107,7 @@ export default function RoleManual() {
                     <Separator />
                     <p className="text-sm text-muted-foreground">
                       <strong>Color:</strong> Gray<br/>
-                      <strong>Meaning:</strong> Medication has been delivered to patient - process complete<br/>
-                      <strong>Next Action:</strong> None - archived for records
+                      <strong>Meaning:</strong> Medication administered
                     </p>
                   </div>
                 </div>
@@ -218,76 +203,6 @@ export default function RoleManual() {
                       <strong>Meaning:</strong> Patient has a scheduled pickup appointment<br/>
                       <strong>Info Shown:</strong> Appointment date and time displayed<br/>
                       <strong>Next Step:</strong> Wait for patient arrival
-                    </p>
-                  </div>
-                </div>
-              </div>
-
-              <Separator className="my-6" />
-
-              {/* Injection Schedule Status Colors */}
-              <div className="space-y-3">
-                <h3 className="font-bold text-lg">Injection Schedule Status Colors</h3>
-                <p className="text-sm text-muted-foreground">
-                  On the Injection Schedules page, each schedule displays a status badge showing its current state.
-                </p>
-                
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
-                  <div className="border rounded-lg p-4 space-y-2">
-                    <div className="flex items-center justify-between">
-                      <span className="font-semibold">Scheduled</span>
-                      <Badge variant="outline" className="border-blue-500 text-blue-700 dark:text-blue-400">Scheduled</Badge>
-                    </div>
-                    <Separator />
-                    <p className="text-sm text-muted-foreground">
-                      <strong>Color:</strong> Blue border<br/>
-                      <strong>Meaning:</strong> Injection appointment is scheduled, patient has not arrived yet<br/>
-                      <strong>Available Actions:</strong> Check-In (when patient arrives)
-                    </p>
-                  </div>
-
-                  <div className="border rounded-lg p-4 space-y-2">
-                    <div className="flex items-center justify-between">
-                      <span className="font-semibold">Checked In</span>
-                      <Badge variant="outline" className="border-green-500 text-green-700 dark:text-green-400">
-                        <CheckCircle className="h-3 w-3 mr-1" />
-                        Checked In
-                      </Badge>
-                    </div>
-                    <Separator />
-                    <p className="text-sm text-muted-foreground">
-                      <strong>Color:</strong> Green border with checkmark<br/>
-                      <strong>Meaning:</strong> Patient has arrived and been checked in<br/>
-                      <strong>Available Actions:</strong> Mark as Administered (after injection given)
-                    </p>
-                  </div>
-
-                  <div className="border rounded-lg p-4 space-y-2">
-                    <div className="flex items-center justify-between">
-                      <span className="font-semibold">Completed</span>
-                      <Badge className="bg-gray-600 text-white">Completed</Badge>
-                    </div>
-                    <Separator />
-                    <p className="text-sm text-muted-foreground">
-                      <strong>Color:</strong> Dark gray background<br/>
-                      <strong>Meaning:</strong> Injection has been administered successfully<br/>
-                      <strong>Next Schedule:</strong> System automatically creates next injection (Day 30 or Day 60)
-                    </p>
-                  </div>
-
-                  <div className="border rounded-lg p-4 space-y-2">
-                    <div className="flex items-center justify-between">
-                      <span className="font-semibold">Missed</span>
-                      <Badge variant="destructive">
-                        <AlertCircle className="h-3 w-3 mr-1" />
-                        Missed
-                      </Badge>
-                    </div>
-                    <Separator />
-                    <p className="text-sm text-muted-foreground">
-                      <strong>Color:</strong> Red background with alert icon<br/>
-                      <strong>Meaning:</strong> Patient did not show up for scheduled injection<br/>
-                      <strong>Required Action:</strong> Contact patient to reschedule - appears in "Missed Injections" section
                     </p>
                   </div>
                 </div>
