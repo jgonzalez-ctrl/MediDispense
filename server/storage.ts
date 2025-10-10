@@ -59,9 +59,9 @@ export interface IStorage {
   getOrdersByStatus(status: string): Promise<Order[]>;
   searchOrders(query: string): Promise<Order[]>;
   createOrder(order: InsertOrder): Promise<Order>;
-  updateOrderStatus(id: string, status: string): Promise<Order | undefined>;
-  updateOrderAppointment(id: string, appointmentDate: string | null): Promise<Order | undefined>;
-  updateOrderComments(id: string, comments: string, author: string): Promise<Order | undefined>;
+  updateOrderStatus(id: string, status: string, userId?: string): Promise<Order | undefined>;
+  updateOrderAppointment(id: string, appointmentDate: string | null, userId?: string): Promise<Order | undefined>;
+  updateOrderComments(id: string, comments: string, author: string, userId?: string): Promise<Order | undefined>;
   updateOrderInsurance(id: string, insurancePrimary: string | null, insuranceSecondary: string | null): Promise<Order | undefined>;
   
   // External sync methods
@@ -72,7 +72,7 @@ export interface IStorage {
   getScanLogsByOrder(orderId: string): Promise<ScanLog[]>;
   
   // Manual NDC entry method
-  createManualNdcEntry(entry: ManualNdcEntry): Promise<{ 
+  createManualNdcEntry(entry: ManualNdcEntry, userId?: string): Promise<{ 
     success: boolean; 
     scanLog?: ScanLog; 
     order?: Order; 
@@ -388,15 +388,23 @@ export class DatabaseStorage implements IStorage {
     return order;
   }
 
-  async updateOrderStatus(id: string, status: string): Promise<Order | undefined> {
+  async updateOrderStatus(id: string, status: string, userId?: string): Promise<Order | undefined> {
     // First check if order exists in local database (regardless of ID format)
     const [localOrder] = await db.select().from(orders).where(eq(orders.id, id));
     
     if (localOrder) {
       // Update local order in database
+      const updateData: any = { status };
+      
+      // If status is dispensed, set dispensedBy
+      if (status === 'dispensed' && userId) {
+        updateData.dispensedBy = userId;
+        updateData.dispenseDate = new Date();
+      }
+      
       const [updatedOrder] = await db
         .update(orders)
-        .set({ status })
+        .set(updateData)
         .where(eq(orders.id, id))
         .returning();
       return updatedOrder || undefined;
@@ -416,13 +424,16 @@ export class DatabaseStorage implements IStorage {
     return undefined;
   }
 
-  async updateOrderAppointment(id: string, appointmentDate: string | null): Promise<Order | undefined> {
+  async updateOrderAppointment(id: string, appointmentDate: string | null, userId?: string): Promise<Order | undefined> {
     const [localOrder] = await db.select().from(orders).where(eq(orders.id, id));
     
     if (localOrder) {
       const [updatedOrder] = await db
         .update(orders)
-        .set({ appointmentDate: appointmentDate ? new Date(appointmentDate) : null })
+        .set({ 
+          appointmentDate: appointmentDate ? new Date(appointmentDate) : null,
+          appointmentAssignedBy: userId || localOrder.appointmentAssignedBy 
+        })
         .where(eq(orders.id, id))
         .returning();
       return updatedOrder || undefined;
@@ -440,7 +451,10 @@ export class DatabaseStorage implements IStorage {
         // Now update with appointment date
         const [updatedOrder] = await db
           .update(orders)
-          .set({ appointmentDate: appointmentDate ? new Date(appointmentDate) : null })
+          .set({ 
+            appointmentDate: appointmentDate ? new Date(appointmentDate) : null,
+            appointmentAssignedBy: userId 
+          })
           .where(eq(orders.id, id))
           .returning();
         return updatedOrder || undefined;
@@ -450,13 +464,17 @@ export class DatabaseStorage implements IStorage {
     return undefined;
   }
 
-  async updateOrderComments(id: string, comments: string, author: string): Promise<Order | undefined> {
+  async updateOrderComments(id: string, comments: string, author: string, userId?: string): Promise<Order | undefined> {
     const [localOrder] = await db.select().from(orders).where(eq(orders.id, id));
     
     if (localOrder) {
       const [updatedOrder] = await db
         .update(orders)
-        .set({ comments, commentAuthor: author })
+        .set({ 
+          comments, 
+          commentAuthor: author,
+          commentAuthorId: userId 
+        })
         .where(eq(orders.id, id))
         .returning();
       return updatedOrder || undefined;
@@ -725,7 +743,7 @@ export class DatabaseStorage implements IStorage {
     return await db.select().from(scanLogs).where(eq(scanLogs.orderId, orderId));
   }
 
-  async createManualNdcEntry(entry: ManualNdcEntry): Promise<{ 
+  async createManualNdcEntry(entry: ManualNdcEntry, userId?: string): Promise<{ 
     success: boolean; 
     scanLog?: ScanLog; 
     order?: Order; 
@@ -870,7 +888,7 @@ export class DatabaseStorage implements IStorage {
         orderId: entry.orderId,
         scannedNdc: entry.ndc,
         isValid: true,
-        pharmacistId: null, // No real pharmacist user required for medication arrival confirmation
+        pharmacistId: userId || null, // Track who performed the manual NDC entry
         entryMethod: ENTRY_METHOD.MANUAL,
         overrideReason: null // No justification required for medication arrival confirmation
       };
@@ -878,11 +896,15 @@ export class DatabaseStorage implements IStorage {
       console.log("Creating scan log with data:", scanLogData);
       const scanLog = await this.createScanLog(scanLogData);
 
-      // 7. Update order NDC if not set
+      // 7. Update order NDC if not set or update assignment tracking
       let updatedOrder = order;
       if (!order.ndc) {
         console.log("Updating order NDC to:", entry.ndc);
-        updatedOrder = await this.updateOrderNdc(order.id, entry.ndc);
+        updatedOrder = await this.updateOrderNdc(order.id, entry.ndc, userId);
+      } else if (userId && !order.ndcAssignedBy) {
+        // If NDC exists but no assignedBy, update it
+        console.log("Updating NDC assignment tracking for existing NDC");
+        updatedOrder = await this.updateOrderNdc(order.id, entry.ndc, userId);
       }
 
       // 8. Update order status to prepared after confirming medication arrival
@@ -911,10 +933,13 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Helper method to update order NDC
-  private async updateOrderNdc(orderId: string, ndc: string): Promise<Order> {
+  private async updateOrderNdc(orderId: string, ndc: string, userId?: string): Promise<Order> {
     const [updatedOrder] = await db
       .update(orders)
-      .set({ ndc })
+      .set({ 
+        ndc,
+        ndcAssignedBy: userId 
+      })
       .where(eq(orders.id, orderId))
       .returning();
     return updatedOrder;

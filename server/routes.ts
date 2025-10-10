@@ -441,6 +441,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/orders/:id/manual-ndc", requireAuth, requireCapability('addNdc'), async (req, res) => {
     try {
       const { id } = req.params;
+      const userId = (req as any).user?.id;
       
       // Debug logging
       console.log("Manual NDC request body:", JSON.stringify(req.body, null, 2));
@@ -454,7 +455,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const validatedEntry = manualNdcEntrySchema.parse(entryData);
       
       // Process the manual NDC entry
-      const result = await storage.createManualNdcEntry(validatedEntry);
+      const result = await storage.createManualNdcEntry(validatedEntry, userId);
       
       if (!result.success) {
         return res.status(400).json({ 
@@ -628,7 +629,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       );
       
       // Update order status to dispensed
-      const dispensedOrder = await storage.updateOrderStatus(id, 'dispensed');
+      const dispensedOrder = await storage.updateOrderStatus(id, 'dispensed', userId);
       
       // Audit log for dispense action
       await createAuditLog(req, 'dispense', 'order', id, {
@@ -752,7 +753,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       );
       
       // Update order status to dispensed
-      const updatedOrder = await storage.updateOrderStatus(id, 'dispensed');
+      const updatedOrder = await storage.updateOrderStatus(id, 'dispensed', userId);
       
       console.log("DISPENSE REVIEWED COMPLETED:", { 
         orderId: id, 
@@ -792,8 +793,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const { id } = req.params;
       const { appointmentDate } = req.body;
+      const userId = (req as any).user?.id;
       
-      const order = await storage.updateOrderAppointment(id, appointmentDate);
+      const order = await storage.updateOrderAppointment(id, appointmentDate, userId);
       
       if (!order) {
         return res.status(404).json({ error: "Order not found" });
@@ -817,12 +819,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const { id } = req.params;
       const { comments, author } = req.body;
+      const userId = (req as any).user?.id;
       
       if (!author) {
         return res.status(400).json({ error: "Author is required" });
       }
       
-      const order = await storage.updateOrderComments(id, comments, author);
+      const order = await storage.updateOrderComments(id, comments, author, userId);
       
       if (!order) {
         return res.status(404).json({ error: "Order not found" });

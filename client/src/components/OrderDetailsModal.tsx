@@ -280,6 +280,71 @@ export default function OrderDetailsModal({
             </>
           )}
 
+          {/* Activity History / Audit Trail */}
+          {(order.appointmentAssignedBy || order.appointmentConfirmedBy || order.ndcAssignedBy || order.dispensedBy || order.commentAuthorId || order.commentAuthor) && (
+            <>
+              <Separator />
+              <div className="space-y-3">
+                <h3 className="text-lg font-semibold flex items-center gap-2">
+                  <Clock className="h-5 w-5" />
+                  Activity History
+                </h3>
+                <div className="space-y-2 bg-muted/50 p-4 rounded-md">
+                  {order.ndcAssignedBy && (
+                    <div className="flex items-start gap-2 text-sm">
+                      <CheckCircle className="h-4 w-4 text-blue-500 mt-0.5" />
+                      <div>
+                        <span className="font-medium">NDC Assigned</span>
+                        <span className="text-muted-foreground ml-1">by User ID: {order.ndcAssignedBy}</span>
+                      </div>
+                    </div>
+                  )}
+                  {order.appointmentAssignedBy && (
+                    <div className="flex items-start gap-2 text-sm">
+                      <Calendar className="h-4 w-4 text-green-500 mt-0.5" />
+                      <div>
+                        <span className="font-medium">Appointment Scheduled</span>
+                        <span className="text-muted-foreground ml-1">by User ID: {order.appointmentAssignedBy}</span>
+                      </div>
+                    </div>
+                  )}
+                  {order.appointmentConfirmedBy && (
+                    <div className="flex items-start gap-2 text-sm">
+                      <CheckCircle className="h-4 w-4 text-green-600 mt-0.5" />
+                      <div>
+                        <span className="font-medium">Appointment Confirmed</span>
+                        <span className="text-muted-foreground ml-1">by User ID: {order.appointmentConfirmedBy}</span>
+                      </div>
+                    </div>
+                  )}
+                  {order.dispensedBy && (
+                    <div className="flex items-start gap-2 text-sm">
+                      <Package className="h-4 w-4 text-purple-500 mt-0.5" />
+                      <div>
+                        <span className="font-medium">Medication Dispensed</span>
+                        <span className="text-muted-foreground ml-1">by User ID: {order.dispensedBy}</span>
+                        {order.dispenseDate && (
+                          <span className="text-muted-foreground ml-1">on {formatDate(order.dispenseDate)}</span>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                  {(order.commentAuthorId || order.commentAuthor) && (
+                    <div className="flex items-start gap-2 text-sm">
+                      <FileText className="h-4 w-4 text-amber-500 mt-0.5" />
+                      <div>
+                        <span className="font-medium">Comment Added</span>
+                        <span className="text-muted-foreground ml-1">
+                          by {order.commentAuthor || (order.commentAuthorId ? `User ID: ${order.commentAuthorId}` : 'Unknown')}
+                        </span>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </>
+          )}
+
           <Separator />
 
           {/* Action Buttons */}

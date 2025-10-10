@@ -46,6 +46,13 @@ export const users = pgTable("users", {
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
+// Session table managed by express-session
+export const sessions = pgTable("session", {
+  sid: varchar("sid").primaryKey(),
+  sess: text("sess").notNull(),
+  expire: timestamp("expire").notNull(),
+});
+
 export const orders = pgTable("orders", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   patientId: text("patient_id").notNull(),
@@ -66,8 +73,11 @@ export const orders = pgTable("orders", {
   dispenseDate: timestamp("dispense_date"),
   notes: text("notes"),
   appointmentDate: timestamp("appointment_date"),
+  appointmentAssignedBy: varchar("appointment_assigned_by").references(() => users.id),
+  appointmentConfirmedBy: varchar("appointment_confirmed_by").references(() => users.id),
   comments: text("comments"),
   commentAuthor: text("comment_author"),
+  commentAuthorId: varchar("comment_author_id").references(() => users.id),
   insurancePrimary: text("insurance_primary"),
   insuranceSecondary: text("insurance_secondary"),
   lastVisitDate: timestamp("last_visit_date"),
@@ -75,6 +85,7 @@ export const orders = pgTable("orders", {
   lastAppointmentId: text("last_appointment_id"),
   preparedBy: varchar("prepared_by").references(() => users.id),
   dispensedBy: varchar("dispensed_by").references(() => users.id),
+  ndcAssignedBy: varchar("ndc_assigned_by").references(() => users.id),
 });
 
 // Entry method enum for scan logs
