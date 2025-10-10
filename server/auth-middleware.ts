@@ -16,9 +16,9 @@ export const CAPABILITIES = {
     viewAudit: false,
     manageUsers: false,
   },
-  // Nurse: set dispense dates and dispense medications
+  // Nurse: set dispense dates and dispense medications (only see prepared orders, dispensed disappear)
   [USER_ROLE.NURSE]: {
-    viewOrders: ['prepared', 'dispensed'],
+    viewOrders: ['prepared'],
     setAppointment: false,
     addComment: true,
     editInsurance: false,

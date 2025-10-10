@@ -13,7 +13,7 @@ export const CAPABILITIES = {
     manageUsers: false,
   },
   nurse: {
-    viewOrders: ['prepared', 'dispensed'],
+    viewOrders: ['prepared'],
     setAppointment: false,
     addComment: true,
     editInsurance: false,
