@@ -337,9 +337,17 @@ export default function Dashboard({ medicationFilter, statusFilter }: DashboardP
 
   const handleSaveAppointment = () => {
     if (!appointmentOrder) return;
+    
+    // Normalize date to noon to avoid timezone issues
+    let normalizedDate = null;
+    if (appointmentDate) {
+      const date = new Date(appointmentDate + 'T12:00:00');
+      normalizedDate = date.toISOString();
+    }
+    
     appointmentMutation.mutate({
       orderId: appointmentOrder.id,
-      appointmentDate: appointmentDate || null,
+      appointmentDate: normalizedDate,
     });
   };
 
