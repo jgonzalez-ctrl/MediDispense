@@ -5,7 +5,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Loader2 } from "lucide-react";
+import { Loader2, Shield } from "lucide-react";
+import pharmacyBg from "@assets/stock_images/modern_pharmacy_vacc_a9038c9e.jpg";
+import blissLogo from "@assets/blisshealth-logo.png";
 
 export default function Login() {
   const [username, setUsername] = useState("");
@@ -18,65 +20,103 @@ export default function Login() {
   };
 
   return (
-    <div className="flex items-center justify-center min-h-screen bg-background">
-      <Card className="w-full max-w-md">
-        <CardHeader className="space-y-1">
-          <CardTitle className="text-2xl font-bold">PharmDispense</CardTitle>
-          <CardDescription>
-            Sign in to access the pharmaceutical dispensing system
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="username">Username</Label>
-              <Input
-                id="username"
-                data-testid="input-username"
-                type="text"
-                value={username}
-                onChange={(e) => setUsername(e.target.value)}
-                required
-                disabled={isLoginPending}
-              />
+    <div className="relative flex items-center justify-center min-h-screen overflow-hidden">
+      {/* Background Image with Dark Overlay */}
+      <div 
+        className="absolute inset-0 bg-cover bg-center bg-no-repeat"
+        style={{ 
+          backgroundImage: `url(${pharmacyBg})`,
+        }}
+      >
+        {/* Dark gradient overlay for better text readability */}
+        <div className="absolute inset-0 bg-gradient-to-br from-black/70 via-black/60 to-black/70"></div>
+      </div>
+
+      {/* Content */}
+      <div className="relative z-10 w-full max-w-md px-4">
+        {/* Logo */}
+        <div className="flex justify-center mb-8">
+          <img 
+            src={blissLogo} 
+            alt="BLISS Health" 
+            className="h-16 w-auto drop-shadow-2xl"
+          />
+        </div>
+
+        {/* Login Card with Glass Morphism Effect */}
+        <Card className="border-white/20 bg-white/95 dark:bg-black/80 backdrop-blur-xl shadow-2xl">
+          <CardHeader className="space-y-1 pb-6">
+            <div className="flex items-center gap-2 justify-center mb-2">
+              <Shield className="h-6 w-6 text-primary" />
+              <CardTitle className="text-2xl font-bold text-center">
+                PharmDispense
+              </CardTitle>
             </div>
-            <div className="space-y-2">
-              <Label htmlFor="password">Password</Label>
-              <Input
-                id="password"
-                data-testid="input-password"
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                required
-                disabled={isLoginPending}
-              />
-            </div>
-            {loginError && (
-              <Alert variant="destructive" data-testid="alert-login-error">
-                <AlertDescription>
-                  {loginError instanceof Error ? loginError.message : "Login failed"}
-                </AlertDescription>
-              </Alert>
-            )}
-            <Button
-              type="submit"
-              className="w-full"
-              disabled={isLoginPending}
-              data-testid="button-login"
-            >
-              {isLoginPending ? (
-                <>
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  Signing in...
-                </>
-              ) : (
-                "Sign In"
+            <CardDescription className="text-center">
+              Pharmaceutical Vaccine Dispensing System
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <form onSubmit={handleSubmit} className="space-y-4">
+              <div className="space-y-2">
+                <Label htmlFor="username">Username</Label>
+                <Input
+                  id="username"
+                  data-testid="input-username"
+                  type="text"
+                  value={username}
+                  onChange={(e) => setUsername(e.target.value)}
+                  required
+                  disabled={isLoginPending}
+                  className="bg-white/50 dark:bg-black/50"
+                  placeholder="Enter your username"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="password">Password</Label>
+                <Input
+                  id="password"
+                  data-testid="input-password"
+                  type="password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  required
+                  disabled={isLoginPending}
+                  className="bg-white/50 dark:bg-black/50"
+                  placeholder="Enter your password"
+                />
+              </div>
+              {loginError && (
+                <Alert variant="destructive" data-testid="alert-login-error">
+                  <AlertDescription>
+                    {loginError instanceof Error ? loginError.message : "Login failed"}
+                  </AlertDescription>
+                </Alert>
               )}
-            </Button>
-          </form>
-        </CardContent>
-      </Card>
+              <Button
+                type="submit"
+                className="w-full"
+                disabled={isLoginPending}
+                data-testid="button-login"
+              >
+                {isLoginPending ? (
+                  <>
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    Signing in...
+                  </>
+                ) : (
+                  "Sign In"
+                )}
+              </Button>
+            </form>
+          </CardContent>
+        </Card>
+
+        {/* Footer Text */}
+        <p className="text-center mt-6 text-sm text-white/80 drop-shadow-lg">
+          Secure pharmaceutical management for healthcare professionals
+        </p>
+      </div>
     </div>
   );
 }
