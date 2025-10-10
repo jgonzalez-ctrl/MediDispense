@@ -568,8 +568,10 @@ export default function Dashboard({ medicationFilter, statusFilter }: DashboardP
                     dispensed: 'bg-gray-100 text-gray-800 dark:bg-gray-900/20 dark:text-gray-400',
                   };
                   
-                  // Override with special colors for comments/appointments if needed
-                  const statusBadgeClass = o.comments 
+                  // Badge color logic: dispensed status takes priority over comments/appointments
+                  const statusBadgeClass = o.status === 'dispensed'
+                    ? statusColors[o.status] || ''
+                    : o.comments 
                     ? 'bg-red-500 text-white hover:bg-red-600' 
                     : o.appointmentDate 
                     ? 'bg-green-500 text-white hover:bg-green-600' 
@@ -611,7 +613,9 @@ export default function Dashboard({ medicationFilter, statusFilter }: DashboardP
                     <td className="p-3">
                       <div className="flex flex-col gap-1">
                         <Badge className={statusBadgeClass}>
-                          {o.comments ? (
+                          {o.status === 'dispensed' ? (
+                            'DISPENSED'
+                          ) : o.comments ? (
                             <>
                               <FileText className="h-3 w-3 mr-1" />
                               WITH COMMENTS
