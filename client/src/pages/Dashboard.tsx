@@ -318,9 +318,15 @@ export default function Dashboard({ medicationFilter, statusFilter }: DashboardP
   };
 
   const handleDispense = (order: ApiOrder) => {
-    const ndc = order.ndc || prompt("NDC to dispense:") || "";
-    if (!ndc) return;
-    dispenseMutation.mutate({ id: order.id, ndc });
+    if (!order.ndc) {
+      toast({ 
+        title: "NDC Required", 
+        description: "This order needs an NDC code assigned before dispensing. Please assign an NDC first.",
+        variant: "destructive" 
+      });
+      return;
+    }
+    dispenseMutation.mutate({ id: order.id, ndc: order.ndc });
   };
 
   const handleOpenAppointmentDialog = (order: ApiOrder) => {
