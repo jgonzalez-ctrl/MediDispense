@@ -6,7 +6,7 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Loader2, Shield } from "lucide-react";
-import pharmacyBg from "@assets/stock_images/modern_pharmacy_vacc_a9038c9e.jpg";
+import pharmacyBg from "@assets/stock_images/bright_modern_pharma_c05a13ed.jpg";
 import blissLogo from "@assets/blisshealth-logo.png";
 
 export default function Login() {
@@ -21,15 +21,15 @@ export default function Login() {
 
   return (
     <div className="relative flex items-center justify-center min-h-screen overflow-hidden">
-      {/* Background Image with Dark Overlay */}
+      {/* Background Image with Subtle Overlay */}
       <div 
         className="absolute inset-0 bg-cover bg-center bg-no-repeat"
         style={{ 
           backgroundImage: `url(${pharmacyBg})`,
         }}
       >
-        {/* Dark gradient overlay for better text readability */}
-        <div className="absolute inset-0 bg-gradient-to-br from-black/70 via-black/60 to-black/70"></div>
+        {/* Subtle gradient overlay for better text readability while keeping image bright */}
+        <div className="absolute inset-0 bg-gradient-to-br from-white/30 via-white/20 to-white/30 dark:from-black/40 dark:via-black/30 dark:to-black/40"></div>
       </div>
 
       {/* Content */}
@@ -113,7 +113,7 @@ export default function Login() {
         </Card>
 
         {/* Footer Text */}
-        <p className="text-center mt-6 text-sm text-white/80 drop-shadow-lg">
+        <p className="text-center mt-6 text-sm text-gray-700 dark:text-white/90 drop-shadow-md font-medium">
           Secure pharmaceutical management for healthcare professionals
         </p>
       </div>
