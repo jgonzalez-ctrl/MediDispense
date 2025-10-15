@@ -75,13 +75,43 @@ export default function NdcCapture({ order, isOpen, onClose, onSuccess, pharmaci
   // Scan mutation
   const scanMutation = useMutation({
     mutationFn: (ndc: string) => scanNDC(order.id, ndc),
-    onSuccess: (updatedOrder) => {
+    onSuccess: async (updatedOrder) => {
       queryClient.invalidateQueries({ queryKey: ['orders'] });
+      
       toast({ 
         title: "NDC Scanned Successfully", 
         description: "Order updated with scanned NDC.",
         variant: "default"
       });
+
+      // Auto-print label if printer is ready
+      if (isPrinterReady && updatedOrder) {
+        const patientName = `${updatedOrder.firstName || ''} ${updatedOrder.lastName || ''}`.trim() || updatedOrder.patientId;
+        const labelData = {
+          patientId: updatedOrder.patientId,
+          patientName: patientName,
+          ndc: updatedOrder.ndc || '',
+          confirmationDate: new Date().toLocaleDateString('en-US'),
+          medicationName: updatedOrder.vaccineName
+        };
+
+        const printResult = await printLabel(labelData);
+        
+        if (printResult.success) {
+          toast({
+            title: "Label Printed",
+            description: printResult.message,
+            variant: "default"
+          });
+        } else {
+          toast({
+            title: "Print Warning",
+            description: printResult.message,
+            variant: "destructive"
+          });
+        }
+      }
+
       onSuccess(updatedOrder);
       onClose();
     },
