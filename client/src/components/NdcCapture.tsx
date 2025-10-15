@@ -110,9 +110,10 @@ export default function NdcCapture({ order, isOpen, onClose, onSuccess, pharmaci
 
         // Auto-print label if printer is ready
         if (isPrinterReady && result.order) {
+          const patientName = `${result.order.firstName || ''} ${result.order.lastName || ''}`.trim() || result.order.patientId;
           const labelData = {
             patientId: result.order.patientId,
-            patientName: result.order.patientName,
+            patientName: patientName,
             ndc: result.order.ndc || '',
             confirmationDate: new Date().toLocaleDateString('en-US'),
             medicationName: result.order.vaccineName

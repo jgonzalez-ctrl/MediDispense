@@ -46,9 +46,10 @@ export default function SimpleNdcEntry({ order, isOpen, onClose, onSuccess, phar
 
         // Auto-print label if printer is ready
         if (isPrinterReady) {
+          const patientName = `${order.firstName || ''} ${order.lastName || ''}`.trim() || order.patientId;
           const labelData = {
             patientId: order.patientId,
-            patientName: order.patientName,
+            patientName: patientName,
             ndc: ndc,
             confirmationDate: new Date().toLocaleDateString('en-US'),
             medicationName: order.vaccineName
