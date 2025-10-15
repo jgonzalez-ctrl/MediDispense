@@ -47,7 +47,9 @@ export class DymoPrintService {
           resolve(true);
         });
       } else {
-        console.error('❌ DYMO Framework not loaded. Make sure DYMO Connect software is installed.');
+        console.warn('⚠️  DYMO Framework not loaded.');
+        console.warn('📝 Please install DYMO Connect software from: https://www.dymo.com/support');
+        console.warn('📄 See DYMO_PRINTING_SETUP.md for detailed instructions');
         resolve(false);
       }
     });
