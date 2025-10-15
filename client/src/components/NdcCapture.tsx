@@ -4,6 +4,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
+import { useDymoPrint } from "@/hooks/useDymoPrint";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -60,6 +61,7 @@ export default function NdcCapture({ order, isOpen, onClose, onSuccess, pharmaci
   
   const queryClient = useQueryClient();
   const { toast } = useToast();
+  const { printLabel, isReady: isPrinterReady } = useDymoPrint();
 
   // Form for manual entry
   const form = useForm<ManualNdcForm>({
@@ -96,14 +98,43 @@ export default function NdcCapture({ order, isOpen, onClose, onSuccess, pharmaci
   const manualMutation = useMutation({
     mutationFn: (data: { ndc: string; overrideReason?: string }) => 
       manualNdcEntry(order.id, data.ndc, pharmacistId, data.overrideReason),
-    onSuccess: (result) => {
+    onSuccess: async (result) => {
       if (result.success && result.order) {
         queryClient.invalidateQueries({ queryKey: ['orders'] });
+        
         toast({ 
           title: "NDC Entered Successfully", 
           description: result.message || "Order updated with manual NDC entry.",
           variant: "default"
         });
+
+        // Auto-print label if printer is ready
+        if (isPrinterReady && result.order) {
+          const labelData = {
+            patientId: result.order.patientId,
+            patientName: result.order.patientName,
+            ndc: result.order.ndc || '',
+            confirmationDate: new Date().toLocaleDateString('en-US'),
+            medicationName: result.order.vaccineName
+          };
+
+          const printResult = await printLabel(labelData);
+          
+          if (printResult.success) {
+            toast({
+              title: "Label Printed",
+              description: printResult.message,
+              variant: "default"
+            });
+          } else {
+            toast({
+              title: "Print Warning",
+              description: printResult.message,
+              variant: "destructive"
+            });
+          }
+        }
+
         onSuccess(result.order);
         onClose();
         // Reset form and state

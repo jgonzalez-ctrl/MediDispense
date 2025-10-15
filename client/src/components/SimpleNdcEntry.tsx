@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
+import { useDymoPrint } from "@/hooks/useDymoPrint";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -12,7 +13,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { CheckCircle, Keyboard, Loader2 } from "lucide-react";
+import { CheckCircle, Keyboard, Loader2, Printer } from "lucide-react";
 import { manualNdcEntry, type ApiOrder } from "@/api";
 
 interface SimpleNdcEntryProps {
@@ -28,18 +29,48 @@ export default function SimpleNdcEntry({ order, isOpen, onClose, onSuccess, phar
   
   const queryClient = useQueryClient();
   const { toast } = useToast();
+  const { printLabel, isReady: isPrinterReady } = useDymoPrint();
 
   // Manual entry mutation
   const manualMutation = useMutation({
     mutationFn: () => manualNdcEntry(order.id, ndc, pharmacistId, undefined),
-    onSuccess: (result) => {
+    onSuccess: async (result) => {
       if (result.success && result.order) {
         queryClient.invalidateQueries({ queryKey: ['orders'] });
+        
         toast({ 
           title: "Medication Confirmed", 
           description: result.message || "Medication arrival confirmed successfully.",
           variant: "default"
         });
+
+        // Auto-print label if printer is ready
+        if (isPrinterReady) {
+          const labelData = {
+            patientId: order.patientId,
+            patientName: order.patientName,
+            ndc: ndc,
+            confirmationDate: new Date().toLocaleDateString('en-US'),
+            medicationName: order.vaccineName
+          };
+
+          const printResult = await printLabel(labelData);
+          
+          if (printResult.success) {
+            toast({
+              title: "Label Printed",
+              description: printResult.message,
+              variant: "default"
+            });
+          } else {
+            toast({
+              title: "Print Warning",
+              description: printResult.message,
+              variant: "destructive"
+            });
+          }
+        }
+
         onSuccess(result.order);
         handleClose();
       }
@@ -76,6 +107,12 @@ export default function SimpleNdcEntry({ order, isOpen, onClose, onSuccess, phar
           </DialogTitle>
           <DialogDescription>
             Confirm medication arrival by entering the NDC for order: {order.patientId} - {order.vaccineName}
+            {isPrinterReady && (
+              <div className="flex items-center gap-1 mt-2 text-green-600 dark:text-green-400">
+                <Printer className="h-3 w-3" />
+                <span className="text-xs">Label printer ready</span>
+              </div>
+            )}
           </DialogDescription>
         </DialogHeader>
 
