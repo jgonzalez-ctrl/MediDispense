@@ -189,7 +189,7 @@ export class DymoPrintService {
   <IsOutlined>false</IsOutlined>
   <PaperName>30330 Return Address</PaperName>
   <DrawCommands>
-    <RoundRectangle X="0" Y="0" Width="1080" Height="2880" Rx="270" Ry="270"/>
+    <RoundRectangle X="0" Y="0" Width="2880" Height="1080" Rx="270" Ry="270"/>
   </DrawCommands>
   <ObjectInfo>
     <TextObject>
@@ -202,8 +202,8 @@ export class DymoPrintService {
       <IsVariable>True</IsVariable>
       <HorizontalAlignment>Left</HorizontalAlignment>
       <VerticalAlignment>Top</VerticalAlignment>
-      <TextFitMode>ShrinkToFit</TextFitMode>
-      <UseFullFontHeight>True</UseFullFontHeight>
+      <TextFitMode>AlwaysFit</TextFitMode>
+      <UseFullFontHeight>False</UseFullFontHeight>
       <Verticalized>False</Verticalized>
       <StyledText>
         <Element>
@@ -212,13 +212,13 @@ ID: ${patientId}
 NDC: ${ndc}
 Date: ${confirmationDate}</String>
           <Attributes>
-            <Font Family="Arial" Size="36" Bold="False" Italic="False" Underline="False" Strikeout="False"/>
+            <Font Family="Arial" Size="28" Bold="False" Italic="False" Underline="False" Strikeout="False"/>
             <ForeColor Alpha="255" Red="0" Green="0" Blue="0"/>
           </Attributes>
         </Element>
       </StyledText>
     </TextObject>
-    <Bounds X="80" Y="80" Width="920" Height="2720"/>
+    <Bounds X="80" Y="80" Width="2720" Height="920"/>
   </ObjectInfo>
 </DieCutLabel>`;
   }
