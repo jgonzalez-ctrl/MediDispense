@@ -902,6 +902,44 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // System Notifications endpoints
+  app.get("/api/system-notifications", requireAuth, async (req, res) => {
+    try {
+      const userId = req.user?.id;
+      const unreadOnly = req.query.unreadOnly === 'true';
+      const notifications = await storage.getSystemNotifications(userId, unreadOnly);
+      res.json(notifications);
+    } catch (error) {
+      console.error("Error fetching system notifications:", error);
+      res.status(500).json({ error: "Failed to fetch system notifications" });
+    }
+  });
+
+  app.patch("/api/system-notifications/:id/read", requireAuth, async (req, res) => {
+    try {
+      const { id } = req.params;
+      const notification = await storage.markNotificationAsRead(id);
+      if (!notification) {
+        return res.status(404).json({ error: "Notification not found" });
+      }
+      res.json(notification);
+    } catch (error) {
+      console.error("Error marking notification as read:", error);
+      res.status(500).json({ error: "Failed to mark notification as read" });
+    }
+  });
+
+  app.post("/api/system-notifications/mark-all-read", requireAuth, async (req, res) => {
+    try {
+      const userId = req.user?.id;
+      const count = await storage.markAllNotificationsAsRead(userId);
+      res.json({ count });
+    } catch (error) {
+      console.error("Error marking all notifications as read:", error);
+      res.status(500).json({ error: "Failed to mark all notifications as read" });
+    }
+  });
+
   // Statistics endpoints
   app.get("/api/statistics/ndc", requireAuth, async (req, res) => {
     try {

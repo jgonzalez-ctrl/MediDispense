@@ -379,3 +379,36 @@ export type TrainingModule = typeof trainingModules.$inferSelect;
 export type InsertTrainingModule = z.infer<typeof insertTrainingModuleSchema>;
 export type UserTraining = typeof userTrainings.$inferSelect;
 export type InsertUserTraining = z.infer<typeof insertUserTrainingSchema>;
+
+// System Notifications - Real notifications for important events
+export const SYSTEM_NOTIFICATION_TYPE = {
+  STATUS_CHANGE: 'status_change',
+  NDC_ASSIGNED: 'ndc_assigned',
+  APPOINTMENT_SET: 'appointment_set',
+  ORDER_DISPENSED: 'order_dispensed',
+  LOW_STOCK_CRITICAL: 'low_stock_critical'
+} as const;
+
+export type SystemNotificationType = typeof SYSTEM_NOTIFICATION_TYPE[keyof typeof SYSTEM_NOTIFICATION_TYPE];
+
+export const systemNotifications = pgTable("system_notifications", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").references(() => users.id), // Null means all users with access
+  type: text("type").notNull(), // status_change, ndc_assigned, etc
+  title: text("title").notNull(),
+  message: text("message").notNull(),
+  orderId: varchar("order_id").references(() => orders.id), // Related order if applicable
+  patientId: text("patient_id"), // For filtering
+  actionUrl: text("action_url"), // Optional URL to navigate to
+  isRead: boolean("is_read").default(false),
+  createdBy: varchar("created_by").references(() => users.id), // Who triggered this notification
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const insertSystemNotificationSchema = createInsertSchema(systemNotifications).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type SystemNotification = typeof systemNotifications.$inferSelect;
+export type InsertSystemNotification = z.infer<typeof insertSystemNotificationSchema>;

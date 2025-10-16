@@ -10,10 +10,12 @@ import {
   injectionNotifications,
   trainingModules,
   userTrainings,
+  systemNotifications,
   ENTRY_METHOD,
   INJECTION_STATUS,
   NOTIFICATION_TYPE,
   TRAINING_STATUS,
+  SYSTEM_NOTIFICATION_TYPE,
   type User, 
   type InsertUser,
   type Order,
@@ -34,7 +36,9 @@ import {
   type InjectionNotification,
   type InsertInjectionNotification,
   type TrainingModule,
-  type UserTraining
+  type UserTraining,
+  type SystemNotification,
+  type InsertSystemNotification
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, like, and, desc, or, sql, gte, lte, lt, count, sum, max, countDistinct } from "drizzle-orm";
@@ -393,6 +397,8 @@ export class DatabaseStorage implements IStorage {
     const [localOrder] = await db.select().from(orders).where(eq(orders.id, id));
     
     if (localOrder) {
+      const previousStatus = localOrder.status;
+      
       // Update local order in database
       const updateData: any = { status };
       
@@ -407,6 +413,28 @@ export class DatabaseStorage implements IStorage {
         .set(updateData)
         .where(eq(orders.id, id))
         .returning();
+      
+      // Create notification for important status changes
+      if (updatedOrder && previousStatus !== status) {
+        const statusMessages: Record<string, string> = {
+          'in_process': 'Order is now in process',
+          'prepared': 'Order has been prepared',
+          'dispensed': 'Order has been dispensed'
+        };
+        
+        const message = statusMessages[status] || `Order status changed to ${status}`;
+        
+        await this.createSystemNotification({
+          type: SYSTEM_NOTIFICATION_TYPE.STATUS_CHANGE,
+          title: `Order Status Updated: ${localOrder.patientId}`,
+          message: `${message} for patient ${localOrder.firstName} ${localOrder.lastName} (${localOrder.patientId})`,
+          orderId: id,
+          patientId: localOrder.patientId,
+          createdBy: userId || null,
+          isRead: false
+        });
+      }
+      
       return updatedOrder || undefined;
     }
     
@@ -1179,22 +1207,103 @@ export class DatabaseStorage implements IStorage {
   }
   
   async getNotificationSummary(): Promise<{
-    lowStockCount: number;
+    unreadCount: number;
     criticalStockCount: number;
-    unassignedOrdersCount: number;
-    oldUnassignedOrdersCount: number; // Orders > 3 days old
   }> {
-    const [lowStockItems, unassignedOrders] = await Promise.all([
-      this.getLowStockNotifications(),
-      this.getUnassignedMedicationNotifications()
-    ]);
+    // Count only unread system notifications
+    const unreadNotificationsResult = await db
+      .select({ count: sql<number>`count(*)` })
+      .from(systemNotifications)
+      .where(eq(systemNotifications.isRead, false));
+    
+    const unreadCount = unreadNotificationsResult[0]?.count || 0;
+    
+    // Count critical stock items separately as they are truly urgent
+    const lowStockItems = await this.getLowStockNotifications();
+    const criticalStockCount = lowStockItems.filter(item => item.severity === 'critical').length;
     
     return {
-      lowStockCount: lowStockItems.filter(item => item.severity === 'low').length,
-      criticalStockCount: lowStockItems.filter(item => item.severity === 'critical').length,
-      unassignedOrdersCount: unassignedOrders.length,
-      oldUnassignedOrdersCount: unassignedOrders.filter(order => order.daysSinceOrder > 3).length
+      unreadCount,
+      criticalStockCount
     };
+  }
+
+  // System Notification Methods
+  async createSystemNotification(notification: InsertSystemNotification): Promise<SystemNotification> {
+    const [newNotification] = await db
+      .insert(systemNotifications)
+      .values(notification)
+      .returning();
+    return newNotification;
+  }
+
+  async getSystemNotifications(userId?: string, unreadOnly: boolean = false): Promise<SystemNotification[]> {
+    let query = db.select().from(systemNotifications);
+    
+    const conditions = [];
+    
+    // Filter by user ID or get global notifications
+    if (userId) {
+      conditions.push(
+        or(
+          eq(systemNotifications.userId, userId),
+          sql`${systemNotifications.userId} IS NULL`
+        )!
+      );
+    }
+    
+    if (unreadOnly) {
+      conditions.push(eq(systemNotifications.isRead, false));
+    }
+    
+    if (conditions.length > 0) {
+      query = query.where(and(...conditions));
+    }
+    
+    const notifications = await query.orderBy(desc(systemNotifications.createdAt)).limit(50);
+    return notifications;
+  }
+
+  async markNotificationAsRead(notificationId: string): Promise<SystemNotification | undefined> {
+    const [updated] = await db
+      .update(systemNotifications)
+      .set({ isRead: true })
+      .where(eq(systemNotifications.id, notificationId))
+      .returning();
+    return updated || undefined;
+  }
+
+  async markAllNotificationsAsRead(userId?: string): Promise<number> {
+    let query = db.update(systemNotifications).set({ isRead: true });
+    
+    if (userId) {
+      query = query.where(
+        or(
+          eq(systemNotifications.userId, userId),
+          sql`${systemNotifications.userId} IS NULL`
+        )!
+      );
+    }
+    
+    const result = await query.returning();
+    return result.length;
+  }
+
+  async deleteOldNotifications(daysOld: number = 30): Promise<number> {
+    const cutoffDate = new Date();
+    cutoffDate.setDate(cutoffDate.getDate() - daysOld);
+    
+    const result = await db
+      .delete(systemNotifications)
+      .where(
+        and(
+          eq(systemNotifications.isRead, true),
+          lt(systemNotifications.createdAt, cutoffDate)
+        )
+      )
+      .returning();
+    
+    return result.length;
   }
   
   async getNdcStatistics(): Promise<{
