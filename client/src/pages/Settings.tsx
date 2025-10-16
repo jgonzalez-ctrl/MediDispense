@@ -122,6 +122,29 @@ export default function Settings() {
     },
   });
 
+  // Cleanup duplicates mutation
+  const cleanupMutation = useMutation({
+    mutationFn: async () => {
+      const res = await apiRequest('POST', '/api/admin/cleanup-duplicates', {});
+      return res.json();
+    },
+    onSuccess: (data) => {
+      toast({
+        title: "Cleanup Complete",
+        description: `${data.duplicatesRemoved} duplicate orders removed, ${data.ordersKept} unique orders kept`,
+      });
+      // Invalidate orders to refresh the dashboard
+      queryClient.invalidateQueries({ queryKey: ['/api/orders'] });
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to cleanup duplicates",
+        variant: "destructive",
+      });
+    },
+  });
+
   const handleCreateUser = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newUser.username || !newUser.password || newUser.password.length < 6) {
@@ -309,6 +332,34 @@ export default function Settings() {
               </Table>
             </div>
           )}
+        </CardContent>
+      </Card>
+
+      {/* System Maintenance Card */}
+      <Card className="mt-6" data-testid="card-system-maintenance">
+        <CardHeader>
+          <CardTitle>System Maintenance</CardTitle>
+          <CardDescription>
+            Administrative tools for database cleanup and system optimization
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="flex items-center justify-between p-4 border rounded-lg">
+            <div className="flex-1">
+              <h3 className="font-medium" data-testid="text-cleanup-title">Remove Duplicate Orders</h3>
+              <p className="text-sm text-muted-foreground mt-1">
+                Clean up duplicate medication orders from the database. Keeps the most recent order for each patient/medication/date combination.
+              </p>
+            </div>
+            <Button 
+              variant="outline"
+              onClick={() => cleanupMutation.mutate()}
+              disabled={cleanupMutation.isPending}
+              data-testid="button-cleanup-duplicates"
+            >
+              {cleanupMutation.isPending ? "Cleaning..." : "Run Cleanup"}
+            </Button>
+          </div>
         </CardContent>
       </Card>
 
