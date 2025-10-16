@@ -20,6 +20,7 @@ export class DymoPrintService {
   private static instance: DymoPrintService;
   private isInitialized = false;
   private dymo: any;
+  private scriptLoaded = false;
 
   private constructor() {}
 
@@ -31,15 +32,73 @@ export class DymoPrintService {
   }
 
   /**
+   * Load DYMO script dynamically if not already loaded
+   */
+  private async loadDymoScript(): Promise<boolean> {
+    return new Promise((resolve) => {
+      // Check if script already loaded
+      if (window.dymo && window.dymo.label && window.dymo.label.framework) {
+        this.scriptLoaded = true;
+        resolve(true);
+        return;
+      }
+
+      // Check if script tag already exists
+      const existingScript = document.querySelector('script[src*="dymo.connect.framework"]');
+      if (existingScript) {
+        // Script tag exists but not loaded yet, wait for it
+        existingScript.addEventListener('load', () => {
+          this.scriptLoaded = true;
+          resolve(true);
+        });
+        existingScript.addEventListener('error', () => {
+          console.error('Failed to load DYMO script');
+          resolve(false);
+        });
+        return;
+      }
+
+      // Load script dynamically
+      const script = document.createElement('script');
+      script.src = '/dymo-sdk/dymo.connect.framework.js';
+      script.async = true;
+      
+      script.onload = () => {
+        console.log('📦 DYMO script loaded dynamically');
+        this.scriptLoaded = true;
+        resolve(true);
+      };
+      
+      script.onerror = () => {
+        console.error('❌ Failed to load DYMO script from /dymo-sdk/dymo.connect.framework.js');
+        resolve(false);
+      };
+      
+      document.body.appendChild(script);
+    });
+  }
+
+  /**
    * Initialize Dymo Framework
    * Must be called before any printing operations
    */
   public async initialize(): Promise<boolean> {
+    console.log('🔄 Initializing DYMO Framework...');
+    
+    // First, ensure script is loaded
+    const scriptLoaded = await this.loadDymoScript();
+    if (!scriptLoaded) {
+      console.warn('⚠️  DYMO script could not be loaded.');
+      console.warn('📝 Please install DYMO Connect software from: https://www.dymo.com/support');
+      console.warn('📄 See DYMO_PRINTING_SETUP.md for detailed instructions');
+      return false;
+    }
+
+    // Wait a bit for window.dymo to be available
+    await new Promise(resolve => setTimeout(resolve, 100));
+
     return new Promise((resolve) => {
-      console.log('🔄 Checking DYMO Framework...');
-      console.log('window.dymo exists:', !!window.dymo);
-      
-      // Check if Dymo framework is already loaded
+      // Check if Dymo framework is now available
       if (window.dymo && window.dymo.label && window.dymo.label.framework) {
         this.dymo = window.dymo.label.framework;
         console.log('✅ DYMO Framework found, initializing...');
@@ -51,10 +110,10 @@ export class DymoPrintService {
           resolve(true);
         });
       } else {
-        console.warn('⚠️  DYMO Framework not loaded.');
+        console.warn('⚠️  DYMO Framework not available after script load.');
         console.warn('📝 Please install DYMO Connect software from: https://www.dymo.com/support');
         console.warn('📄 See DYMO_PRINTING_SETUP.md for detailed instructions');
-        console.warn('Current window.dymo:', window.dymo);
+        console.warn('window.dymo:', window.dymo);
         resolve(false);
       }
     });
