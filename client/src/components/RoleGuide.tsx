@@ -3,7 +3,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
-import { ChevronLeft, ChevronRight, CheckCircle, BookOpen, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, CheckCircle, BookOpen, Lightbulb, Info } from "lucide-react";
 import { getRoleGuide, type RoleGuide } from "@/lib/role-guides";
 import { useAuth } from "@/hooks/useAuth";
 
@@ -53,8 +53,13 @@ export default function RoleGuide({ open, onClose, onComplete }: RoleGuideProps)
   const step = guide.steps[currentStep];
 
   return (
-    <Dialog open={open} onOpenChange={onClose}>
-      <DialogContent className="max-w-2xl" data-testid="dialog-role-guide">
+    <Dialog open={open}>
+      <DialogContent 
+        className="max-w-3xl max-h-[90vh] overflow-y-auto" 
+        data-testid="dialog-role-guide"
+        onPointerDownOutside={(e) => e.preventDefault()}
+        onEscapeKeyDown={(e) => e.preventDefault()}
+      >
         <DialogHeader>
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
@@ -84,18 +89,31 @@ export default function RoleGuide({ open, onClose, onComplete }: RoleGuideProps)
                       {currentStep + 1}
                     </div>
                   </div>
-                  <div className="flex-1 space-y-2">
+                  <div className="flex-1 space-y-3">
                     <h3 className="text-lg font-semibold" data-testid="text-step-title">
                       {step.title}
                     </h3>
-                    <p className="text-muted-foreground" data-testid="text-step-description">
+                    <p className="text-muted-foreground leading-relaxed" data-testid="text-step-description">
                       {step.description}
                     </p>
                     {step.action && (
-                      <div className="mt-3 p-3 bg-primary/5 rounded-md border border-primary/20">
-                        <p className="text-sm font-medium flex items-center gap-2" data-testid="text-step-action">
-                          <CheckCircle className="h-4 w-4 text-primary" />
-                          Action: {step.action}
+                      <div className="mt-3 p-3 bg-blue-50 dark:bg-blue-950/30 rounded-lg border border-blue-200 dark:border-blue-800">
+                        <p className="text-sm font-medium flex items-start gap-2" data-testid="text-step-action">
+                          <CheckCircle className="h-4 w-4 text-blue-600 dark:text-blue-400 mt-0.5 flex-shrink-0" />
+                          <span className="text-blue-900 dark:text-blue-100">
+                            <strong className="block mb-1">Action Required:</strong>
+                            {step.action}
+                          </span>
+                        </p>
+                      </div>
+                    )}
+                    {step.example && (
+                      <div className="mt-3 p-3 bg-amber-50 dark:bg-amber-950/30 rounded-lg border border-amber-200 dark:border-amber-800">
+                        <p className="text-sm flex items-start gap-2" data-testid="text-step-example">
+                          <Lightbulb className="h-4 w-4 text-amber-600 dark:text-amber-400 mt-0.5 flex-shrink-0" />
+                          <span className="text-amber-900 dark:text-amber-100">
+                            {step.example}
+                          </span>
                         </p>
                       </div>
                     )}
@@ -123,32 +141,33 @@ export default function RoleGuide({ open, onClose, onComplete }: RoleGuideProps)
         </div>
 
         <DialogFooter>
-          <div className="flex justify-between w-full">
+          <div className="flex items-center justify-between w-full gap-4">
             <Button
               variant="outline"
               onClick={handlePrevious}
               disabled={isFirstStep}
               data-testid="button-previous-step"
+              className="min-w-24"
             >
               <ChevronLeft className="h-4 w-4 mr-1" />
               Previous
             </Button>
-            <Button
-              variant="ghost"
-              onClick={onClose}
-              data-testid="button-close-guide"
-            >
-              <X className="h-4 w-4 mr-1" />
-              Close
-            </Button>
+            
+            <div className="flex-1 text-center">
+              <p className="text-xs text-muted-foreground">
+                Complete this training to start using the system
+              </p>
+            </div>
+            
             <Button
               onClick={handleNext}
               data-testid="button-next-step"
+              className="min-w-24"
             >
               {isLastStep ? (
                 <>
                   <CheckCircle className="h-4 w-4 mr-1" />
-                  Got it!
+                  Finish Training
                 </>
               ) : (
                 <>

@@ -7,6 +7,8 @@ export interface GuideStep {
   title: string;
   description: string;
   action?: string;
+  example?: string;
+  icon?: string;
 }
 
 export interface RoleGuide {
@@ -96,27 +98,42 @@ export const ROLE_GUIDES: Record<string, RoleGuide> = {
   },
   pharmacy: {
     role: "Pharmacy",
-    welcome: "Welcome! As Pharmacy staff, you verify medications and manage NDC codes.",
+    welcome: "Welcome to PharmDispense! As Pharmacy staff, you are responsible for verifying medications through NDC scanning and managing the dispensing workflow. This training will show you exactly how to use the system step-by-step.",
     steps: [
       {
-        title: "Review Medication Orders",
-        description: "Check the Dashboard for medications needing NDC verification",
-        action: "Look for orders without NDC codes assigned"
+        title: "Understanding the Dashboard",
+        description: "Your Dashboard displays all medication orders. Each card shows patient information, medication name, and current status. Orders appear in different colors based on their state.",
+        action: "Look for the Dashboard when you log in - it's the first screen you see",
+        example: "Example: A card showing 'ANDERSON, Brian' with 'Cabenuva' means Brian Anderson needs this medication processed.",
+        icon: "layout-dashboard"
       },
       {
-        title: "Scan or Enter NDC",
-        description: "Verify medication using barcode scanner or manual NDC entry",
-        action: "Click 'Scan NDC' or 'Enter NDC' on any order card"
+        title: "Verifying NDC Codes",
+        description: "Before dispensing, you must verify the medication's NDC (National Drug Code). This ensures the correct medication is given to the patient. You can scan a barcode or enter the code manually.",
+        action: "Click the 'Scan NDC' button on an order card. The system will activate your device camera for barcode scanning",
+        example: "Example: Scan the barcode on the medication vial. The system validates the 10-11 digit code automatically.",
+        icon: "scan"
       },
       {
-        title: "Print Labels",
-        description: "Labels print automatically when NDC is confirmed (if DYMO printer is connected)",
-        action: "Labels include Patient ID, Name, NDC, Date, and Medication"
+        title: "Automatic Label Printing",
+        description: "When you confirm an NDC code, the system automatically prints a label on your DYMO printer (if connected). The label includes all important information for proper medication handling.",
+        action: "After NDC confirmation, check your DYMO LabelWriter 450 Turbo printer for the printed label",
+        example: "Example: The label will show 'Patient: Brian Anderson, ID: P001, NDC: 00173-0872-09, Medication: Cabenuva'",
+        icon: "printer"
       },
       {
-        title: "Dispense Medications",
-        description: "After NDC verification, mark medications as dispensed when given to patient",
-        action: "Click 'Dispense' button to complete the workflow"
+        title: "Dispensing Workflow",
+        description: "After NDC is verified, you can dispense the medication. Click the 'Dispense' button when you physically hand the medication to the patient or nurse. This creates a complete audit trail.",
+        action: "Find the 'Dispense' button (typically appears after NDC is assigned) and click it to mark as dispensed",
+        example: "Example: When Brian Anderson arrives to pick up Cabenuva, you scan/verify NDC, then click 'Dispense' to complete the order.",
+        icon: "package-check"
+      },
+      {
+        title: "Monitoring System Status",
+        description: "The top of your Dashboard shows real-time statistics: Total Medications, NDC Verified count, and medication breakdowns. Use this to track your daily progress.",
+        action: "Check the statistics cards daily to see how many medications need NDC verification",
+        example: "Example: '8/10 Medications with NDC' means 8 out of 10 medications have been verified - 2 still need your attention.",
+        icon: "activity"
       }
     ]
   },

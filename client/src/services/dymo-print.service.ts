@@ -36,9 +36,13 @@ export class DymoPrintService {
    */
   public async initialize(): Promise<boolean> {
     return new Promise((resolve) => {
+      console.log('🔄 Checking DYMO Framework...');
+      console.log('window.dymo exists:', !!window.dymo);
+      
       // Check if Dymo framework is already loaded
       if (window.dymo && window.dymo.label && window.dymo.label.framework) {
         this.dymo = window.dymo.label.framework;
+        console.log('✅ DYMO Framework found, initializing...');
         
         // Initialize framework
         this.dymo.init(() => {
@@ -50,6 +54,7 @@ export class DymoPrintService {
         console.warn('⚠️  DYMO Framework not loaded.');
         console.warn('📝 Please install DYMO Connect software from: https://www.dymo.com/support');
         console.warn('📄 See DYMO_PRINTING_SETUP.md for detailed instructions');
+        console.warn('Current window.dymo:', window.dymo);
         resolve(false);
       }
     });
