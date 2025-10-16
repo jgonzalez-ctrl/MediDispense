@@ -1185,6 +1185,37 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Admin: Cleanup duplicate orders (only Manager and Admin)
+  app.post("/api/admin/cleanup-duplicates", requireAuth, requireRole(USER_ROLE.ADMIN, USER_ROLE.MANAGER), async (req, res) => {
+    try {
+      const result = await storage.cleanupDuplicateOrders();
+      
+      // Audit log for cleanup operation
+      await createAuditLog(req, 'cleanup_duplicates', 'orders', 'multiple', {
+        duplicatesFound: result.duplicatesFound,
+        duplicatesRemoved: result.duplicatesRemoved,
+        ordersKept: result.ordersKept,
+        details: result.details
+      });
+      
+      res.json({
+        success: true,
+        duplicatesFound: result.duplicatesFound,
+        duplicatesRemoved: result.duplicatesRemoved,
+        ordersKept: result.ordersKept,
+        details: result.details,
+        message: `Cleanup complete: ${result.duplicatesRemoved} duplicates removed, ${result.ordersKept} unique orders kept`
+      });
+    } catch (error) {
+      console.error("Error cleaning up duplicates:", error);
+      res.status(500).json({ 
+        success: false,
+        error: "Failed to cleanup duplicates",
+        details: error instanceof Error ? error.message : "Unknown error"
+      });
+    }
+  });
+
   // Get only local orders (PostgreSQL)
   app.get("/api/orders/local", async (req, res) => {
     try {
