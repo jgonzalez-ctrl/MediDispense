@@ -209,7 +209,7 @@ export class DymoPrintService {
           <String xml:space="preserve">MEDICATION CONFIRMED
 Patient: ${patientName}
 ID: ${patientId}
-NDC: ${ndc}${medicationName ? '\nMed: ' + medicationName : ''}
+NDC: ${ndc}
 Date: ${confirmationDate}</String>
           <Attributes>
             <Font Family="Arial" Size="8" Bold="False" Italic="False" Underline="False" Strikeout="False"/>
