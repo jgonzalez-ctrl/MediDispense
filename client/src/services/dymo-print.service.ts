@@ -175,20 +175,21 @@ export class DymoPrintService {
 
   /**
    * Create medication confirmation label XML with proper DYMO format
-   * Label format: 30252 Address Label (1-1/8" x 3-1/2")
+   * Label format: 30330 Return Address (3/4" x 2")
    */
   private createLabelXml(data: LabelData): string {
     const { patientId, patientName, ndc, confirmationDate, medicationName } = data;
     
-    // Simple label XML format compatible with DYMO Connect
+    // Label XML format for 30330 Return Address (3/4" x 2")
+    // Dimensions: Width=2" (2880 twips), Height=3/4" (1080 twips)
     return `<?xml version="1.0" encoding="utf-8"?>
 <DieCutLabel Version="8.0" Units="twips" MediaType="Default">
-  <PaperOrientation>Landscape</PaperOrientation>
+  <PaperOrientation>Portrait</PaperOrientation>
   <Id>Address</Id>
   <IsOutlined>false</IsOutlined>
-  <PaperName>30252 Address</PaperName>
+  <PaperName>30330 Return Address</PaperName>
   <DrawCommands>
-    <RoundRectangle X="0" Y="0" Width="1581" Height="5040" Rx="270" Ry="270"/>
+    <RoundRectangle X="0" Y="0" Width="1080" Height="2880" Rx="270" Ry="270"/>
   </DrawCommands>
   <ObjectInfo>
     <TextObject>
@@ -212,13 +213,13 @@ ID: ${patientId}
 NDC: ${ndc}
 Date: ${confirmationDate}</String>
           <Attributes>
-            <Font Family="Arial" Size="8" Bold="False" Italic="False" Underline="False" Strikeout="False"/>
+            <Font Family="Arial" Size="6" Bold="False" Italic="False" Underline="False" Strikeout="False"/>
             <ForeColor Alpha="255" Red="0" Green="0" Blue="0"/>
           </Attributes>
         </Element>
       </StyledText>
     </TextObject>
-    <Bounds X="332" Y="150" Width="4455" Height="1260"/>
+    <Bounds X="100" Y="100" Width="880" Height="2680"/>
   </ObjectInfo>
 </DieCutLabel>`;
   }
