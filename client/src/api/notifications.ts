@@ -20,10 +20,22 @@ export interface UnassignedMedicationNotification {
 }
 
 export interface NotificationSummary {
-  lowStockCount: number;
+  unreadCount: number;
   criticalStockCount: number;
-  unassignedOrdersCount: number;
-  oldUnassignedOrdersCount: number;
+}
+
+export interface SystemNotification {
+  id: string;
+  userId: string | null;
+  type: string;
+  title: string;
+  message: string;
+  orderId: string | null;
+  patientId: string | null;
+  actionUrl: string | null;
+  isRead: boolean;
+  createdBy: string | null;
+  createdAt: string;
 }
 
 // API functions
@@ -35,3 +47,16 @@ export const getUnassignedMedicationNotifications = () =>
 
 export const getNotificationSummary = () =>
   jfetch<NotificationSummary>("/api/notifications/summary");
+
+export const getSystemNotifications = (unreadOnly: boolean = false) =>
+  jfetch<SystemNotification[]>(`/api/system-notifications?unreadOnly=${unreadOnly}`);
+
+export const markNotificationAsRead = (id: string) =>
+  jfetch<SystemNotification>(`/api/system-notifications/${id}/read`, {
+    method: 'PATCH'
+  });
+
+export const markAllNotificationsAsRead = () =>
+  jfetch<{ count: number }>('/api/system-notifications/mark-all-read', {
+    method: 'POST'
+  });

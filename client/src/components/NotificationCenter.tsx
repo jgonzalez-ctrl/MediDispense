@@ -1,21 +1,24 @@
-import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { 
-  getLowStockNotifications, 
-  getUnassignedMedicationNotifications,
+  getSystemNotifications,
+  markNotificationAsRead,
+  markAllNotificationsAsRead,
   getNotificationSummary,
-  type LowStockNotification,
-  type UnassignedMedicationNotification,
-  type NotificationSummary
+  getLowStockNotifications,
+  type SystemNotification,
+  type NotificationSummary,
+  type LowStockNotification
 } from "@/api/notifications";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Bell, Package, ClipboardList, AlertTriangle, Clock, ExternalLink } from "lucide-react";
+import { Bell, Package, AlertCircle, CheckCheck, Clock } from "lucide-react";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
+import { queryClient } from "@/lib/queryClient";
+import { useLocation } from "wouter";
 
 interface NotificationCenterProps {
   isOpen: boolean;
@@ -23,30 +26,61 @@ interface NotificationCenterProps {
 }
 
 export function NotificationCenter({ isOpen, onClose }: NotificationCenterProps) {
-  if (!isOpen) return null;
+  const [, setLocation] = useLocation();
 
-  // Fetch notification data
+  // Always call hooks - use enabled option to control fetching
   const { data: summary } = useQuery<NotificationSummary>({
     queryKey: ["/api/notifications/summary"],
     queryFn: getNotificationSummary,
-    refetchInterval: 30000, // Refresh every 30 seconds
+    refetchInterval: 30000,
+    enabled: isOpen,
+  });
+
+  const { data: systemNotifications = [] } = useQuery<SystemNotification[]>({
+    queryKey: ["/api/system-notifications"],
+    queryFn: () => getSystemNotifications(false),
+    refetchInterval: 30000,
+    enabled: isOpen,
   });
 
   const { data: lowStockNotifications = [] } = useQuery<LowStockNotification[]>({
     queryKey: ["/api/notifications/low-stock"],
     queryFn: getLowStockNotifications,
     refetchInterval: 30000,
+    enabled: isOpen,
   });
 
-  const { data: unassignedNotifications = [] } = useQuery<UnassignedMedicationNotification[]>({
-    queryKey: ["/api/notifications/unassigned-medications"],
-    queryFn: getUnassignedMedicationNotifications,
-    refetchInterval: 30000,
+  const markAsReadMutation = useMutation({
+    mutationFn: markNotificationAsRead,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/system-notifications"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/notifications/summary"] });
+    },
   });
 
-  const totalNotifications = (summary?.lowStockCount || 0) + 
-                            (summary?.criticalStockCount || 0) + 
-                            (summary?.unassignedOrdersCount || 0);
+  const markAllAsReadMutation = useMutation({
+    mutationFn: markAllNotificationsAsRead,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/system-notifications"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/notifications/summary"] });
+    },
+  });
+
+  // Early return AFTER hooks
+  if (!isOpen) return null;
+
+  const handleNotificationClick = (notification: SystemNotification) => {
+    if (!notification.isRead) {
+      markAsReadMutation.mutate(notification.id);
+    }
+    if (notification.actionUrl) {
+      setLocation(notification.actionUrl);
+      onClose();
+    }
+  };
+
+  const criticalStockNotifications = lowStockNotifications.filter(n => n.severity === 'critical');
+  const totalNotifications = (summary?.unreadCount || 0) + (summary?.criticalStockCount || 0);
 
   return (
     <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
@@ -55,23 +89,37 @@ export function NotificationCenter({ isOpen, onClose }: NotificationCenterProps)
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <Bell className="h-5 w-5" />
-              <CardTitle>Centro de Notificaciones</CardTitle>
+              <CardTitle>Notifications</CardTitle>
               {totalNotifications > 0 && (
                 <Badge variant="destructive" data-testid="badge-total-notifications">
                   {totalNotifications}
                 </Badge>
               )}
             </div>
-            <Button 
-              variant="outline" 
-              onClick={onClose}
-              data-testid="button-close-notifications"
-            >
-              Cerrar
-            </Button>
+            <div className="flex gap-2">
+              {systemNotifications.some(n => !n.isRead) && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => markAllAsReadMutation.mutate()}
+                  disabled={markAllAsReadMutation.isPending}
+                  data-testid="button-mark-all-read"
+                >
+                  <CheckCheck className="h-4 w-4 mr-1" />
+                  Mark All as Read
+                </Button>
+              )}
+              <Button 
+                variant="outline" 
+                onClick={onClose}
+                data-testid="button-close-notifications"
+              >
+                Close
+              </Button>
+            </div>
           </div>
           <CardDescription>
-            Alertas automáticas de stock bajo y medicamentos sin asignar
+            System notifications and critical alerts
           </CardDescription>
         </CardHeader>
 
@@ -80,82 +128,84 @@ export function NotificationCenter({ isOpen, onClose }: NotificationCenterProps)
             <Alert data-testid="alert-no-notifications">
               <Bell className="h-4 w-4" />
               <AlertDescription>
-                No hay notificaciones pendientes. ¡Todo está funcionando correctamente!
+                No pending notifications. Everything is running smoothly!
               </AlertDescription>
             </Alert>
           ) : (
-            <Tabs defaultValue="stock" className="w-full">
+            <Tabs defaultValue="system" className="w-full">
               <TabsList className="grid w-full grid-cols-2">
+                <TabsTrigger value="system" className="relative">
+                  <Bell className="h-4 w-4 mr-2" />
+                  System Notifications
+                  {(summary?.unreadCount || 0) > 0 && (
+                    <Badge 
+                      variant="destructive" 
+                      className="ml-2 h-5 w-5 p-0 text-xs"
+                      data-testid="badge-system-notifications"
+                    >
+                      {summary?.unreadCount}
+                    </Badge>
+                  )}
+                </TabsTrigger>
                 <TabsTrigger value="stock" className="relative">
                   <Package className="h-4 w-4 mr-2" />
-                  Stock Bajo
-                  {((summary?.lowStockCount || 0) + (summary?.criticalStockCount || 0)) > 0 && (
+                  Critical Stock
+                  {(summary?.criticalStockCount || 0) > 0 && (
                     <Badge 
                       variant="destructive" 
                       className="ml-2 h-5 w-5 p-0 text-xs"
                       data-testid="badge-stock-notifications"
                     >
-                      {(summary?.lowStockCount || 0) + (summary?.criticalStockCount || 0)}
-                    </Badge>
-                  )}
-                </TabsTrigger>
-                <TabsTrigger value="unassigned" className="relative">
-                  <ClipboardList className="h-4 w-4 mr-2" />
-                  Sin Medicamento
-                  {(summary?.unassignedOrdersCount || 0) > 0 && (
-                    <Badge 
-                      variant="destructive" 
-                      className="ml-2 h-5 w-5 p-0 text-xs"
-                      data-testid="badge-unassigned-notifications"
-                    >
-                      {summary?.unassignedOrdersCount || 0}
+                      {summary?.criticalStockCount}
                     </Badge>
                   )}
                 </TabsTrigger>
               </TabsList>
 
-              <TabsContent value="stock" className="mt-4">
+              <TabsContent value="system" className="mt-4">
                 <div className="space-y-3">
-                  {lowStockNotifications.length === 0 ? (
+                  {systemNotifications.length === 0 ? (
                     <Alert>
-                      <Package className="h-4 w-4" />
+                      <Bell className="h-4 w-4" />
                       <AlertDescription>
-                        No hay alertas de stock bajo actualmente.
+                        No system notifications at this time.
                       </AlertDescription>
                     </Alert>
                   ) : (
-                    lowStockNotifications.map((notification) => (
+                    systemNotifications.map((notification) => (
                       <Card 
-                        key={notification.id} 
-                        className={`${notification.severity === 'critical' ? 'border-red-200 bg-red-50 dark:bg-red-950/10' : 'border-yellow-200 bg-yellow-50 dark:bg-yellow-950/10'}`}
-                        data-testid={`card-stock-${notification.id}`}
+                        key={notification.id}
+                        className={`hover-elevate ${!notification.isRead ? 'border-primary' : ''} cursor-pointer`}
+                        onClick={() => handleNotificationClick(notification)}
+                        data-testid={`notification-${notification.id}`}
                       >
-                        <CardContent className="p-4">
-                          <div className="flex items-center justify-between">
-                            <div className="flex items-center gap-3">
-                              <AlertTriangle 
-                                className={`h-5 w-5 ${notification.severity === 'critical' ? 'text-red-500' : 'text-yellow-500'}`} 
-                              />
-                              <div>
-                                <p className="font-medium" data-testid={`text-medication-${notification.id}`}>
-                                  {notification.medicationName}
-                                </p>
-                                <p className="text-sm text-muted-foreground">
-                                  Ubicación: {notification.location}
-                                </p>
+                        <CardHeader className="pb-3">
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="flex-1">
+                              <div className="flex items-center gap-2">
+                                {!notification.isRead && (
+                                  <div className="h-2 w-2 rounded-full bg-primary" data-testid="unread-indicator" />
+                                )}
+                                <CardTitle className="text-base">{notification.title}</CardTitle>
                               </div>
+                              <CardDescription className="mt-1">
+                                {notification.message}
+                              </CardDescription>
                             </div>
-                            <div className="text-right">
-                              <Badge 
-                                variant={notification.severity === 'critical' ? 'destructive' : 'secondary'}
-                                data-testid={`badge-severity-${notification.id}`}
-                              >
-                                {notification.severity === 'critical' ? 'CRÍTICO' : 'BAJO'}
-                              </Badge>
-                              <p className="text-sm text-muted-foreground mt-1">
-                                Stock: {notification.currentStock} / Min: {notification.minStockLevel}
-                              </p>
+                            <Badge variant={notification.isRead ? "secondary" : "default"}>
+                              {notification.type.replace('_', ' ')}
+                            </Badge>
+                          </div>
+                        </CardHeader>
+                        <CardContent className="pt-0">
+                          <div className="flex items-center justify-between text-xs text-muted-foreground">
+                            <div className="flex items-center gap-1">
+                              <Clock className="h-3 w-3" />
+                              {format(new Date(notification.createdAt), "PPp", { locale: es })}
                             </div>
+                            {notification.patientId && (
+                              <span>Patient: {notification.patientId}</span>
+                            )}
                           </div>
                         </CardContent>
                       </Card>
@@ -164,63 +214,31 @@ export function NotificationCenter({ isOpen, onClose }: NotificationCenterProps)
                 </div>
               </TabsContent>
 
-              <TabsContent value="unassigned" className="mt-4">
+              <TabsContent value="stock" className="mt-4">
                 <div className="space-y-3">
-                  {unassignedNotifications.length === 0 ? (
+                  {criticalStockNotifications.length === 0 ? (
                     <Alert>
-                      <ClipboardList className="h-4 w-4" />
+                      <Package className="h-4 w-4" />
                       <AlertDescription>
-                        Todas las órdenes tienen medicamentos asignados.
+                        No critical stock alerts at this time.
                       </AlertDescription>
                     </Alert>
                   ) : (
-                    unassignedNotifications.map((notification) => (
-                      <Card 
-                        key={notification.id}
-                        className={`${notification.daysSinceOrder > 3 ? 'border-red-200 bg-red-50 dark:bg-red-950/10' : 'border-orange-200 bg-orange-50 dark:bg-orange-950/10'}`}
-                        data-testid={`card-unassigned-${notification.id}`}
+                    criticalStockNotifications.map((notification) => (
+                      <Alert 
+                        key={notification.id} 
+                        variant="destructive"
+                        data-testid={`stock-alert-${notification.id}`}
                       >
-                        <CardContent className="p-4">
-                          <div className="flex items-center justify-between">
-                            <div className="flex items-center gap-3">
-                              <ClipboardList className="h-5 w-5 text-orange-500" />
-                              <div>
-                                <p className="font-medium" data-testid={`text-patient-${notification.id}`}>
-                                  Paciente: {notification.patientId}
-                                </p>
-                                <p className="text-sm text-muted-foreground">
-                                  {notification.vaccineName}
-                                </p>
-                                <div className="flex items-center gap-2 mt-1">
-                                  <Clock className="h-3 w-3 text-muted-foreground" />
-                                  <span className="text-xs text-muted-foreground">
-                                    {format(new Date(notification.orderDate), "dd/MM/yyyy", { locale: es })}
-                                    {notification.daysSinceOrder > 0 && (
-                                      <span className={notification.daysSinceOrder > 3 ? 'text-red-600' : ''}>
-                                        {' '}({notification.daysSinceOrder} días)
-                                      </span>
-                                    )}
-                                  </span>
-                                  {notification.isExternal && (
-                                    <Badge variant="outline" className="text-xs">
-                                      <ExternalLink className="h-3 w-3 mr-1" />
-                                      Externa
-                                    </Badge>
-                                  )}
-                                </div>
-                              </div>
-                            </div>
-                            <div>
-                              <Badge 
-                                variant={notification.daysSinceOrder > 3 ? 'destructive' : 'secondary'}
-                                data-testid={`badge-urgency-${notification.id}`}
-                              >
-                                {notification.daysSinceOrder > 3 ? 'URGENTE' : 'PENDIENTE'}
-                              </Badge>
-                            </div>
-                          </div>
-                        </CardContent>
-                      </Card>
+                        <AlertCircle className="h-4 w-4" />
+                        <AlertDescription>
+                          <strong>{notification.medicationName}</strong> at {notification.location}
+                          <br />
+                          <span className="text-xs">
+                            Current stock: {notification.currentStock} (Min: {notification.minStockLevel})
+                          </span>
+                        </AlertDescription>
+                      </Alert>
                     ))
                   )}
                 </div>
@@ -241,22 +259,17 @@ export function NotificationBadge() {
     refetchInterval: 30000,
   });
 
-  const totalNotifications = (summary?.lowStockCount || 0) + 
-                            (summary?.criticalStockCount || 0) + 
-                            (summary?.unassignedOrdersCount || 0);
+  const totalNotifications = (summary?.unreadCount || 0) + (summary?.criticalStockCount || 0);
+
+  if (totalNotifications === 0) return null;
 
   return (
-    <div className="relative">
-      <Bell className="h-5 w-5" />
-      {totalNotifications > 0 && (
-        <Badge 
-          variant="destructive" 
-          className="absolute -top-2 -right-2 h-5 w-5 p-0 text-xs flex items-center justify-center"
-          data-testid="badge-notification-count"
-        >
-          {totalNotifications > 99 ? '99+' : totalNotifications}
-        </Badge>
-      )}
-    </div>
+    <Badge 
+      variant="destructive" 
+      className="absolute -top-1 -right-1 h-5 w-5 p-0 text-xs flex items-center justify-center"
+      data-testid="badge-notification-count"
+    >
+      {totalNotifications > 99 ? '99+' : totalNotifications}
+    </Badge>
   );
 }
