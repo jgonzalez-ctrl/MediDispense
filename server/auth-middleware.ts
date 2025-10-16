@@ -15,6 +15,7 @@ export const CAPABILITIES = {
     dispense: false,
     viewAudit: false,
     manageUsers: false,
+    deleteOrder: false,
   },
   // Nurse: set dispense dates and dispense medications (only see prepared orders, dispensed disappear)
   [USER_ROLE.NURSE]: {
@@ -27,6 +28,7 @@ export const CAPABILITIES = {
     dispense: true,
     viewAudit: false,
     manageUsers: false,
+    deleteOrder: false,
   },
   // Care Manager: view patients without insurance or with BLISS CARES
   [USER_ROLE.CARE_MANAGER]: {
@@ -39,6 +41,7 @@ export const CAPABILITIES = {
     dispense: false,
     viewAudit: false,
     manageUsers: false,
+    deleteOrder: false,
   },
   // Pharmacy: full medication management
   [USER_ROLE.PHARMACY]: {
@@ -51,6 +54,7 @@ export const CAPABILITIES = {
     dispense: true,
     viewAudit: false,
     manageUsers: false,
+    deleteOrder: false,
   },
   // Manager: everything + audit
   [USER_ROLE.MANAGER]: {
@@ -63,6 +67,7 @@ export const CAPABILITIES = {
     dispense: true,
     viewAudit: true,
     manageUsers: true,
+    deleteOrder: true,
   },
   // Admin: full access
   [USER_ROLE.ADMIN]: {
@@ -75,6 +80,7 @@ export const CAPABILITIES = {
     dispense: true,
     viewAudit: true,
     manageUsers: true,
+    deleteOrder: true,
   },
 } as const;
 
