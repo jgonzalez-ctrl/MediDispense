@@ -1,0 +1,114 @@
+WITH meds AS (
+  SELECT
+    pm.patientid,
+    pm.createddatetime,
+    pm.createdby,
+    pm.prescriber,
+    pm.medicationname,
+    pm.administeredexpirationdate,
+    pm.numberofrefillsprescribed
+  FROM patientmedication pm
+  WHERE pm.numberofrefillsprescribed IS NOT NULL
+    AND (
+      pm.medicationname ILIKE '%Apretude%' OR
+      pm.medicationname ILIKE '%Cabenuva%' OR
+      pm.medicationname ILIKE '%Yeztugo%' OR
+      pm.medicationname ILIKE '%Sunlenca%'
+    )
+    AND pm.PHARMACYNAME IS NULL
+),
+meds_one AS (  -- 1 fila por paciente (último medicamento)
+  SELECT
+    m.*,
+    ROW_NUMBER() OVER (
+      PARTITION BY m.patientid
+      ORDER BY m.createddatetime DESC
+    ) AS rn
+  FROM meds m
+),
+appts_raw AS (
+  SELECT
+    a.appointmentid,
+    a.patientid,
+    a.schedulingproviderid AS providerid,
+    DATE(a.appointmentdate) AS visit_date,
+    a.appointmentdate
+  FROM appointment a
+  WHERE a.appointmentcancelleddatetime IS NULL
+),
+appts_dedup AS ( -- dedup por día/proveedor
+  SELECT *
+  FROM (
+    SELECT
+      ap.*,
+      ROW_NUMBER() OVER (
+        PARTITION BY ap.patientid, ap.visit_date, ap.providerid
+        ORDER BY ap.appointmentdate DESC, ap.appointmentid DESC
+      ) AS rn
+    FROM appts_raw ap
+  )
+  WHERE rn = 1
+),
+appts_latest AS ( -- última cita por paciente
+  SELECT *
+  FROM (
+    SELECT
+      d.*,
+      ROW_NUMBER() OVER (
+        PARTITION BY d.patientid
+        ORDER BY d.appointmentdate DESC, d.appointmentid DESC
+      ) AS rn2
+    FROM appts_dedup d
+  )
+  WHERE rn2 = 1
+),
+ins AS (
+  SELECT
+    x.patientid,
+    MAX(CASE WHEN x.rn = 1 THEN u.name END) AS insurance_primary,
+    MAX(CASE WHEN x.rn = 2 THEN u.name END) AS insurance_secondary
+  FROM (
+    SELECT
+      pi.patientid,
+      pi.insurancepackageid,
+      ROW_NUMBER() OVER (
+        PARTITION BY pi.patientid
+        ORDER BY pi.insurancepackageid
+      ) AS rn
+    FROM PATIENTINSURANCE pi
+    WHERE pi.cancellationdate IS NULL
+  ) x
+  LEFT JOIN INSURANCEPACKAGE u
+    ON u.insurancepackageid = x.insurancepackageid
+  GROUP BY x.patientid
+)
+SELECT
+  p.patientid AS id,
+  p.lastname,
+  p.firstname,
+  p.dob,
+  p.sex,
+  p.address,
+  m.createddatetime        AS med_createddatetime,
+  m.createdby              AS med_createdby,
+  m.prescriber,
+  m.medicationname,
+  m.administeredexpirationdate,
+  m.numberofrefillsprescribed,
+  ins.insurance_primary,
+  ins.insurance_secondary,
+  l.visit_date             AS last_visit_date,
+  s.billedname             AS last_visit_billedname,
+  l.appointmentid          AS last_appointmentid
+FROM meds_one m
+JOIN PATIENT p
+  ON p.patientid = m.patientid
+LEFT JOIN ins
+  ON ins.patientid = m.patientid
+LEFT JOIN appts_latest l
+  ON l.patientid = m.patientid
+LEFT JOIN provider s
+  ON s.providerid = l.providerid
+WHERE m.rn = 1
+ORDER BY m.createddatetime DESC;
+
