@@ -243,6 +243,11 @@ export default function Dashboard({ medicationFilter, statusFilter }: DashboardP
     const dateRange = getDateFilterRange(dateFilter);
     
     return (orders || []).filter(o => {
+      // Role-based filter for Nurse: only show orders with scheduled appointments
+      if (user?.role === 'nurse' && !o.appointmentDate) {
+        return false;
+      }
+      
       // Text search filter
       const matchesSearch = !q || (
         (o.vaccineName || "").toLowerCase().includes(q) ||
@@ -283,7 +288,7 @@ export default function Dashboard({ medicationFilter, statusFilter }: DashboardP
       
       return matchesSearch && matchesDate && matchesMedication && matchesStatus && matchesInsurance;
     });
-  }, [orders, searchQuery, dateFilter, medicationFilter, statusFilter, insuranceFilter]);
+  }, [orders, searchQuery, dateFilter, medicationFilter, statusFilter, insuranceFilter, user]);
 
   // ---------- HANDLERS ----------
   const handleSearch = useCallback((query: string) => {
