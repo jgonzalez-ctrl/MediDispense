@@ -160,14 +160,14 @@ export default function InjectionSchedules() {
     const type = notification.notificationType;
     if (type === '7_days_before') {
       return notification.recipientType === 'patient' 
-        ? 'Recordatorio de 7 días enviado al paciente'
-        : 'Recordatorio de 7 días enviado al equipo clínico';
+        ? '7-day reminder sent to patient'
+        : '7-day reminder sent to clinical team';
     } else if (type === 'same_day') {
-      return 'Recordatorio del día enviado al paciente';
+      return 'Same-day reminder sent to patient';
     } else if (type === 'no_show') {
-      return 'Alerta de no-show enviada al equipo clínico';
+      return 'No-show alert sent to clinical team';
     }
-    return 'Notificación enviada';
+    return 'Notification sent';
   };
   
   return (
@@ -318,14 +318,14 @@ export default function InjectionSchedules() {
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Bell className="h-5 w-5 text-blue-600" />
-            Notificaciones del Día
+            Today's Notifications
           </CardTitle>
         </CardHeader>
         <CardContent>
           {loadingNotifications ? (
-            <p className="text-muted-foreground">Cargando...</p>
+            <p className="text-muted-foreground">Loading...</p>
           ) : notifications.length === 0 ? (
-            <p className="text-muted-foreground">No hay notificaciones para hoy</p>
+            <p className="text-muted-foreground">No notifications for today</p>
           ) : (
             <div className="space-y-3">
               {notifications.map((notification) => (
@@ -338,7 +338,7 @@ export default function InjectionSchedules() {
                     <p className="text-sm font-medium">{getNotificationMessage(notification)}</p>
                     <Badge variant="secondary" className="text-xs">{formatTime(notification.sentAt || notification.createdAt)}</Badge>
                   </div>
-                  <p className="text-xs text-muted-foreground">ID de schedule: {notification.scheduleId}</p>
+                  <p className="text-xs text-muted-foreground">Schedule ID: {notification.scheduleId}</p>
                 </div>
               ))}
             </div>
