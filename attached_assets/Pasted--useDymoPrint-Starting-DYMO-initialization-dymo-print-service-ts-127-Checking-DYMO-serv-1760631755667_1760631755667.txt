@@ -1,0 +1,184 @@
+🖨️ [useDymoPrint] Starting DYMO initialization...
+
+dymo-print.service.ts:127 🔍 Checking DYMO service at https://localhost:41951...
+
+localhost:41951/DYMO/DLS/Printing/Check:1  Failed to load resource: net::ERR_HTTP2_PROTOCOL_ERRORUnderstand this error
+
+dymo-print.service.ts:136 ❌ DYMO service error: TypeError: Failed to fetch
+
+    at DymoPrintService.checkService (dymo-print.service.ts:128:30)
+
+    at initializeDymo (useDymoPrint.ts:28:54)
+
+checkService @ dymo-print.service.ts:136Understand this error
+
+dymo-print.service.ts:137 ⚠️ DYMO service not accessible. Make sure DYMO Connect is installed and running.
+
+checkService @ dymo-print.service.ts:137Understand this warning
+
+dymo-print.service.ts:138 ℹ️ The DYMO service should be accessible at https://localhost:41951
+
+checkService @ dymo-print.service.ts:138Understand this warning
+
+useDymoPrint.ts:30 🖨️ [useDymoPrint] Service status: false
+
+useDymoPrint.ts:34 ⚠️ [useDymoPrint] DYMO service not running. Please install DYMO Connect software.
+
+initializeDymo @ useDymoPrint.ts:34Understand this warning
+
+useDymoPrint.ts:75 🖨️ [useDymoPrint] Scheduling DYMO initialization in 500ms...
+
+useDymoPrint.ts:25 🖨️ [useDymoPrint] Starting DYMO initialization...
+
+dymo-print.service.ts:127 🔍 Checking DYMO service at https://localhost:41951...
+
+dymo-print.service.ts:128  GET https://localhost:41951/DYMO/DLS/Printing/Check net::ERR_HTTP2_PROTOCOL_ERROR
+
+checkService @ dymo-print.service.ts:128
+
+initializeDymo @ useDymoPrint.ts:28
+
+setTimeout
+
+(anonymous) @ useDymoPrint.ts:76
+
+commitHookEffectListMount @ chunk-RPCDYKBN.js?v=dc20a095:16915
+
+commitPassiveMountOnFiber @ chunk-RPCDYKBN.js?v=dc20a095:18156
+
+commitPassiveMountEffects_complete @ chunk-RPCDYKBN.js?v=dc20a095:18129
+
+commitPassiveMountEffects_begin @ chunk-RPCDYKBN.js?v=dc20a095:18119
+
+commitPassiveMountEffects @ chunk-RPCDYKBN.js?v=dc20a095:18109
+
+flushPassiveEffectsImpl @ chunk-RPCDYKBN.js?v=dc20a095:19490
+
+flushPassiveEffects @ chunk-RPCDYKBN.js?v=dc20a095:19447
+
+commitRootImpl @ chunk-RPCDYKBN.js?v=dc20a095:19416
+
+commitRoot @ chunk-RPCDYKBN.js?v=dc20a095:19277
+
+performSyncWorkOnRoot @ chunk-RPCDYKBN.js?v=dc20a095:18895
+
+flushSyncCallbacks @ chunk-RPCDYKBN.js?v=dc20a095:9119
+
+(anonymous) @ chunk-RPCDYKBN.js?v=dc20a095:18627Understand this error
+
+dymo-print.service.ts:136 ❌ DYMO service error: TypeError: Failed to fetch
+
+    at DymoPrintService.checkService (dymo-print.service.ts:128:30)
+
+    at initializeDymo (useDymoPrint.ts:28:54)
+
+checkService @ dymo-print.service.ts:136
+
+await in checkService
+
+initializeDymo @ useDymoPrint.ts:28
+
+setTimeout
+
+(anonymous) @ useDymoPrint.ts:76
+
+commitHookEffectListMount @ chunk-RPCDYKBN.js?v=dc20a095:16915
+
+commitPassiveMountOnFiber @ chunk-RPCDYKBN.js?v=dc20a095:18156
+
+commitPassiveMountEffects_complete @ chunk-RPCDYKBN.js?v=dc20a095:18129
+
+commitPassiveMountEffects_begin @ chunk-RPCDYKBN.js?v=dc20a095:18119
+
+commitPassiveMountEffects @ chunk-RPCDYKBN.js?v=dc20a095:18109
+
+flushPassiveEffectsImpl @ chunk-RPCDYKBN.js?v=dc20a095:19490
+
+flushPassiveEffects @ chunk-RPCDYKBN.js?v=dc20a095:19447
+
+commitRootImpl @ chunk-RPCDYKBN.js?v=dc20a095:19416
+
+commitRoot @ chunk-RPCDYKBN.js?v=dc20a095:19277
+
+performSyncWorkOnRoot @ chunk-RPCDYKBN.js?v=dc20a095:18895
+
+flushSyncCallbacks @ chunk-RPCDYKBN.js?v=dc20a095:9119
+
+(anonymous) @ chunk-RPCDYKBN.js?v=dc20a095:18627Understand this error
+
+dymo-print.service.ts:137 ⚠️ DYMO service not accessible. Make sure DYMO Connect is installed and running.
+
+checkService @ dymo-print.service.ts:137
+
+await in checkService
+
+initializeDymo @ useDymoPrint.ts:28
+
+setTimeout
+
+(anonymous) @ useDymoPrint.ts:76
+
+commitHookEffectListMount @ chunk-RPCDYKBN.js?v=dc20a095:16915
+
+commitPassiveMountOnFiber @ chunk-RPCDYKBN.js?v=dc20a095:18156
+
+commitPassiveMountEffects_complete @ chunk-RPCDYKBN.js?v=dc20a095:18129
+
+commitPassiveMountEffects_begin @ chunk-RPCDYKBN.js?v=dc20a095:18119
+
+commitPassiveMountEffects @ chunk-RPCDYKBN.js?v=dc20a095:18109
+
+flushPassiveEffectsImpl @ chunk-RPCDYKBN.js?v=dc20a095:19490
+
+flushPassiveEffects @ chunk-RPCDYKBN.js?v=dc20a095:19447
+
+commitRootImpl @ chunk-RPCDYKBN.js?v=dc20a095:19416
+
+commitRoot @ chunk-RPCDYKBN.js?v=dc20a095:19277
+
+performSyncWorkOnRoot @ chunk-RPCDYKBN.js?v=dc20a095:18895
+
+flushSyncCallbacks @ chunk-RPCDYKBN.js?v=dc20a095:9119
+
+(anonymous) @ chunk-RPCDYKBN.js?v=dc20a095:18627Understand this warning
+
+dymo-print.service.ts:138 ℹ️ The DYMO service should be accessible at https://localhost:41951
+
+checkService @ dymo-print.service.ts:138
+
+await in checkService
+
+initializeDymo @ useDymoPrint.ts:28
+
+setTimeout
+
+(anonymous) @ useDymoPrint.ts:76
+
+commitHookEffectListMount @ chunk-RPCDYKBN.js?v=dc20a095:16915
+
+commitPassiveMountOnFiber @ chunk-RPCDYKBN.js?v=dc20a095:18156
+
+commitPassiveMountEffects_complete @ chunk-RPCDYKBN.js?v=dc20a095:18129
+
+commitPassiveMountEffects_begin @ chunk-RPCDYKBN.js?v=dc20a095:18119
+
+commitPassiveMountEffects @ chunk-RPCDYKBN.js?v=dc20a095:18109
+
+flushPassiveEffectsImpl @ chunk-RPCDYKBN.js?v=dc20a095:19490
+
+flushPassiveEffects @ chunk-RPCDYKBN.js?v=dc20a095:19447
+
+commitRootImpl @ chunk-RPCDYKBN.js?v=dc20a095:19416
+
+commitRoot @ chunk-RPCDYKBN.js?v=dc20a095:19277
+
+performSyncWorkOnRoot @ chunk-RPCDYKBN.js?v=dc20a095:18895
+
+flushSyncCallbacks @ chunk-RPCDYKBN.js?v=dc20a095:9119
+
+(anonymous) @ chunk-RPCDYKBN.js?v=dc20a095:18627Understand this warning
+
+useDymoPrint.ts:30 🖨️ [useDymoPrint] Service status: false
+
+useDymoPrint.ts:34 ⚠️ [useDymoPrint] DYMO service not running. Please install DYMO Connect software.
+ 
