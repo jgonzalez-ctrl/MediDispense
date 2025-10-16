@@ -180,6 +180,11 @@ export interface IStorage {
     }>;
   }>;
   
+  cleanupOrdersWithoutNames(): Promise<{
+    ordersRemoved: number;
+    removedIds: string[];
+  }>;
+  
   // Injection schedule methods
   createInjectionSchedule(schedule: InsertInjectionSchedule): Promise<InjectionSchedule>;
   getInjectionSchedulesByOrder(orderId: string): Promise<InjectionSchedule[]>;
@@ -1902,6 +1907,44 @@ export class DatabaseStorage implements IStorage {
       duplicatesRemoved: totalRemoved,
       ordersKept: duplicateGroupsQuery.length,
       details
+    };
+  }
+
+  // Admin cleanup method: Remove orders without patient names
+  async cleanupOrdersWithoutNames(): Promise<{
+    ordersRemoved: number;
+    removedIds: string[];
+  }> {
+    // Find all orders without patient names (both first and last name are null or empty)
+    const ordersWithoutNames = await db
+      .select()
+      .from(orders)
+      .where(
+        and(
+          or(
+            isNull(orders.lastName),
+            eq(orders.lastName, '')
+          ),
+          or(
+            isNull(orders.firstName),
+            eq(orders.firstName, '')
+          )
+        )
+      );
+
+    const removedIds: string[] = [];
+
+    // Delete each order without patient name
+    for (const order of ordersWithoutNames) {
+      await db.delete(orders).where(eq(orders.id, order.id));
+      removedIds.push(order.id);
+    }
+
+    console.log(`Removed ${removedIds.length} orders without patient names`);
+
+    return {
+      ordersRemoved: removedIds.length,
+      removedIds
     };
   }
 }
