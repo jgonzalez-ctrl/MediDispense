@@ -46,6 +46,7 @@ export default function SimpleNdcEntry({ order, isOpen, onClose, onSuccess, phar
 
         // Auto-print label if printer is ready
         if (isPrinterReady) {
+          console.log('🖨️ DYMO printer is ready, attempting to print label...');
           const patientName = `${order.firstName || ''} ${order.lastName || ''}`.trim() || order.patientId;
           const labelData = {
             patientId: order.patientId,
@@ -70,6 +71,13 @@ export default function SimpleNdcEntry({ order, isOpen, onClose, onSuccess, phar
               variant: "destructive"
             });
           }
+        } else {
+          console.warn('⚠️ DYMO printer is not ready');
+          toast({
+            title: "Printer Not Available",
+            description: "DYMO printer is not ready. Please install DYMO Connect software and ensure it's running. Label printing was skipped.",
+            variant: "default"
+          });
         }
 
         onSuccess(result.order);
