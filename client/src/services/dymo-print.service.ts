@@ -124,13 +124,18 @@ export class DymoPrintService {
    */
   public async checkService(): Promise<boolean> {
     try {
+      console.log('🔍 Checking DYMO service at https://localhost:41951...');
       const response = await fetch('https://localhost:41951/DYMO/DLS/Printing/Check', {
         method: 'GET',
         mode: 'cors'
       });
-      return response.ok;
+      const isOk = response.ok;
+      console.log(`📡 DYMO service check result: ${isOk ? '✅ Available' : '❌ Not available'}`);
+      return isOk;
     } catch (error) {
-      console.warn('DYMO service not accessible. Make sure DYMO Connect is installed and running.');
+      console.error('❌ DYMO service error:', error);
+      console.warn('⚠️ DYMO service not accessible. Make sure DYMO Connect is installed and running.');
+      console.warn('ℹ️ The DYMO service should be accessible at https://localhost:41951');
       return false;
     }
   }

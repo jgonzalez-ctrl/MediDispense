@@ -22,42 +22,57 @@ export function useDymoPrint(): UseDymoPrintResult {
   useEffect(() => {
     const initializeDymo = async () => {
       try {
+        console.log('🖨️ [useDymoPrint] Starting DYMO initialization...');
+        
         // Check if service is running
         const serviceStatus = await dymoPrintService.checkService();
         setIsServiceRunning(serviceStatus);
+        console.log(`🖨️ [useDymoPrint] Service status: ${serviceStatus}`);
 
         if (!serviceStatus) {
-          setError('DYMO service not running. Please install DYMO Connect software.');
+          const errorMsg = 'DYMO service not running. Please install DYMO Connect software.';
+          console.warn(`⚠️ [useDymoPrint] ${errorMsg}`);
+          setError(errorMsg);
           return;
         }
 
         // Initialize framework
+        console.log('🖨️ [useDymoPrint] Initializing DYMO framework...');
         const initialized = await dymoPrintService.initialize();
+        console.log(`🖨️ [useDymoPrint] Framework initialized: ${initialized}`);
         
         if (initialized) {
           setIsReady(true);
           
           // Get available printers
           const availablePrinters = dymoPrintService.getPrinters();
+          console.log(`🖨️ [useDymoPrint] Found ${availablePrinters.length} printers:`, availablePrinters);
           setPrinters(availablePrinters);
           
           // Auto-select first printer
           if (availablePrinters.length > 0) {
             setSelectedPrinter(availablePrinters[0].name);
+            console.log(`🖨️ [useDymoPrint] Auto-selected printer: ${availablePrinters[0].name}`);
+          } else {
+            console.warn('⚠️ [useDymoPrint] No DYMO printers found');
           }
           
           setError(null);
+          console.log('✅ [useDymoPrint] DYMO initialization complete and ready');
         } else {
-          setError('Failed to initialize DYMO framework');
+          const errorMsg = 'Failed to initialize DYMO framework';
+          console.error(`❌ [useDymoPrint] ${errorMsg}`);
+          setError(errorMsg);
         }
       } catch (err) {
-        console.error('Error initializing DYMO:', err);
+        console.error('❌ [useDymoPrint] Error initializing DYMO:', err);
         setError(err instanceof Error ? err.message : 'Unknown error');
         setIsReady(false);
       }
     };
 
     // Small delay to ensure DOM is ready
+    console.log('🖨️ [useDymoPrint] Scheduling DYMO initialization in 500ms...');
     const timer = setTimeout(initializeDymo, 500);
     
     return () => clearTimeout(timer);

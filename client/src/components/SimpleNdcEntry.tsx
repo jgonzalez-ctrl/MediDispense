@@ -116,12 +116,19 @@ export default function SimpleNdcEntry({ order, isOpen, onClose, onSuccess, phar
           </DialogTitle>
           <DialogDescription>
             Confirm medication arrival by entering the NDC for order: {order.patientId} - {order.vaccineName}
-            {isPrinterReady && (
-              <div className="flex items-center gap-1 mt-2 text-green-600 dark:text-green-400">
-                <Printer className="h-3 w-3" />
-                <span className="text-xs">Label printer ready</span>
-              </div>
-            )}
+            <div className="mt-3">
+              {isPrinterReady ? (
+                <div className="flex items-center gap-1 text-green-600 dark:text-green-400">
+                  <Printer className="h-4 w-4" />
+                  <span className="text-sm font-medium">✅ DYMO Printer Ready - Will auto-print label</span>
+                </div>
+              ) : (
+                <div className="flex items-center gap-1 text-amber-600 dark:text-amber-400">
+                  <Printer className="h-4 w-4" />
+                  <span className="text-sm font-medium">⚠️ DYMO Printer Not Ready - Install DYMO Connect software</span>
+                </div>
+              )}
+            </div>
           </DialogDescription>
         </DialogHeader>
 
