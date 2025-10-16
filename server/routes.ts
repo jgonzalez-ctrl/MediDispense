@@ -1216,6 +1216,33 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Admin: Cleanup orders without patient names (only Manager and Admin)
+  app.post("/api/admin/cleanup-no-names", requireAuth, requireRole(USER_ROLE.ADMIN, USER_ROLE.MANAGER), async (req, res) => {
+    try {
+      const result = await storage.cleanupOrdersWithoutNames();
+      
+      // Audit log for cleanup operation
+      await createAuditLog(req, 'cleanup_no_names', 'orders', 'multiple', {
+        ordersRemoved: result.ordersRemoved,
+        removedIds: result.removedIds
+      });
+      
+      res.json({
+        success: true,
+        ordersRemoved: result.ordersRemoved,
+        removedIds: result.removedIds,
+        message: `Cleanup complete: ${result.ordersRemoved} orders without patient names removed`
+      });
+    } catch (error) {
+      console.error("Error cleaning up orders without names:", error);
+      res.status(500).json({ 
+        success: false,
+        error: "Failed to cleanup orders without names",
+        details: error instanceof Error ? error.message : "Unknown error"
+      });
+    }
+  });
+
   // Get only local orders (PostgreSQL)
   app.get("/api/orders/local", async (req, res) => {
     try {
