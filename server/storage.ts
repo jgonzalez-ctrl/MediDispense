@@ -41,7 +41,7 @@ import {
   type InsertSystemNotification
 } from "@shared/schema";
 import { db } from "./db";
-import { eq, like, and, desc, or, sql, gte, lte, lt, count, sum, max, countDistinct } from "drizzle-orm";
+import { eq, like, and, desc, or, sql, gte, lte, lt, count, sum, max, countDistinct, isNull } from "drizzle-orm";
 import { snowflakeClient } from "./snowflake-client";
 import bcrypt from "bcryptjs";
 
@@ -588,18 +588,35 @@ export class DatabaseStorage implements IStorage {
   async syncExternalOrders(): Promise<{ newOrdersCreated: number; totalExternal: number; medicationsCreated: number; inventoryItemsCreated: number }> {
     try {
       const externalData = await snowflakeClient.syncExternalOrders();
-      const newOrders = [...externalData.pending, ...externalData.inProcess];
+      const allOrders = [...externalData.pending, ...externalData.inProcess];
+      
+      // VALIDATION: Filter out orders without patient names (both first and last name required)
+      const validOrders = allOrders.filter(order => {
+        const hasFirstName = order.firstName && order.firstName.trim() !== '';
+        const hasLastName = order.lastName && order.lastName.trim() !== '';
+        
+        if (!hasFirstName || !hasLastName) {
+          console.warn(`Rejecting order ${order.id} - missing patient name (firstName: ${order.firstName}, lastName: ${order.lastName})`);
+          return false;
+        }
+        return true;
+      });
+      
+      const rejectedCount = allOrders.length - validOrders.length;
+      if (rejectedCount > 0) {
+        console.log(`Rejected ${rejectedCount} orders without patient names`);
+      }
       
       // Use UPSERT to insert or update orders - prevents duplicates and keeps data fresh
       let actualNewOrders = 0;
-      if (newOrders.length > 0) {
+      if (validOrders.length > 0) {
         // Get existing order IDs before insert to count new ones
         const existingOrders = await db.select({ id: orders.id }).from(orders);
         const existingOrderIds = new Set(existingOrders.map(o => o.id));
         
         // Use onConflictDoUpdate to update existing orders with fresh Snowflake data
         await db.insert(orders)
-          .values(newOrders)
+          .values(validOrders)
           .onConflictDoUpdate({
             target: orders.id,
             set: {
@@ -621,20 +638,20 @@ export class DatabaseStorage implements IStorage {
           });
         
         // Count only truly new orders
-        actualNewOrders = newOrders.filter(order => !existingOrderIds.has(order.id)).length;
-        console.log(`Inserted/Updated ${newOrders.length} orders: ${actualNewOrders} new, ${newOrders.length - actualNewOrders} updated`);
+        actualNewOrders = validOrders.filter(order => !existingOrderIds.has(order.id)).length;
+        console.log(`Inserted/Updated ${validOrders.length} orders: ${actualNewOrders} new, ${validOrders.length - actualNewOrders} updated`);
       }
       
-      // Update cache - always refresh completely
-      this.externalOrdersCache = newOrders;
+      // Update cache - only with valid orders
+      this.externalOrdersCache = validOrders;
       this.lastSyncTime = Date.now();
       
-      const totalExternal = newOrders.length;
+      const totalExternal = validOrders.length;
       
-      console.log(`Synced ${totalExternal} external orders from Snowflake (${actualNewOrders} new, ${totalExternal - actualNewOrders} existing)`);
+      console.log(`Synced ${totalExternal} external orders from Snowflake (${actualNewOrders} new, ${totalExternal - actualNewOrders} existing, ${rejectedCount} rejected)`);
       
       // Create medications and inventory items from synced orders
-      const { medicationsCreated, inventoryItemsCreated } = await this.createMedicationsFromExternalOrders(newOrders);
+      const { medicationsCreated, inventoryItemsCreated } = await this.createMedicationsFromExternalOrders(validOrders);
       
       return {
         newOrdersCreated: actualNewOrders,
