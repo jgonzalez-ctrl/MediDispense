@@ -69,12 +69,9 @@ export default function Training() {
   const updateProgressMutation = useMutation({
     mutationFn: async (progress: number) => {
       if (!training) return;
-      return apiRequest('/api/training/progress', {
-        method: 'POST',
-        body: JSON.stringify({
-          moduleId: training.moduleId,
-          progress,
-        }),
+      return apiRequest('POST', '/api/training/progress', {
+        moduleId: training.moduleId,
+        progress,
       });
     },
   });
@@ -83,11 +80,8 @@ export default function Training() {
   const completeMutation = useMutation({
     mutationFn: async () => {
       if (!training) return;
-      return apiRequest('/api/training/complete', {
-        method: 'POST',
-        body: JSON.stringify({
-          moduleId: training.moduleId,
-        }),
+      return apiRequest('POST', '/api/training/complete', {
+        moduleId: training.moduleId,
       });
     },
     onSuccess: () => {
