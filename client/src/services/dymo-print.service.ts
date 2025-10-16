@@ -175,16 +175,16 @@ export class DymoPrintService {
 
   /**
    * Create medication confirmation label XML with proper DYMO format
-   * Label format: 30330 Return Address (3/4" x 2")
+   * Label format: 30330 Return Address (3/4" x 2") - Horizontal orientation
    */
   private createLabelXml(data: LabelData): string {
     const { patientId, patientName, ndc, confirmationDate, medicationName } = data;
     
-    // Label XML format for 30330 Return Address (3/4" x 2")
+    // Label XML format for 30330 Return Address (3/4" x 2") in Landscape
     // Dimensions: Width=2" (2880 twips), Height=3/4" (1080 twips)
     return `<?xml version="1.0" encoding="utf-8"?>
 <DieCutLabel Version="8.0" Units="twips" MediaType="Default">
-  <PaperOrientation>Portrait</PaperOrientation>
+  <PaperOrientation>Landscape</PaperOrientation>
   <Id>Address</Id>
   <IsOutlined>false</IsOutlined>
   <PaperName>30330 Return Address</PaperName>
@@ -219,7 +219,7 @@ Date: ${confirmationDate}</String>
         </Element>
       </StyledText>
     </TextObject>
-    <Bounds X="100" Y="100" Width="880" Height="2680"/>
+    <Bounds X="80" Y="80" Width="920" Height="2720"/>
   </ObjectInfo>
 </DieCutLabel>`;
   }
