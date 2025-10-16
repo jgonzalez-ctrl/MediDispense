@@ -127,14 +127,13 @@ export class DymoPrintService {
     // Try HTTP first (no SSL certificate issues)
     try {
       console.log('🔍 Checking DYMO service at http://localhost:41951...');
-      const response = await fetch('http://localhost:41951/DYMO/DLS/Printing/Check', {
+      const response = await fetch('http://localhost:41951/DYMO/DLS/Printing/StatusConnected', {
         method: 'GET',
-        mode: 'cors'
+        mode: 'no-cors'
       });
-      if (response.ok) {
-        console.log('📡 DYMO service check result: ✅ Available (HTTP)');
-        return true;
-      }
+      // With no-cors, we can't check response.ok, so we assume success if no error
+      console.log('📡 DYMO service check result: ✅ Available (HTTP)');
+      return true;
     } catch (httpError) {
       console.log('⚠️ HTTP connection failed, trying HTTPS...');
     }
@@ -142,13 +141,12 @@ export class DymoPrintService {
     // Try HTTPS as fallback
     try {
       console.log('🔍 Checking DYMO service at https://localhost:41951...');
-      const response = await fetch('https://localhost:41951/DYMO/DLS/Printing/Check', {
+      const response = await fetch('https://localhost:41951/DYMO/DLS/Printing/StatusConnected', {
         method: 'GET',
-        mode: 'cors'
+        mode: 'no-cors'
       });
-      const isOk = response.ok;
-      console.log(`📡 DYMO service check result: ${isOk ? '✅ Available (HTTPS)' : '❌ Not available'}`);
-      return isOk;
+      console.log('📡 DYMO service check result: ✅ Available (HTTPS)');
+      return true;
     } catch (error) {
       console.error('❌ DYMO service error:', error);
       console.warn('⚠️ DYMO service not accessible. Make sure DYMO Connect is installed and running.');
