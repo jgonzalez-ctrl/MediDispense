@@ -165,6 +165,21 @@ export interface IStorage {
   getAuditLogsByUser(userId: string, limit?: number): Promise<AuditLog[]>;
   getAuditLogsByEntity(entityType: string, entityId: string): Promise<AuditLog[]>;
   
+  // Admin cleanup methods
+  cleanupDuplicateOrders(): Promise<{
+    duplicatesFound: number;
+    duplicatesRemoved: number;
+    ordersKept: number;
+    details: Array<{
+      patientId: string;
+      vaccineName: string;
+      orderDate: string;
+      duplicateCount: number;
+      removedIds: string[];
+      keptId: string;
+    }>;
+  }>;
+  
   // Injection schedule methods
   createInjectionSchedule(schedule: InsertInjectionSchedule): Promise<InjectionSchedule>;
   getInjectionSchedulesByOrder(orderId: string): Promise<InjectionSchedule[]>;
@@ -1796,6 +1811,98 @@ export class DatabaseStorage implements IStorage {
           eq(userTrainings.moduleId, moduleId)
         )
       );
+  }
+
+  // Admin cleanup method: Remove duplicate orders
+  async cleanupDuplicateOrders(): Promise<{
+    duplicatesFound: number;
+    duplicatesRemoved: number;
+    ordersKept: number;
+    details: Array<{
+      patientId: string;
+      vaccineName: string;
+      orderDate: string;
+      duplicateCount: number;
+      removedIds: string[];
+      keptId: string;
+    }>;
+  }> {
+    // Step 1: Find all duplicate groups (same patient, medication, and date)
+    const duplicateGroupsQuery = await db
+      .select({
+        patientId: orders.patientId,
+        vaccineName: orders.vaccineName,
+        orderDate: sql<string>`DATE(${orders.orderDate})`,
+        count: count(),
+      })
+      .from(orders)
+      .groupBy(orders.patientId, orders.vaccineName, sql`DATE(${orders.orderDate})`)
+      .having(sql`COUNT(*) > 1`);
+
+    if (duplicateGroupsQuery.length === 0) {
+      return {
+        duplicatesFound: 0,
+        duplicatesRemoved: 0,
+        ordersKept: 0,
+        details: []
+      };
+    }
+
+    const details: Array<{
+      patientId: string;
+      vaccineName: string;
+      orderDate: string;
+      duplicateCount: number;
+      removedIds: string[];
+      keptId: string;
+    }> = [];
+
+    let totalRemoved = 0;
+
+    // Step 2: For each duplicate group, keep the most recent and delete others
+    for (const group of duplicateGroupsQuery) {
+      // Get all orders in this duplicate group, ordered by order_date DESC
+      const duplicateOrders = await db
+        .select()
+        .from(orders)
+        .where(
+          and(
+            eq(orders.patientId, group.patientId),
+            eq(orders.vaccineName, group.vaccineName),
+            sql`DATE(${orders.orderDate}) = ${group.orderDate}`
+          )
+        )
+        .orderBy(desc(orders.orderDate));
+
+      if (duplicateOrders.length <= 1) continue;
+
+      // Keep the first one (most recent), delete the rest
+      const keptOrder = duplicateOrders[0];
+      const ordersToDelete = duplicateOrders.slice(1);
+      const idsToDelete = ordersToDelete.map(o => o.id);
+
+      // Delete duplicates
+      for (const orderId of idsToDelete) {
+        await db.delete(orders).where(eq(orders.id, orderId));
+        totalRemoved++;
+      }
+
+      details.push({
+        patientId: group.patientId,
+        vaccineName: group.vaccineName,
+        orderDate: group.orderDate,
+        duplicateCount: duplicateOrders.length,
+        removedIds: idsToDelete,
+        keptId: keptOrder.id
+      });
+    }
+
+    return {
+      duplicatesFound: duplicateGroupsQuery.reduce((sum, g) => sum + (Number(g.count) || 0), 0),
+      duplicatesRemoved: totalRemoved,
+      ordersKept: duplicateGroupsQuery.length,
+      details
+    };
   }
 }
 
