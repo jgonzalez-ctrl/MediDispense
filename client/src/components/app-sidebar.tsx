@@ -59,6 +59,9 @@ export function AppSidebar() {
   const { user } = useAuth();
   const canViewAudit = hasCapability(user?.role, 'viewAudit');
   
+  // Check if user is jgonzalez (admin with full access)
+  const isFullAccessUser = user?.username === 'jgonzalez';
+  
   // Fetch medication statistics
   const { data: medicationStats } = useQuery<Record<string, Record<string, number>>>({
     queryKey: ['/api/statistics/medications'],
@@ -157,6 +160,7 @@ export function AppSidebar() {
           <SidebarGroupLabel>System</SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
+              {/* Always visible: Injection Schedules */}
               <SidebarMenuItem>
                 <SidebarMenuButton 
                   asChild 
@@ -169,30 +173,8 @@ export function AppSidebar() {
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>
-              <SidebarMenuItem>
-                <SidebarMenuButton 
-                  asChild 
-                  className={location === "/inventory" ? "bg-sidebar-accent" : ""}
-                  data-testid="nav-inventory"
-                >
-                  <Link href="/inventory">
-                    <Package className="h-4 w-4" />
-                    <span>Inventory</span>
-                  </Link>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-              <SidebarMenuItem>
-                <SidebarMenuButton 
-                  asChild 
-                  className={location === "/reports" ? "bg-sidebar-accent" : ""}
-                  data-testid="nav-reports"
-                >
-                  <Link href="/reports">
-                    <BarChart3 className="h-4 w-4" />
-                    <span>Reports</span>
-                  </Link>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
+              
+              {/* Always visible: Role Manual */}
               <SidebarMenuItem>
                 <SidebarMenuButton 
                   asChild 
@@ -205,19 +187,57 @@ export function AppSidebar() {
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>
-              <SidebarMenuItem>
-                <SidebarMenuButton 
-                  asChild 
-                  className={location === "/settings" ? "bg-sidebar-accent" : ""}
-                  data-testid="nav-settings"
-                >
-                  <Link href="/settings">
-                    <Settings className="h-4 w-4" />
-                    <span>Settings</span>
-                  </Link>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-              {canViewAudit && (
+              
+              {/* Only visible to jgonzalez: Inventory */}
+              {isFullAccessUser && (
+                <SidebarMenuItem>
+                  <SidebarMenuButton 
+                    asChild 
+                    className={location === "/inventory" ? "bg-sidebar-accent" : ""}
+                    data-testid="nav-inventory"
+                  >
+                    <Link href="/inventory">
+                      <Package className="h-4 w-4" />
+                      <span>Inventory</span>
+                    </Link>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              )}
+              
+              {/* Only visible to jgonzalez: Reports */}
+              {isFullAccessUser && (
+                <SidebarMenuItem>
+                  <SidebarMenuButton 
+                    asChild 
+                    className={location === "/reports" ? "bg-sidebar-accent" : ""}
+                    data-testid="nav-reports"
+                  >
+                    <Link href="/reports">
+                      <BarChart3 className="h-4 w-4" />
+                      <span>Reports</span>
+                    </Link>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              )}
+              
+              {/* Only visible to jgonzalez: Settings */}
+              {isFullAccessUser && (
+                <SidebarMenuItem>
+                  <SidebarMenuButton 
+                    asChild 
+                    className={location === "/settings" ? "bg-sidebar-accent" : ""}
+                    data-testid="nav-settings"
+                  >
+                    <Link href="/settings">
+                      <Settings className="h-4 w-4" />
+                      <span>Settings</span>
+                    </Link>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              )}
+              
+              {/* Only visible to jgonzalez: Audit Logs */}
+              {isFullAccessUser && (
                 <SidebarMenuItem>
                   <SidebarMenuButton 
                     asChild 

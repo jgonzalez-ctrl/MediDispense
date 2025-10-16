@@ -31,6 +31,7 @@ import {
 import BarcodeScanner from "@/components/BarcodeScanner";
 import OrderDetailsModal from "@/components/OrderDetailsModal";
 import SimpleNdcEntry from "@/components/SimpleNdcEntry";
+import RoleGuide from "@/components/RoleGuide";
 // import SearchBar, { SearchFilters } from "@/components/SearchBar"; // Temporarily disabled to test infinite loop
 interface SearchFilters {
   status?: string;
@@ -102,9 +103,33 @@ export default function Dashboard({ medicationFilter, statusFilter }: DashboardP
   const [insurancePrimary, setInsurancePrimary] = useState<string>('');
   const [insuranceSecondary, setInsuranceSecondary] = useState<string>('');
 
+  // Role guide state
+  const [isRoleGuideOpen, setIsRoleGuideOpen] = useState(false);
+
   const queryClient = useQueryClient();
   const { toast } = useToast();
   const { user } = useAuth();
+
+  // Show role guide automatically on first visit
+  useEffect(() => {
+    if (user?.id) {
+      const guideKey = `role-guide-shown-${user.id}`;
+      const hasSeenGuide = localStorage.getItem(guideKey);
+      
+      if (!hasSeenGuide) {
+        setIsRoleGuideOpen(true);
+      }
+    }
+  }, [user]);
+
+  // Handle role guide completion - mark as shown only when user finishes all steps
+  const handleRoleGuideComplete = () => {
+    if (user?.id) {
+      const guideKey = `role-guide-shown-${user.id}`;
+      localStorage.setItem(guideKey, 'true');
+    }
+    setIsRoleGuideOpen(false);
+  };
 
   // ---------- DATA ----------
   const { data: orders = [], isLoading, error } = useQuery<ApiOrder[]>({
@@ -890,6 +915,13 @@ export default function Dashboard({ medicationFilter, statusFilter }: DashboardP
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Role Guide */}
+      <RoleGuide 
+        open={isRoleGuideOpen} 
+        onClose={() => setIsRoleGuideOpen(false)}
+        onComplete={handleRoleGuideComplete} 
+      />
     </div>
   );
 }
