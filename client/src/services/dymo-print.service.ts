@@ -174,68 +174,51 @@ export class DymoPrintService {
   }
 
   /**
-   * Create medication confirmation label XML
+   * Create medication confirmation label XML with proper DYMO format
    * Label format: 30252 Address Label (1-1/8" x 3-1/2")
    */
   private createLabelXml(data: LabelData): string {
     const { patientId, patientName, ndc, confirmationDate, medicationName } = data;
     
+    // Simple label XML format compatible with DYMO Connect
     return `<?xml version="1.0" encoding="utf-8"?>
-<DieCutLabel Version="8.0" Units="twips">
+<DieCutLabel Version="8.0" Units="twips" MediaType="Default">
   <PaperOrientation>Landscape</PaperOrientation>
   <Id>Address</Id>
+  <IsOutlined>false</IsOutlined>
   <PaperName>30252 Address</PaperName>
-  <DrawCommands/>
+  <DrawCommands>
+    <RoundRectangle X="0" Y="0" Width="1581" Height="5040" Rx="270" Ry="270"/>
+  </DrawCommands>
   <ObjectInfo>
     <TextObject>
-      <Name>TITLE</Name>
-      <ForeColor Alpha="255" Red="0" Green="0" Blue="0" />
-      <BackColor Alpha="0" Red="255" Green="255" Blue="255" />
-      <LinkedObjectName/>
+      <Name>TEXT</Name>
+      <ForeColor Alpha="255" Red="0" Green="0" Blue="0"/>
+      <BackColor Alpha="0" Red="255" Green="255" Blue="255"/>
+      <LinkedObjectName></LinkedObjectName>
       <Rotation>Rotation0</Rotation>
       <IsMirrored>False</IsMirrored>
-      <IsVariable>False</IsVariable>
-      <HorizontalAlignment>Center</HorizontalAlignment>
+      <IsVariable>True</IsVariable>
+      <HorizontalAlignment>Left</HorizontalAlignment>
       <VerticalAlignment>Top</VerticalAlignment>
       <TextFitMode>ShrinkToFit</TextFitMode>
       <UseFullFontHeight>True</UseFullFontHeight>
       <Verticalized>False</Verticalized>
       <StyledText>
         <Element>
-          <String>MEDICATION CONFIRMED</String>
-          <Attributes>
-            <Font Family="Arial" Size="10" Bold="True" Italic="False" Underline="False" Strikeout="False" />
-            <ForeColor Alpha="255" Red="0" Green="0" Blue="0" />
-          </Attributes>
-        </Element>
-      </StyledText>
-    </TextObject>
-    <TextObject>
-      <Name>PATIENT_INFO</Name>
-      <ForeColor Alpha="255" Red="0" Green="0" Blue="0" />
-      <BackColor Alpha="0" Red="255" Green="255" Blue="255" />
-      <LinkedObjectName/>
-      <Rotation>Rotation0</Rotation>
-      <IsMirrored>False</IsMirrored>
-      <IsVariable>True</IsVariable>
-      <HorizontalAlignment>Left</HorizontalAlignment>
-      <VerticalAlignment>Middle</VerticalAlignment>
-      <TextFitMode>ShrinkToFit</TextFitMode>
-      <UseFullFontHeight>True</UseFullFontHeight>
-      <Verticalized>False</Verticalized>
-      <StyledText>
-        <Element>
-          <String>Patient: ${patientName}
+          <String xml:space="preserve">MEDICATION CONFIRMED
+Patient: ${patientName}
 ID: ${patientId}
-NDC: ${ndc}${medicationName ? '\nMedication: ' + medicationName : ''}
+NDC: ${ndc}${medicationName ? '\nMed: ' + medicationName : ''}
 Date: ${confirmationDate}</String>
           <Attributes>
-            <Font Family="Arial" Size="8" Bold="False" Italic="False" Underline="False" Strikeout="False" />
-            <ForeColor Alpha="255" Red="0" Green="0" Blue="0" />
+            <Font Family="Arial" Size="8" Bold="False" Italic="False" Underline="False" Strikeout="False"/>
+            <ForeColor Alpha="255" Red="0" Green="0" Blue="0"/>
           </Attributes>
         </Element>
       </StyledText>
     </TextObject>
+    <Bounds X="332" Y="150" Width="4455" Height="1260"/>
   </ObjectInfo>
 </DieCutLabel>`;
   }
@@ -269,6 +252,8 @@ Date: ${confirmationDate}</String>
       
       // Create label from XML
       const labelXml = this.createLabelXml(data);
+      console.log('📄 Label XML:', labelXml);
+      
       const label = this.dymo.openLabelXml(labelXml);
       
       // Print label
