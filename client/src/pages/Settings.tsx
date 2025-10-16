@@ -145,6 +145,29 @@ export default function Settings() {
     },
   });
 
+  // Cleanup orders without names mutation
+  const cleanupNoNamesMutation = useMutation({
+    mutationFn: async () => {
+      const res = await apiRequest('POST', '/api/admin/cleanup-no-names', {});
+      return res.json();
+    },
+    onSuccess: (data) => {
+      toast({
+        title: "Cleanup Complete",
+        description: `${data.ordersRemoved} orders without patient names removed`,
+      });
+      // Invalidate orders to refresh the dashboard
+      queryClient.invalidateQueries({ queryKey: ['/api/orders'] });
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to cleanup orders without names",
+        variant: "destructive",
+      });
+    },
+  });
+
   const handleCreateUser = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newUser.username || !newUser.password || newUser.password.length < 6) {
@@ -358,6 +381,23 @@ export default function Settings() {
               data-testid="button-cleanup-duplicates"
             >
               {cleanupMutation.isPending ? "Cleaning..." : "Run Cleanup"}
+            </Button>
+          </div>
+          
+          <div className="flex items-center justify-between p-4 border rounded-lg">
+            <div className="flex-1">
+              <h3 className="font-medium" data-testid="text-cleanup-no-names-title">Remove Orders Without Patient Names</h3>
+              <p className="text-sm text-muted-foreground mt-1">
+                Delete all medication orders that don't have patient names. These orders cannot be properly tracked and are invalid.
+              </p>
+            </div>
+            <Button 
+              variant="outline"
+              onClick={() => cleanupNoNamesMutation.mutate()}
+              disabled={cleanupNoNamesMutation.isPending}
+              data-testid="button-cleanup-no-names"
+            >
+              {cleanupNoNamesMutation.isPending ? "Cleaning..." : "Run Cleanup"}
             </Button>
           </div>
         </CardContent>
