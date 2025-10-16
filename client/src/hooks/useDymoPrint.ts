@@ -47,12 +47,35 @@ export function useDymoPrint(): UseDymoPrintResult {
           // Get available printers
           const availablePrinters = dymoPrintService.getPrinters();
           console.log(`🖨️ [useDymoPrint] Found ${availablePrinters.length} printers:`, availablePrinters);
+          
+          // Log printer names for debugging
+          availablePrinters.forEach((printer, index) => {
+            console.log(`  📝 Printer ${index + 1}: "${printer.name}" (${printer.printerType})`);
+          });
+          
           setPrinters(availablePrinters);
           
-          // Auto-select first printer
+          // Auto-select printer with intelligent priority:
+          // 1. First try to find "450 Duo" printer
+          // 2. Then any physical DYMO printer (not Turbo if Duo exists)
+          // 3. Finally fall back to first available
           if (availablePrinters.length > 0) {
-            setSelectedPrinter(availablePrinters[0].name);
-            console.log(`🖨️ [useDymoPrint] Auto-selected printer: ${availablePrinters[0].name}`);
+            let selectedPrinterName = availablePrinters[0].name;
+            
+            // Try to find 450 Duo Label printer first
+            const duoPrinter = availablePrinters.find(p => 
+              p.name.toLowerCase().includes('duo')
+            );
+            
+            if (duoPrinter) {
+              selectedPrinterName = duoPrinter.name;
+              console.log(`🎯 [useDymoPrint] Found Duo printer: ${selectedPrinterName}`);
+            } else {
+              console.log(`🖨️ [useDymoPrint] No Duo printer found, using: ${selectedPrinterName}`);
+            }
+            
+            setSelectedPrinter(selectedPrinterName);
+            console.log(`✅ [useDymoPrint] Auto-selected printer: ${selectedPrinterName}`);
           } else {
             console.warn('⚠️ [useDymoPrint] No DYMO printers found');
           }
