@@ -353,23 +353,24 @@ export class SnowflakeClient {
       };
     }
     
-    // Create normal deterministic ID when we have complete data
-    // Include more fields to ensure uniqueness since PATIENT_ID is not unique in Snowflake
+    // Create stable deterministic ID using only core immutable fields
+    // This prevents duplicates when secondary data (insurance, appointments) changes
     const safePatientId = String(patientId).replace(/[^a-zA-Z0-9]/g, '_');
-    const safeMedicationId = String(medicationName).substring(0, 15).replace(/[^a-zA-Z0-9]/g, '_');
+    const safeMedicationId = String(medicationName).substring(0, 30).replace(/[^a-zA-Z0-9]/g, '_');
     const safeCreatedBy = String(createdBy).replace(/[^a-zA-Z0-9]/g, '_');
-    const safePrescriber = String(prescriber).substring(0, 10).replace(/[^a-zA-Z0-9]/g, '_');
+    const safePrescriber = String(prescriber).substring(0, 15).replace(/[^a-zA-Z0-9]/g, '_');
     
-    // Create hash from full row to ensure absolute uniqueness
-    const uniqueSource = JSON.stringify(snowflakeRow);
-    let uniqueHash = 0;
-    for (let i = 0; i < uniqueSource.length; i++) {
-      const char = uniqueSource.charCodeAt(i);
-      uniqueHash = ((uniqueHash << 5) - uniqueHash) + char;
-      uniqueHash = uniqueHash & uniqueHash; // Convert to 32-bit integer
+    // Create hash ONLY from core immutable fields to ensure stable ID across syncs
+    // Do NOT include insurance, appointments, or other changeable data
+    const coreFields = `${patientId}|${medicationName}|${createdDate}|${createdBy}|${prescriber}`;
+    let stableHash = 0;
+    for (let i = 0; i < coreFields.length; i++) {
+      const char = coreFields.charCodeAt(i);
+      stableHash = ((stableHash << 5) - stableHash) + char;
+      stableHash = stableHash & stableHash; // Convert to 32-bit integer
     }
     
-    const deterministicId = `sf-${safePatientId}-${safeMedicationId}-${safeCreatedBy}-${Math.abs(uniqueHash)}-${timestamp}`;
+    const deterministicId = `sf-${safePatientId}-${safeMedicationId}-${safeCreatedBy}-${Math.abs(stableHash)}-${timestamp}`;
     
     return {
       id: deterministicId,
