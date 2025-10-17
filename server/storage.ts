@@ -1957,9 +1957,11 @@ export class DatabaseStorage implements IStorage {
       const ordersToDelete = duplicateOrders.slice(1);
       const idsToDelete = ordersToDelete.map(o => o.id);
 
-      // Delete duplicates (first delete related notifications, then the orders)
+      // Delete duplicates (first delete related data, then the orders)
       for (const orderId of idsToDelete) {
-        // Delete related notifications first
+        // Delete related scan logs first
+        await db.delete(scanLogs).where(eq(scanLogs.orderId, orderId));
+        // Delete related notifications
         await db.delete(systemNotifications).where(eq(systemNotifications.orderId, orderId));
         // Then delete the order
         await db.delete(orders).where(eq(orders.id, orderId));
@@ -2008,9 +2010,11 @@ export class DatabaseStorage implements IStorage {
 
     const removedIds: string[] = [];
 
-    // Delete each order without patient name (first delete related notifications)
+    // Delete each order without patient name (first delete related data)
     for (const order of ordersWithoutNames) {
-      // Delete related notifications first
+      // Delete related scan logs first
+      await db.delete(scanLogs).where(eq(scanLogs.orderId, order.id));
+      // Delete related notifications
       await db.delete(systemNotifications).where(eq(systemNotifications.orderId, order.id));
       // Then delete the order
       await db.delete(orders).where(eq(orders.id, order.id));
