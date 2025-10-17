@@ -331,10 +331,18 @@ export default function Dashboard({ medicationFilter, statusFilter }: DashboardP
       }
       
       // Role-based filter for Front Desk: only show orders with status "prepared" (Ready to Schedule) OR with comments (WITH COMMENTS)
+      // BUT exclude orders that already have appointments scheduled (appointmentDate is set)
       if (user?.role === 'front_desk') {
         const hasComments = o.comments && o.comments.trim().length > 0;
         const isReadyToSchedule = o.status === 'prepared';
+        const hasAppointment = o.appointmentDate !== null;
         
+        // Don't show if order already has an appointment scheduled
+        if (hasAppointment) {
+          return false;
+        }
+        
+        // Only show if has comments OR is ready to schedule
         if (!hasComments && !isReadyToSchedule) {
           return false;
         }
