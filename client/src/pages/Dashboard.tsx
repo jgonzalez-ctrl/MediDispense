@@ -26,7 +26,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { hasCapability, canSyncSnowflake } from "@/lib/capabilities";
 import {
   Package, FileText, Clock, CheckCircle, AlertTriangle, AlertCircle,
-  Scan, RefreshCw, Database, Calendar, MoreVertical
+  Scan, RefreshCw, Database, Calendar, MoreVertical, Edit, Trash2
 } from "lucide-react";
 import BarcodeScanner from "@/components/BarcodeScanner";
 import OrderDetailsModal from "@/components/OrderDetailsModal";
@@ -102,6 +102,15 @@ export default function Dashboard({ medicationFilter, statusFilter }: DashboardP
   const [insuranceOrder, setInsuranceOrder] = useState<ApiOrder | null>(null);
   const [insurancePrimary, setInsurancePrimary] = useState<string>('');
   const [insuranceSecondary, setInsuranceSecondary] = useState<string>('');
+
+  // Edit order dialog state
+  const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
+  const [editOrder, setEditOrder] = useState<ApiOrder | null>(null);
+  const [editStatus, setEditStatus] = useState<Status>('pending');
+
+  // Delete order dialog state
+  const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
+  const [deleteOrder, setDeleteOrder] = useState<ApiOrder | null>(null);
 
   // Role guide state
   const [isRoleGuideOpen, setIsRoleGuideOpen] = useState(false);
@@ -231,6 +240,54 @@ export default function Dashboard({ medicationFilter, statusFilter }: DashboardP
       setInsuranceOrder(null);
       setInsurancePrimary('');
       setInsuranceSecondary('');
+    },
+    onError: (e: any) => {
+      toast({ title: "Error", description: e.message, variant: "destructive" });
+    },
+  });
+
+  const editOrderMutation = useMutation({
+    mutationFn: async (vars: { orderId: string; status: Status }) => {
+      const response = await fetch(`/api/orders/${vars.orderId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ status: vars.status }),
+      });
+      if (!response.ok) {
+        const error = await response.json();
+        throw new Error(error.error || 'Failed to update order');
+      }
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.refetchQueries({ queryKey: ['orders'] });
+      toast({ title: "Order updated", description: "Order has been updated successfully." });
+      setIsEditDialogOpen(false);
+      setEditOrder(null);
+    },
+    onError: (e: any) => {
+      toast({ title: "Error", description: e.message, variant: "destructive" });
+    },
+  });
+
+  const deleteOrderMutation = useMutation({
+    mutationFn: async (orderId: string) => {
+      const response = await fetch(`/api/orders/${orderId}`, {
+        method: 'DELETE',
+        credentials: 'include',
+      });
+      if (!response.ok) {
+        const error = await response.json();
+        throw new Error(error.error || 'Failed to delete order');
+      }
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.refetchQueries({ queryKey: ['orders'] });
+      toast({ title: "Order deleted", description: "Order has been deleted successfully." });
+      setIsDeleteDialogOpen(false);
+      setDeleteOrder(null);
     },
     onError: (e: any) => {
       toast({ title: "Error", description: e.message, variant: "destructive" });
@@ -414,6 +471,30 @@ export default function Dashboard({ medicationFilter, statusFilter }: DashboardP
       insurancePrimary: insurancePrimary.trim() || null,
       insuranceSecondary: insuranceSecondary.trim() || null,
     });
+  };
+
+  const handleOpenEditDialog = (order: ApiOrder) => {
+    setEditOrder(order);
+    setEditStatus(order.status);
+    setIsEditDialogOpen(true);
+  };
+
+  const handleSaveEdit = () => {
+    if (!editOrder) return;
+    editOrderMutation.mutate({
+      orderId: editOrder.id,
+      status: editStatus,
+    });
+  };
+
+  const handleOpenDeleteDialog = (order: ApiOrder) => {
+    setDeleteOrder(order);
+    setIsDeleteDialogOpen(true);
+  };
+
+  const handleConfirmDelete = () => {
+    if (!deleteOrder) return;
+    deleteOrderMutation.mutate(deleteOrder.id);
   };
 
   const handleViewDetails = (order: ApiOrder) => {
@@ -690,7 +771,7 @@ export default function Dashboard({ medicationFilter, statusFilter }: DashboardP
                         <Button variant="outline" size="sm" onClick={() => handleViewDetails(o)}>
                           Details
                         </Button>
-                        {(hasCapability(user?.role, 'setAppointment') || hasCapability(user?.role, 'addComment') || hasCapability(user?.role, 'editInsurance')) && (
+                        {(hasCapability(user?.role, 'setAppointment') || hasCapability(user?.role, 'addComment') || hasCapability(user?.role, 'editInsurance') || hasCapability(user?.role, 'editOrder') || hasCapability(user?.role, 'deleteOrder')) && (
                           <DropdownMenu>
                             <DropdownMenuTrigger asChild>
                               <Button variant="ghost" size="icon" data-testid={`button-menu-${o.id}`}>
@@ -714,6 +795,18 @@ export default function Dashboard({ medicationFilter, statusFilter }: DashboardP
                                 <DropdownMenuItem onClick={() => handleOpenInsuranceDialog(o)} data-testid={`menu-insurance-${o.id}`}>
                                   <FileText className="h-4 w-4 mr-2" />
                                   Edit Insurance
+                                </DropdownMenuItem>
+                              )}
+                              {hasCapability(user?.role, 'editOrder') && (
+                                <DropdownMenuItem onClick={() => handleOpenEditDialog(o)} data-testid={`menu-edit-${o.id}`}>
+                                  <Edit className="h-4 w-4 mr-2" />
+                                  Edit Order
+                                </DropdownMenuItem>
+                              )}
+                              {hasCapability(user?.role, 'deleteOrder') && (
+                                <DropdownMenuItem onClick={() => handleOpenDeleteDialog(o)} data-testid={`menu-delete-${o.id}`} className="text-red-600 dark:text-red-400">
+                                  <Trash2 className="h-4 w-4 mr-2" />
+                                  Delete Order
                                 </DropdownMenuItem>
                               )}
                             </DropdownMenuContent>
@@ -911,6 +1004,93 @@ export default function Dashboard({ medicationFilter, statusFilter }: DashboardP
               data-testid="button-save-insurance"
             >
               {insuranceMutation.isPending ? 'Saving...' : 'Save Insurance'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Edit Order Dialog */}
+      <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
+        <DialogContent data-testid="dialog-edit-order">
+          <DialogHeader>
+            <DialogTitle>Edit Order</DialogTitle>
+            <DialogDescription>
+              Update order status for patient {editOrder?.patientId} - {editOrder?.vaccineName}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="space-y-2">
+              <Label htmlFor="edit-status">Order Status</Label>
+              <Select value={editStatus} onValueChange={(value) => setEditStatus(value as Status)}>
+                <SelectTrigger id="edit-status" data-testid="select-edit-status">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="pending">Pending</SelectItem>
+                  <SelectItem value="in_process">In Process</SelectItem>
+                  <SelectItem value="prepared">Prepared</SelectItem>
+                  <SelectItem value="dispensed">Dispensed</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button 
+              variant="outline" 
+              onClick={() => setIsEditDialogOpen(false)}
+              data-testid="button-cancel-edit"
+            >
+              Cancel
+            </Button>
+            <Button 
+              onClick={handleSaveEdit}
+              disabled={editOrderMutation.isPending}
+              data-testid="button-save-edit"
+            >
+              {editOrderMutation.isPending ? 'Saving...' : 'Save Changes'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Delete Order Dialog */}
+      <Dialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
+        <DialogContent data-testid="dialog-delete-order">
+          <DialogHeader>
+            <DialogTitle>Delete Order</DialogTitle>
+            <DialogDescription>
+              Are you sure you want to delete this order? This action cannot be undone.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="py-4">
+            <div className="space-y-2 text-sm">
+              <p><strong>Patient ID:</strong> {deleteOrder?.patientId}</p>
+              <p><strong>Patient:</strong> {deleteOrder?.lastName}, {deleteOrder?.firstName}</p>
+              <p><strong>Medication:</strong> {deleteOrder?.vaccineName}</p>
+              <p><strong>Order Date:</strong> {deleteOrder?.orderDate ? new Date(deleteOrder.orderDate).toLocaleDateString() : 'N/A'}</p>
+              <p><strong>Status:</strong> {deleteOrder?.status}</p>
+            </div>
+            <div className="mt-4 p-3 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-md">
+              <p className="text-sm text-red-800 dark:text-red-300 font-semibold">
+                ⚠️ Warning: This will permanently delete the order and all related records (scan logs, notifications).
+              </p>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button 
+              variant="outline" 
+              onClick={() => setIsDeleteDialogOpen(false)}
+              data-testid="button-cancel-delete"
+            >
+              Cancel
+            </Button>
+            <Button 
+              variant="destructive"
+              onClick={handleConfirmDelete}
+              disabled={deleteOrderMutation.isPending}
+              data-testid="button-confirm-delete"
+            >
+              {deleteOrderMutation.isPending ? 'Deleting...' : 'Delete Order'}
             </Button>
           </DialogFooter>
         </DialogContent>
