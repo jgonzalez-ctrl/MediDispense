@@ -902,6 +902,43 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Delete order endpoint (admin, manager, pharmacy only)
+  app.delete("/api/orders/:id", requireAuth, requireCapability('deleteOrder'), async (req, res) => {
+    try {
+      const { id } = req.params;
+      
+      // Get order details before deleting for audit log
+      const order = await storage.getOrderById(id);
+      
+      if (!order) {
+        return res.status(404).json({ error: "Order not found" });
+      }
+      
+      // Delete related records first (foreign key constraints)
+      await storage.deleteScanLogsByOrderId(id);
+      await storage.deleteNotificationsByOrderId(id);
+      
+      // Delete the order
+      const deleted = await storage.deleteOrder(id);
+      
+      if (!deleted) {
+        return res.status(500).json({ error: "Failed to delete order" });
+      }
+      
+      // Audit log for order deletion
+      await createAuditLog(req, 'delete_order', 'order', id, {
+        patientId: order.patientId,
+        vaccineName: order.vaccineName,
+        orderDate: order.orderDate
+      });
+      
+      res.json({ success: true, message: "Order deleted successfully" });
+    } catch (error) {
+      console.error("Error deleting order:", error);
+      res.status(500).json({ error: "Failed to delete order" });
+    }
+  });
+
   // Notification endpoints
   app.get("/api/notifications/low-stock", requireAuth, async (req, res) => {
     try {

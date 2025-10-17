@@ -11,6 +11,8 @@ export const CAPABILITIES = {
     dispense: false,
     viewAudit: false,
     manageUsers: false,
+    editOrder: false,
+    deleteOrder: false,
   },
   nurse: {
     viewOrders: ['prepared'],
@@ -22,6 +24,8 @@ export const CAPABILITIES = {
     dispense: true,
     viewAudit: false,
     manageUsers: false,
+    editOrder: false,
+    deleteOrder: false,
   },
   care_manager: {
     viewOrders: 'uninsured' as const,
@@ -33,6 +37,8 @@ export const CAPABILITIES = {
     dispense: false,
     viewAudit: false,
     manageUsers: false,
+    editOrder: false,
+    deleteOrder: false,
   },
   pharmacy: {
     viewOrders: ['pending', 'scanning', 'prepared', 'dispensed'],
@@ -44,6 +50,8 @@ export const CAPABILITIES = {
     dispense: true,
     viewAudit: false,
     manageUsers: false,
+    editOrder: true,
+    deleteOrder: true,
   },
   manager: {
     viewOrders: 'all' as const,
@@ -55,6 +63,8 @@ export const CAPABILITIES = {
     dispense: true,
     viewAudit: true,
     manageUsers: true,
+    editOrder: true,
+    deleteOrder: true,
   },
   admin: {
     viewOrders: 'all' as const,
@@ -66,6 +76,8 @@ export const CAPABILITIES = {
     dispense: true,
     viewAudit: true,
     manageUsers: true,
+    editOrder: true,
+    deleteOrder: true,
   },
 } as const;
 

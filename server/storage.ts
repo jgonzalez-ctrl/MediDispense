@@ -68,6 +68,10 @@ export interface IStorage {
   updateOrderComments(id: string, comments: string, author: string, userId?: string): Promise<Order | undefined>;
   updateOrderInsurance(id: string, insurancePrimary: string | null, insuranceSecondary: string | null): Promise<Order | undefined>;
   updateOrder(id: string, updates: Partial<Order>, userId?: string): Promise<Order | undefined>;
+  deleteOrder(id: string): Promise<boolean>;
+  getOrderById(id: string): Promise<Order | undefined>;
+  deleteScanLogsByOrderId(orderId: string): Promise<void>;
+  deleteNotificationsByOrderId(orderId: string): Promise<void>;
   
   // External sync methods
   syncExternalOrders(): Promise<{ newOrdersCreated: number; totalExternal: number; medicationsCreated: number; inventoryItemsCreated: number }>;
@@ -637,6 +641,24 @@ export class DatabaseStorage implements IStorage {
     }
     
     return undefined;
+  }
+
+  async getOrderById(id: string): Promise<Order | undefined> {
+    const [order] = await db.select().from(orders).where(eq(orders.id, id));
+    return order || undefined;
+  }
+
+  async deleteOrder(id: string): Promise<boolean> {
+    const result = await db.delete(orders).where(eq(orders.id, id));
+    return result.rowCount !== null && result.rowCount > 0;
+  }
+
+  async deleteScanLogsByOrderId(orderId: string): Promise<void> {
+    await db.delete(scanLogs).where(eq(scanLogs.orderId, orderId));
+  }
+
+  async deleteNotificationsByOrderId(orderId: string): Promise<void> {
+    await db.delete(systemNotifications).where(eq(systemNotifications.orderId, orderId));
   }
   
   // External sync methods
