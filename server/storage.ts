@@ -67,6 +67,7 @@ export interface IStorage {
   updateOrderAppointment(id: string, appointmentDate: string | null, userId?: string): Promise<Order | undefined>;
   updateOrderComments(id: string, comments: string, author: string, userId?: string): Promise<Order | undefined>;
   updateOrderInsurance(id: string, insurancePrimary: string | null, insuranceSecondary: string | null): Promise<Order | undefined>;
+  updateOrder(id: string, updates: Partial<Order>, userId?: string): Promise<Order | undefined>;
   
   // External sync methods
   syncExternalOrders(): Promise<{ newOrdersCreated: number; totalExternal: number; medicationsCreated: number; inventoryItemsCreated: number }>;
@@ -575,6 +576,59 @@ export class DatabaseStorage implements IStorage {
         const [updatedOrder] = await db
           .update(orders)
           .set({ insurancePrimary, insuranceSecondary })
+          .where(eq(orders.id, id))
+          .returning();
+        return updatedOrder || undefined;
+      }
+    }
+    
+    return undefined;
+  }
+
+  // General update method for all order fields
+  async updateOrder(id: string, updates: Partial<Order>, userId?: string): Promise<Order | undefined> {
+    const [localOrder] = await db.select().from(orders).where(eq(orders.id, id));
+    
+    if (localOrder) {
+      // Remove id from updates to prevent changing primary key
+      const { id: _, ...safeUpdates } = updates;
+      
+      const [updatedOrder] = await db
+        .update(orders)
+        .set(safeUpdates)
+        .where(eq(orders.id, id))
+        .returning();
+      
+      // Log the update in audit trail
+      if (userId) {
+        await this.createAuditLog({
+          action: 'ORDER_UPDATED',
+          entityType: 'order',
+          entityId: id,
+          userId,
+          details: `Order updated with fields: ${Object.keys(safeUpdates).join(', ')}`,
+        });
+      }
+      
+      return updatedOrder || undefined;
+    }
+    
+    // If order doesn't exist locally but is an external order, create it first
+    if (id.startsWith('sf-')) {
+      const externalOrders = await this.getExternalOrders();
+      const externalOrder = externalOrders.find(order => order.id === id);
+      
+      if (externalOrder) {
+        // Insert the order into local database
+        await db.insert(orders).values(externalOrder).onConflictDoNothing();
+        
+        // Remove id from updates to prevent changing primary key
+        const { id: _, ...safeUpdates } = updates;
+        
+        // Now update with provided fields
+        const [updatedOrder] = await db
+          .update(orders)
+          .set(safeUpdates)
           .where(eq(orders.id, id))
           .returning();
         return updatedOrder || undefined;
