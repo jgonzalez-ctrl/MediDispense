@@ -1903,8 +1903,11 @@ export class DatabaseStorage implements IStorage {
       const ordersToDelete = duplicateOrders.slice(1);
       const idsToDelete = ordersToDelete.map(o => o.id);
 
-      // Delete duplicates
+      // Delete duplicates (first delete related notifications, then the orders)
       for (const orderId of idsToDelete) {
+        // Delete related notifications first
+        await db.delete(systemNotifications).where(eq(systemNotifications.orderId, orderId));
+        // Then delete the order
         await db.delete(orders).where(eq(orders.id, orderId));
         totalRemoved++;
       }
@@ -1951,8 +1954,11 @@ export class DatabaseStorage implements IStorage {
 
     const removedIds: string[] = [];
 
-    // Delete each order without patient name
+    // Delete each order without patient name (first delete related notifications)
     for (const order of ordersWithoutNames) {
+      // Delete related notifications first
+      await db.delete(systemNotifications).where(eq(systemNotifications.orderId, order.id));
+      // Then delete the order
       await db.delete(orders).where(eq(orders.id, order.id));
       removedIds.push(order.id);
     }
