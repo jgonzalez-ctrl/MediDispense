@@ -1,8 +1,14 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
+import { useMutation } from "@tanstack/react-query";
+import { apiRequest, queryClient } from "@/lib/queryClient";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { useToast } from "@/hooks/use-toast";
 import { 
   X, 
   User, 
@@ -12,7 +18,9 @@ import {
   Clock, 
   UserCheck,
   AlertTriangle,
-  CheckCircle
+  CheckCircle,
+  Edit,
+  Save
 } from "lucide-react";
 import type { Order } from "@shared/schema";
 
@@ -46,18 +54,59 @@ export default function OrderDetailsModal({
   onPrepare, 
   onDispense 
 }: OrderDetailsModalProps) {
+  const { toast } = useToast();
+  const [isEditing, setIsEditing] = useState(false);
+  const [editedFields, setEditedFields] = useState<Partial<Order>>({});
+
+  // Reset edit state when order changes or modal closes
+  useEffect(() => {
+    if (isOpen && order) {
+      setEditedFields({});
+      setIsEditing(false);
+    }
+  }, [isOpen, order?.id]);
+
   if (!isOpen || !order) return null;
 
   // Handle Escape key to close modal
   useEffect(() => {
     const handleEscape = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        onClose();
+        if (isEditing) {
+          setIsEditing(false);
+          setEditedFields({});
+        } else {
+          onClose();
+        }
       }
     };
     window.addEventListener('keydown', handleEscape);
     return () => window.removeEventListener('keydown', handleEscape);
-  }, [onClose]);
+  }, [onClose, isEditing]);
+
+  // Update order mutation
+  const updateOrderMutation = useMutation({
+    mutationFn: async (updates: Partial<Order>) => {
+      const res = await apiRequest('PATCH', `/api/orders/${order.id}`, updates);
+      return res.json();
+    },
+    onSuccess: () => {
+      toast({
+        title: "Order Updated",
+        description: "The order has been successfully updated",
+      });
+      queryClient.invalidateQueries({ queryKey: ['/api/orders'] });
+      setIsEditing(false);
+      setEditedFields({});
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to update order",
+        variant: "destructive",
+      });
+    },
+  });
 
   const handleScan = () => {
     console.log('Scan action triggered for order:', order.id);
@@ -72,6 +121,25 @@ export default function OrderDetailsModal({
   const handleDispense = () => {
     console.log('Dispense action triggered for order:', order.id);
     onDispense?.(order.id);
+  };
+
+  const handleSave = () => {
+    if (Object.keys(editedFields).length === 0) {
+      toast({
+        title: "No Changes",
+        description: "No fields were modified",
+      });
+      return;
+    }
+    updateOrderMutation.mutate(editedFields);
+  };
+
+  const updateField = (field: keyof Order, value: any) => {
+    setEditedFields(prev => ({ ...prev, [field]: value }));
+  };
+
+  const getCurrentValue = (field: keyof Order) => {
+    return editedFields[field] !== undefined ? editedFields[field] : order[field];
   };
 
   const formatDate = (dateString: Date | null) => {
@@ -118,26 +186,70 @@ export default function OrderDetailsModal({
             <FileText className="h-5 w-5" />
             Order Details
           </CardTitle>
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={onClose}
-            data-testid="button-close-details"
-          >
-            <X className="h-4 w-4" />
-          </Button>
+          <div className="flex items-center gap-2">
+            {isEditing ? (
+              <Button
+                variant="default"
+                size="sm"
+                onClick={handleSave}
+                disabled={updateOrderMutation.isPending}
+                data-testid="button-save-order"
+              >
+                <Save className="h-4 w-4 mr-2" />
+                {updateOrderMutation.isPending ? "Saving..." : "Save"}
+              </Button>
+            ) : (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setIsEditing(true)}
+                data-testid="button-edit-order"
+              >
+                <Edit className="h-4 w-4 mr-2" />
+                Edit
+              </Button>
+            )}
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={onClose}
+              data-testid="button-close-details"
+            >
+              <X className="h-4 w-4" />
+            </Button>
+          </div>
         </CardHeader>
         
         <CardContent className="space-y-6">
           {/* Status */}
           <div className="flex items-center justify-center">
-            <Badge 
-              className={`${statusColors[order.status as keyof typeof statusColors]} flex items-center gap-1`}
-              data-testid="status-order-detail"
-            >
-              {getStatusIcon(order.status)}
-              {order.status.charAt(0).toUpperCase() + order.status.slice(1)}
-            </Badge>
+            {isEditing ? (
+              <div className="w-full max-w-xs">
+                <Label className="text-sm text-muted-foreground mb-2 block">Status</Label>
+                <Select
+                  value={getCurrentValue('status') as string}
+                  onValueChange={(value) => updateField('status', value)}
+                >
+                  <SelectTrigger data-testid="select-status">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="pending">Pending</SelectItem>
+                    <SelectItem value="in_process">In Process</SelectItem>
+                    <SelectItem value="prepared">Prepared</SelectItem>
+                    <SelectItem value="dispensed">Dispensed</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            ) : (
+              <Badge 
+                className={`${statusColors[order.status as keyof typeof statusColors]} flex items-center gap-1`}
+                data-testid="status-order-detail"
+              >
+                {getStatusIcon(order.status)}
+                {order.status.charAt(0).toUpperCase() + order.status.slice(1)}
+              </Badge>
+            )}
           </div>
 
           <Separator />
@@ -150,12 +262,32 @@ export default function OrderDetailsModal({
             </h3>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
-                <p className="text-sm text-muted-foreground">Name</p>
-                <p className="font-medium" data-testid="text-patient-detail">
-                  {order.firstName && order.lastName 
-                    ? `${order.firstName} ${order.lastName}` 
-                    : order.firstName || order.lastName || 'N/A'}
-                </p>
+                <Label className="text-sm text-muted-foreground">First Name</Label>
+                {isEditing ? (
+                  <Input
+                    value={getCurrentValue('firstName') || ''}
+                    onChange={(e) => updateField('firstName', e.target.value)}
+                    data-testid="input-first-name"
+                  />
+                ) : (
+                  <p className="font-medium" data-testid="text-first-name">
+                    {order.firstName || 'N/A'}
+                  </p>
+                )}
+              </div>
+              <div>
+                <Label className="text-sm text-muted-foreground">Last Name</Label>
+                {isEditing ? (
+                  <Input
+                    value={getCurrentValue('lastName') || ''}
+                    onChange={(e) => updateField('lastName', e.target.value)}
+                    data-testid="input-last-name"
+                  />
+                ) : (
+                  <p className="font-medium" data-testid="text-last-name">
+                    {order.lastName || 'N/A'}
+                  </p>
+                )}
               </div>
             </div>
           </div>
@@ -170,28 +302,62 @@ export default function OrderDetailsModal({
             </h3>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
-                <p className="text-sm text-muted-foreground">Vaccine Name</p>
-                <p className="font-medium" data-testid="text-vaccine-detail">
-                  {getShortMedicationName(order.vaccineName)}
-                </p>
+                <Label className="text-sm text-muted-foreground">Vaccine Name</Label>
+                {isEditing ? (
+                  <Input
+                    value={getCurrentValue('vaccineName') || ''}
+                    onChange={(e) => updateField('vaccineName', e.target.value)}
+                    data-testid="input-vaccine-name"
+                  />
+                ) : (
+                  <p className="font-medium" data-testid="text-vaccine-detail">
+                    {getShortMedicationName(order.vaccineName)}
+                  </p>
+                )}
               </div>
               <div>
-                <p className="text-sm text-muted-foreground">NDC Code</p>
-                <p className="font-mono text-sm bg-muted px-2 py-1 rounded" data-testid="text-ndc-detail">
-                  {order.ndc}
-                </p>
+                <Label className="text-sm text-muted-foreground">NDC Code</Label>
+                {isEditing ? (
+                  <Input
+                    value={getCurrentValue('ndc') || ''}
+                    onChange={(e) => updateField('ndc', e.target.value)}
+                    data-testid="input-ndc"
+                  />
+                ) : (
+                  <p className="font-mono text-sm bg-muted px-2 py-1 rounded" data-testid="text-ndc-detail">
+                    {order.ndc || 'N/A'}
+                  </p>
+                )}
               </div>
               <div>
-                <p className="text-sm text-muted-foreground">Quantity</p>
-                <p className="font-medium" data-testid="text-quantity-detail">
-                  {order.quantity}
-                </p>
+                <Label className="text-sm text-muted-foreground">Quantity</Label>
+                {isEditing ? (
+                  <Input
+                    type="number"
+                    value={getCurrentValue('quantity') || ''}
+                    onChange={(e) => updateField('quantity', parseInt(e.target.value) || 0)}
+                    data-testid="input-quantity"
+                  />
+                ) : (
+                  <p className="font-medium" data-testid="text-quantity-detail">
+                    {order.quantity}
+                  </p>
+                )}
               </div>
               <div>
-                <p className="text-sm text-muted-foreground">Refills</p>
-                <p className="font-medium" data-testid="text-refills-detail">
-                  {order.refills}
-                </p>
+                <Label className="text-sm text-muted-foreground">Refills</Label>
+                {isEditing ? (
+                  <Input
+                    type="number"
+                    value={getCurrentValue('refills') || ''}
+                    onChange={(e) => updateField('refills', parseInt(e.target.value) || 0)}
+                    data-testid="input-refills"
+                  />
+                ) : (
+                  <p className="font-medium" data-testid="text-refills-detail">
+                    {order.refills}
+                  </p>
+                )}
               </div>
             </div>
           </div>
@@ -206,10 +372,18 @@ export default function OrderDetailsModal({
             </h3>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
-                <p className="text-sm text-muted-foreground">Prescriber</p>
-                <p className="font-medium" data-testid="text-prescriber-detail">
-                  {order.prescriber || 'Not specified'}
-                </p>
+                <Label className="text-sm text-muted-foreground">Prescriber</Label>
+                {isEditing ? (
+                  <Input
+                    value={getCurrentValue('prescriber') || ''}
+                    onChange={(e) => updateField('prescriber', e.target.value)}
+                    data-testid="input-prescriber"
+                  />
+                ) : (
+                  <p className="font-medium" data-testid="text-prescriber-detail">
+                    {order.prescriber || 'Not specified'}
+                  </p>
+                )}
               </div>
               <div>
                 <p className="text-sm text-muted-foreground">Order Date</p>

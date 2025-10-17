@@ -871,6 +871,37 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // General update endpoint for order (allows editing all fields)
+  app.patch("/api/orders/:id", requireAuth, async (req, res) => {
+    try {
+      const { id } = req.params;
+      const updates = req.body;
+      const userId = req.user?.id;
+      
+      // Don't allow changing the ID
+      if (updates.id) {
+        delete updates.id;
+      }
+      
+      const order = await storage.updateOrder(id, updates, userId);
+      
+      if (!order) {
+        return res.status(404).json({ error: "Order not found" });
+      }
+      
+      // Audit log for order update
+      await createAuditLog(req, 'update_order', 'order', id, {
+        updatedFields: Object.keys(updates),
+        patientId: order.patientId
+      });
+      
+      res.json(order);
+    } catch (error) {
+      console.error("Error updating order:", error);
+      res.status(500).json({ error: "Failed to update order" });
+    }
+  });
+
   // Notification endpoints
   app.get("/api/notifications/low-stock", requireAuth, async (req, res) => {
     try {
