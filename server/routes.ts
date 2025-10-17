@@ -1372,6 +1372,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
   
+  app.delete("/api/medications/:id", requireAuth, requireRole(USER_ROLE.ADMIN, USER_ROLE.PHARMACY, USER_ROLE.MANAGER), async (req, res) => {
+    try {
+      const { id } = req.params;
+      const result = await storage.deleteMedication(id);
+      
+      if (!result.success) {
+        return res.status(404).json({ error: result.message });
+      }
+      
+      res.json(result);
+    } catch (error) {
+      console.error("Error deleting medication:", error);
+      res.status(500).json({ error: "Failed to delete medication" });
+    }
+  });
+  
   // Inventory routes
   app.get("/api/inventory", async (req, res) => {
     try {

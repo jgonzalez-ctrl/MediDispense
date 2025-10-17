@@ -10,7 +10,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Plus, Edit, Package, AlertTriangle } from "lucide-react";
+import { Plus, Edit, Package, AlertTriangle, Trash2 } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -54,6 +54,8 @@ export function MedicationsList() {
   const [isEditMode, setIsEditMode] = useState(false);
   const [editingMedication, setEditingMedication] = useState<Medication | null>(null);
   const [searchTerm, setSearchTerm] = useState("");
+  const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
+  const [deletingMedication, setDeletingMedication] = useState<Medication | null>(null);
   const { toast } = useToast();
 
   // Fetch medications
@@ -98,6 +100,36 @@ export function MedicationsList() {
       toast({
         title: "Error",
         description: error.message || "No se pudo actualizar el medicamento",
+        variant: "destructive",
+      });
+    },
+  });
+  
+  // Delete medication mutation
+  const deleteMedicationMutation = useMutation({
+    mutationFn: (id: string) =>
+      apiRequest(`/api/medications/${id}`, "DELETE"),
+    onSuccess: (data: any) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/medications"] });
+      setIsDeleteDialogOpen(false);
+      setDeletingMedication(null);
+      
+      if (data.deactivated) {
+        toast({
+          title: "Medicamento desactivado",
+          description: data.message,
+        });
+      } else {
+        toast({
+          title: "Medicamento eliminado",
+          description: data.message,
+        });
+      }
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Error",
+        description: error.message || "No se pudo eliminar el medicamento",
         variant: "destructive",
       });
     },
@@ -168,6 +200,22 @@ export function MedicationsList() {
       maxStockLevel: 100,
     });
     setIsDialogOpen(true);
+  };
+  
+  const handleDeleteMedication = (medication: Medication) => {
+    setDeletingMedication(medication);
+    setIsDeleteDialogOpen(true);
+  };
+  
+  const handleConfirmDelete = () => {
+    if (deletingMedication) {
+      deleteMedicationMutation.mutate(deletingMedication.id);
+    }
+  };
+  
+  const handleCloseDeleteDialog = () => {
+    setIsDeleteDialogOpen(false);
+    setDeletingMedication(null);
   };
   
   const handleSubmit = (data: MedicationFormData) => {
@@ -502,15 +550,26 @@ export function MedicationsList() {
                     </Badge>
                   </TableCell>
                   <TableCell className="text-right">
-                    <Button 
-                      variant="outline" 
-                      size="sm"
-                      onClick={() => handleEditMedication(medication)}
-                      data-testid={`button-edit-medication-${medication.id}`}
-                    >
-                      <Edit className="h-3 w-3 mr-1" />
-                      Editar
-                    </Button>
+                    <div className="flex items-center justify-end gap-2">
+                      <Button 
+                        variant="outline" 
+                        size="sm"
+                        onClick={() => handleEditMedication(medication)}
+                        data-testid={`button-edit-medication-${medication.id}`}
+                      >
+                        <Edit className="h-3 w-3 mr-1" />
+                        Editar
+                      </Button>
+                      <Button 
+                        variant="outline" 
+                        size="sm"
+                        onClick={() => handleDeleteMedication(medication)}
+                        data-testid={`button-delete-medication-${medication.id}`}
+                      >
+                        <Trash2 className="h-3 w-3 mr-1" />
+                        Eliminar
+                      </Button>
+                    </div>
                   </TableCell>
                 </TableRow>
               ))}
@@ -518,6 +577,61 @@ export function MedicationsList() {
           </Table>
         </Card>
       )}
+      
+      {/* Delete Confirmation Dialog */}
+      <Dialog open={isDeleteDialogOpen} onOpenChange={handleCloseDeleteDialog}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Confirmar Eliminación</DialogTitle>
+            <DialogDescription>
+              ¿Está seguro que desea eliminar el medicamento <strong>{deletingMedication?.name}</strong>?
+            </DialogDescription>
+          </DialogHeader>
+          
+          <div className="space-y-2 py-4">
+            <div className="flex items-start gap-2 p-3 bg-amber-50 dark:bg-amber-950 border border-amber-200 dark:border-amber-800 rounded-md">
+              <AlertTriangle className="h-5 w-5 text-amber-600 dark:text-amber-400 flex-shrink-0 mt-0.5" />
+              <div className="text-sm text-amber-900 dark:text-amber-100">
+                <p className="font-medium mb-1">Importante:</p>
+                <ul className="list-disc list-inside space-y-1 text-amber-800 dark:text-amber-200">
+                  <li>Si el medicamento tiene órdenes asociadas, será <strong>desactivado</strong> en lugar de eliminado</li>
+                  <li>Si no tiene asociaciones, será <strong>eliminado permanentemente</strong></li>
+                  <li>Esta acción no se puede deshacer</li>
+                </ul>
+              </div>
+            </div>
+            
+            {deletingMedication && (
+              <div className="text-sm text-muted-foreground space-y-1 pt-2">
+                <div><strong>NDC:</strong> {deletingMedication.ndc}</div>
+                {deletingMedication.manufacturer && (
+                  <div><strong>Fabricante:</strong> {deletingMedication.manufacturer}</div>
+                )}
+              </div>
+            )}
+          </div>
+          
+          <DialogFooter>
+            <Button 
+              type="button" 
+              variant="outline" 
+              onClick={handleCloseDeleteDialog}
+              data-testid="button-cancel-delete"
+            >
+              Cancelar
+            </Button>
+            <Button 
+              type="button" 
+              variant="destructive"
+              onClick={handleConfirmDelete}
+              disabled={deleteMedicationMutation.isPending}
+              data-testid="button-confirm-delete"
+            >
+              {deleteMedicationMutation.isPending ? "Eliminando..." : "Confirmar Eliminación"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

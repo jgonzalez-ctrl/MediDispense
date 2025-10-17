@@ -91,6 +91,7 @@ export interface IStorage {
   getMedicationByNdc(ndc: string): Promise<Medication | undefined>;
   createMedication(medication: InsertMedication): Promise<Medication>;
   updateMedication(id: string, medication: Partial<InsertMedication>): Promise<Medication | undefined>;
+  deleteMedication(id: string): Promise<{ success: boolean; message: string; deactivated?: boolean }>;
   
   // Inventory methods
   getInventory(): Promise<Inventory[]>;
@@ -1094,6 +1095,46 @@ export class DatabaseStorage implements IStorage {
       .where(eq(medications.id, id))
       .returning();
     return medication || undefined;
+  }
+  
+  async deleteMedication(id: string): Promise<{ success: boolean; message: string; deactivated?: boolean }> {
+    // Get the medication first
+    const medication = await this.getMedication(id);
+    if (!medication) {
+      return { success: false, message: "Medication not found" };
+    }
+    
+    // Check if medication has associated inventory records
+    const inventoryRecords = await db.select().from(inventory).where(eq(inventory.medicationId, id));
+    
+    // Check if medication has associated inventory movements
+    const movementRecords = await db.select().from(inventoryMovements).where(eq(inventoryMovements.medicationId, id));
+    
+    // Check if there are orders with this medication name
+    const ordersWithMedication = await db.select().from(orders).where(eq(orders.vaccineName, medication.name));
+    
+    // If there are any associations, deactivate instead of delete
+    if (inventoryRecords.length > 0 || movementRecords.length > 0 || ordersWithMedication.length > 0) {
+      await db
+        .update(medications)
+        .set({ isActive: false, updatedAt: new Date() })
+        .where(eq(medications.id, id));
+      
+      return { 
+        success: true, 
+        message: "Medication deactivated due to existing associations (orders, inventory, or movements)",
+        deactivated: true 
+      };
+    }
+    
+    // If no associations, delete physically
+    await db.delete(medications).where(eq(medications.id, id));
+    
+    return { 
+      success: true, 
+      message: "Medication deleted successfully",
+      deactivated: false 
+    };
   }
   
   // Inventory methods
