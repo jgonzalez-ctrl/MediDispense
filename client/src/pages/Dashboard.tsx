@@ -330,6 +330,16 @@ export default function Dashboard({ medicationFilter, statusFilter }: DashboardP
         return false;
       }
       
+      // Role-based filter for Front Desk: only show orders with status "prepared" (Ready to Schedule) OR with comments (WITH COMMENTS)
+      if (user?.role === 'front_desk') {
+        const hasComments = o.comments && o.comments.trim().length > 0;
+        const isReadyToSchedule = o.status === 'prepared';
+        
+        if (!hasComments && !isReadyToSchedule) {
+          return false;
+        }
+      }
+      
       // Text search filter
       const matchesSearch = !q || (
         (o.vaccineName || "").toLowerCase().includes(q) ||
