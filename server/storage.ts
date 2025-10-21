@@ -72,6 +72,8 @@ export interface IStorage {
   getOrderById(id: string): Promise<Order | undefined>;
   deleteScanLogsByOrderId(orderId: string): Promise<void>;
   deleteNotificationsByOrderId(orderId: string): Promise<void>;
+  bulkUpdatePendingToInProcess(userId?: string): Promise<number>;
+  cleanupDuplicateOrders(userId?: string): Promise<{ duplicatesRemoved: number; duplicateInfo: any[] }>;
   
   // External sync methods
   syncExternalOrders(): Promise<{ newOrdersCreated: number; totalExternal: number; medicationsCreated: number; inventoryItemsCreated: number }>;
@@ -659,6 +661,89 @@ export class DatabaseStorage implements IStorage {
 
   async deleteNotificationsByOrderId(orderId: string): Promise<void> {
     await db.delete(systemNotifications).where(eq(systemNotifications.orderId, orderId));
+  }
+
+  async bulkUpdatePendingToInProcess(userId?: string): Promise<number> {
+    const result = await db
+      .update(orders)
+      .set({ status: 'in_process' })
+      .where(eq(orders.status, 'pending'))
+      .returning();
+    
+    // Create audit log
+    if (result.length > 0 && userId) {
+      await this.createAuditLog({
+        action: 'bulk_update_pending_to_in_process',
+        userId: userId,
+        entityType: 'orders',
+        changes: JSON.stringify({ ordersUpdated: result.length }),
+        ipAddress: null,
+      });
+    }
+    
+    return result.length;
+  }
+
+  async cleanupDuplicateOrders(userId?: string): Promise<{ duplicatesRemoved: number; duplicateInfo: any[] }> {
+    // Find duplicates based on patientId + vaccineName + orderDate (same day)
+    const allOrders = await db.select().from(orders).orderBy(orders.orderDate);
+    
+    const duplicateInfo: any[] = [];
+    const idsToDelete: string[] = [];
+    const seen = new Map<string, Order>();
+    
+    for (const order of allOrders) {
+      // Create a key based on patient, medication, and date (day only)
+      const orderDateStr = new Date(order.orderDate).toISOString().split('T')[0];
+      const key = `${order.patientId}|${order.vaccineName}|${orderDateStr}`;
+      
+      if (seen.has(key)) {
+        // This is a duplicate - keep the first one, delete this one
+        const original = seen.get(key)!;
+        idsToDelete.push(order.id);
+        duplicateInfo.push({
+          deletedId: order.id,
+          keptId: original.id,
+          patientId: order.patientId,
+          vaccineName: order.vaccineName,
+          orderDate: orderDateStr,
+          deletedStatus: order.status,
+          keptStatus: original.status,
+        });
+      } else {
+        seen.set(key, order);
+      }
+    }
+    
+    // Delete duplicates
+    let duplicatesRemoved = 0;
+    for (const id of idsToDelete) {
+      // Delete related records first
+      await this.deleteScanLogsByOrderId(id);
+      await this.deleteNotificationsByOrderId(id);
+      
+      // Delete the order
+      const deleted = await this.deleteOrder(id);
+      if (deleted) {
+        duplicatesRemoved++;
+      }
+    }
+    
+    // Create audit log
+    if (duplicatesRemoved > 0 && userId) {
+      await this.createAuditLog({
+        action: 'cleanup_duplicate_orders',
+        userId: userId,
+        entityType: 'orders',
+        changes: JSON.stringify({ 
+          duplicatesRemoved,
+          duplicateInfo: duplicateInfo.slice(0, 10) // Only log first 10 for brevity
+        }),
+        ipAddress: null,
+      });
+    }
+    
+    return { duplicatesRemoved, duplicateInfo };
   }
   
   // External sync methods
