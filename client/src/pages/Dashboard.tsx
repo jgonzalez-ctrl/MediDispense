@@ -294,6 +294,54 @@ export default function Dashboard({ medicationFilter, statusFilter }: DashboardP
     },
   });
 
+  const bulkUpdatePendingMutation = useMutation({
+    mutationFn: async () => {
+      const response = await fetch('/api/orders/bulk-update-pending', {
+        method: 'POST',
+        credentials: 'include',
+      });
+      if (!response.ok) {
+        const error = await response.json();
+        throw new Error(error.error || 'Failed to bulk update pending orders');
+      }
+      return response.json();
+    },
+    onSuccess: (data) => {
+      queryClient.refetchQueries({ queryKey: ['orders'] });
+      toast({ 
+        title: "Bulk update completed", 
+        description: `${data.updatedCount} orders updated from Pending to In Process.` 
+      });
+    },
+    onError: (e: any) => {
+      toast({ title: "Error", description: e.message, variant: "destructive" });
+    },
+  });
+
+  const cleanupDuplicatesMutation = useMutation({
+    mutationFn: async () => {
+      const response = await fetch('/api/orders/cleanup-duplicates', {
+        method: 'POST',
+        credentials: 'include',
+      });
+      if (!response.ok) {
+        const error = await response.json();
+        throw new Error(error.error || 'Failed to cleanup duplicates');
+      }
+      return response.json();
+    },
+    onSuccess: (data) => {
+      queryClient.refetchQueries({ queryKey: ['orders'] });
+      toast({ 
+        title: "Cleanup completed", 
+        description: `${data.duplicatesRemoved} duplicate orders removed.` 
+      });
+    },
+    onError: (e: any) => {
+      toast({ title: "Error", description: e.message, variant: "destructive" });
+    },
+  });
+
   // ---------- DATE FILTERING HELPER ----------
   const getDateFilterRange = (filter: string) => {
     const now = new Date();
@@ -562,6 +610,30 @@ export default function Dashboard({ medicationFilter, statusFilter }: DashboardP
           </p>
         </div>
         <div className="flex gap-2">
+          {user?.role === 'admin' && (
+            <>
+              <Button
+                onClick={() => bulkUpdatePendingMutation.mutate()}
+                variant="outline"
+                disabled={bulkUpdatePendingMutation.isPending}
+                className="flex items-center gap-2"
+                data-testid="button-bulk-update-pending"
+              >
+                {bulkUpdatePendingMutation.isPending ? <RefreshCw className="h-4 w-4 animate-spin" /> : <CheckCircle className="h-4 w-4" />}
+                Pending → In Process
+              </Button>
+              <Button
+                onClick={() => cleanupDuplicatesMutation.mutate()}
+                variant="outline"
+                disabled={cleanupDuplicatesMutation.isPending}
+                className="flex items-center gap-2"
+                data-testid="button-cleanup-duplicates"
+              >
+                {cleanupDuplicatesMutation.isPending ? <RefreshCw className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
+                Remove Duplicates
+              </Button>
+            </>
+          )}
           {canSyncSnowflake(user?.role) && (
             <Button
               onClick={() => syncMutation.mutate()}

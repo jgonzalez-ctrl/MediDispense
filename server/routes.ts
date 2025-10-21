@@ -939,6 +939,43 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Bulk update pending orders to in_process (admin only)
+  app.post("/api/orders/bulk-update-pending", requireAuth, requireRole('admin'), async (req, res) => {
+    try {
+      const userId = req.user?.id;
+      
+      const updatedCount = await storage.bulkUpdatePendingToInProcess(userId);
+      
+      res.json({ 
+        success: true, 
+        message: `Successfully updated ${updatedCount} orders from pending to in_process`,
+        updatedCount 
+      });
+    } catch (error) {
+      console.error("Error bulk updating pending orders:", error);
+      res.status(500).json({ error: "Failed to bulk update pending orders" });
+    }
+  });
+
+  // Cleanup duplicate orders (admin only)
+  app.post("/api/orders/cleanup-duplicates", requireAuth, requireRole('admin'), async (req, res) => {
+    try {
+      const userId = req.user?.id;
+      
+      const result = await storage.cleanupDuplicateOrders(userId);
+      
+      res.json({ 
+        success: true, 
+        message: `Successfully removed ${result.duplicatesRemoved} duplicate orders`,
+        duplicatesRemoved: result.duplicatesRemoved,
+        duplicateInfo: result.duplicateInfo
+      });
+    } catch (error) {
+      console.error("Error cleaning up duplicate orders:", error);
+      res.status(500).json({ error: "Failed to cleanup duplicate orders" });
+    }
+  });
+
   // Notification endpoints
   app.get("/api/notifications/low-stock", requireAuth, async (req, res) => {
     try {
