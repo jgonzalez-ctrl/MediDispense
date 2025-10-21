@@ -967,8 +967,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.json({ 
         success: true, 
         message: `Successfully removed ${result.duplicatesRemoved} duplicate orders`,
+        duplicatesFound: result.duplicatesFound,
         duplicatesRemoved: result.duplicatesRemoved,
-        duplicateInfo: result.duplicateInfo
+        ordersKept: result.ordersKept,
+        details: result.details
       });
     } catch (error) {
       console.error("Error cleaning up duplicate orders:", error);

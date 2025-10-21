@@ -73,7 +73,6 @@ export interface IStorage {
   deleteScanLogsByOrderId(orderId: string): Promise<void>;
   deleteNotificationsByOrderId(orderId: string): Promise<void>;
   bulkUpdatePendingToInProcess(userId?: string): Promise<number>;
-  cleanupDuplicateOrders(userId?: string): Promise<{ duplicatesRemoved: number; duplicateInfo: any[] }>;
   
   // External sync methods
   syncExternalOrders(): Promise<{ newOrdersCreated: number; totalExternal: number; medicationsCreated: number; inventoryItemsCreated: number }>;
@@ -174,7 +173,7 @@ export interface IStorage {
   getAuditLogsByEntity(entityType: string, entityId: string): Promise<AuditLog[]>;
   
   // Admin cleanup methods
-  cleanupDuplicateOrders(): Promise<{
+  cleanupDuplicateOrders(userId?: string): Promise<{
     duplicatesFound: number;
     duplicatesRemoved: number;
     ordersKept: number;
@@ -682,68 +681,6 @@ export class DatabaseStorage implements IStorage {
     }
     
     return result.length;
-  }
-
-  async cleanupDuplicateOrders(userId?: string): Promise<{ duplicatesRemoved: number; duplicateInfo: any[] }> {
-    // Find duplicates based on patientId + vaccineName + orderDate (same day)
-    const allOrders = await db.select().from(orders).orderBy(orders.orderDate);
-    
-    const duplicateInfo: any[] = [];
-    const idsToDelete: string[] = [];
-    const seen = new Map<string, Order>();
-    
-    for (const order of allOrders) {
-      // Create a key based on patient, medication, and date (day only)
-      const orderDateStr = new Date(order.orderDate).toISOString().split('T')[0];
-      const key = `${order.patientId}|${order.vaccineName}|${orderDateStr}`;
-      
-      if (seen.has(key)) {
-        // This is a duplicate - keep the first one, delete this one
-        const original = seen.get(key)!;
-        idsToDelete.push(order.id);
-        duplicateInfo.push({
-          deletedId: order.id,
-          keptId: original.id,
-          patientId: order.patientId,
-          vaccineName: order.vaccineName,
-          orderDate: orderDateStr,
-          deletedStatus: order.status,
-          keptStatus: original.status,
-        });
-      } else {
-        seen.set(key, order);
-      }
-    }
-    
-    // Delete duplicates
-    let duplicatesRemoved = 0;
-    for (const id of idsToDelete) {
-      // Delete related records first
-      await this.deleteScanLogsByOrderId(id);
-      await this.deleteNotificationsByOrderId(id);
-      
-      // Delete the order
-      const deleted = await this.deleteOrder(id);
-      if (deleted) {
-        duplicatesRemoved++;
-      }
-    }
-    
-    // Create audit log
-    if (duplicatesRemoved > 0 && userId) {
-      await this.createAuditLog({
-        action: 'cleanup_duplicate_orders',
-        userId: userId,
-        entityType: 'orders',
-        changes: JSON.stringify({ 
-          duplicatesRemoved,
-          duplicateInfo: duplicateInfo.slice(0, 10) // Only log first 10 for brevity
-        }),
-        ipAddress: null,
-      });
-    }
-    
-    return { duplicatesRemoved, duplicateInfo };
   }
   
   // External sync methods
@@ -2038,7 +1975,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Admin cleanup method: Remove duplicate orders
-  async cleanupDuplicateOrders(): Promise<{
+  async cleanupDuplicateOrders(userId?: string): Promise<{
     duplicatesFound: number;
     duplicatesRemoved: number;
     ordersKept: number;
@@ -2123,6 +2060,21 @@ export class DatabaseStorage implements IStorage {
         duplicateCount: duplicateOrders.length,
         removedIds: idsToDelete,
         keptId: keptOrder.id
+      });
+    }
+
+    // Create audit log
+    if (totalRemoved > 0 && userId) {
+      await this.createAuditLog({
+        action: 'cleanup_duplicate_orders',
+        userId: userId,
+        entityType: 'orders',
+        changes: JSON.stringify({ 
+          duplicatesRemoved: totalRemoved,
+          ordersKept: duplicateGroupsQuery.length,
+          detailsCount: details.length
+        }),
+        ipAddress: null,
       });
     }
 
