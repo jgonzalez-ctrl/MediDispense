@@ -66,8 +66,6 @@ export default function OrderDetailsModal({
     }
   }, [isOpen, order?.id]);
 
-  if (!isOpen || !order) return null;
-
   // Handle Escape key to close modal
   useEffect(() => {
     const handleEscape = (e: KeyboardEvent) => {
@@ -172,6 +170,8 @@ export default function OrderDetailsModal({
         return <Clock className="h-4 w-4" />;
     }
   };
+
+  if (!isOpen || !order) return null;
 
   return (
     <div 
