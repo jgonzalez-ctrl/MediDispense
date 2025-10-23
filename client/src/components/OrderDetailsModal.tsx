@@ -138,8 +138,13 @@ export default function OrderDetailsModal({
     setEditedFields(prev => ({ ...prev, [field]: value }));
   };
 
-  const getCurrentValue = (field: keyof Order) => {
-    return editedFields[field] !== undefined ? editedFields[field] : order[field];
+  const getCurrentValue = (field: keyof Order): any => {
+    const value = editedFields[field] !== undefined ? editedFields[field] : order[field];
+    // Convert Date objects to string for input fields
+    if (value instanceof Date) {
+      return value.toISOString().split('T')[0];
+    }
+    return value;
   };
 
   const formatDate = (dateString: Date | null) => {
