@@ -90,7 +90,7 @@ function AppContent() {
   
   useEffect(() => {
     const checkMobile = () => {
-      setIsMobileView(window.innerWidth < 768);
+      setIsMobileView(window.innerWidth < 1024);
     };
     checkMobile();
     window.addEventListener('resize', checkMobile);
