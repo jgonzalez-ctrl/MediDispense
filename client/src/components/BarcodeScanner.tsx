@@ -45,7 +45,7 @@ export default function BarcodeScanner({
     setScanResult(null);
     
     try {
-      const isMobile = typeof window !== 'undefined' && window.innerWidth < 1024;
+      const isMobile = typeof window !== 'undefined' && window.innerWidth < 768;
       scannerRef.current = new Html5QrcodeScanner(
         elementId,
         { 
@@ -152,7 +152,7 @@ export default function BarcodeScanner({
             <div 
               id={elementId} 
               className="w-full border rounded-md overflow-hidden"
-              style={{ minHeight: typeof window !== 'undefined' && window.innerWidth < 1024 ? '250px' : '300px' }}
+              style={{ minHeight: typeof window !== 'undefined' && window.innerWidth < 768 ? '250px' : '300px' }}
             />
             
             {isScanning && (
