@@ -1,7 +1,9 @@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { Printer, X, Camera } from "lucide-react";
+import { Printer, X, Camera, Download } from "lucide-react";
 import { format } from "date-fns";
+import html2canvas from "html2canvas";
+import { useToast } from "@/hooks/use-toast";
 
 interface PatientIDCardModalProps {
   isOpen: boolean;
@@ -16,8 +18,49 @@ interface PatientIDCardModalProps {
 }
 
 export default function PatientIDCardModal({ isOpen, onClose, patientData }: PatientIDCardModalProps) {
+  const { toast } = useToast();
+  
   const handlePrint = () => {
     window.print();
+  };
+
+  const handleDownload = async () => {
+    const cardElement = document.getElementById('patient-id-card');
+    if (!cardElement) {
+      toast({
+        title: "Error",
+        description: "ID card element not found",
+        variant: "destructive"
+      });
+      return;
+    }
+
+    try {
+      const canvas = await html2canvas(cardElement, {
+        backgroundColor: '#ffffff',
+        scale: 2, // Higher quality
+        logging: false,
+        useCORS: true
+      });
+      
+      const link = document.createElement('a');
+      const fileName = `ID_Card_${patientData.patientId}_${patientData.firstName}_${patientData.lastName}.png`;
+      link.download = fileName;
+      link.href = canvas.toDataURL('image/png');
+      link.click();
+
+      toast({
+        title: "Success",
+        description: "ID card downloaded successfully"
+      });
+    } catch (error) {
+      console.error('Error downloading ID card:', error);
+      toast({
+        title: "Error",
+        description: "Failed to download ID card",
+        variant: "destructive"
+      });
+    }
   };
 
   const fullName = `${patientData.firstName} ${patientData.lastName}`;
@@ -120,6 +163,14 @@ export default function PatientIDCardModal({ isOpen, onClose, patientData }: Pat
           >
             <X className="w-4 h-4 mr-2" />
             Close
+          </Button>
+          <Button
+            variant="secondary"
+            onClick={handleDownload}
+            data-testid="button-download-id-card"
+          >
+            <Download className="w-4 h-4 mr-2" />
+            Download ID Card
           </Button>
           <Button
             onClick={handlePrint}
