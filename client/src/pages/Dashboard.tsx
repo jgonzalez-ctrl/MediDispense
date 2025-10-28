@@ -26,12 +26,14 @@ import { useAuth } from "@/hooks/useAuth";
 import { hasCapability, canSyncSnowflake } from "@/lib/capabilities";
 import {
   Package, FileText, Clock, CheckCircle, AlertTriangle, AlertCircle,
-  Scan, RefreshCw, Database, Calendar, MoreVertical, Edit, Trash2
+  Scan, RefreshCw, Database, Calendar, MoreVertical, Edit, Trash2, CreditCard
 } from "lucide-react";
 import BarcodeScanner from "@/components/BarcodeScanner";
 import OrderDetailsModal from "@/components/OrderDetailsModal";
 import SimpleNdcEntry from "@/components/SimpleNdcEntry";
 import RoleGuide from "@/components/RoleGuide";
+import PhotoCaptureModal from "@/components/PhotoCaptureModal";
+import PatientIDCardModal from "@/components/PatientIDCardModal";
 // import SearchBar, { SearchFilters } from "@/components/SearchBar"; // Temporarily disabled to test infinite loop
 interface SearchFilters {
   status?: string;
@@ -40,7 +42,7 @@ interface SearchFilters {
 }
 
 import type { ApiOrder } from "@/api";
-import { fetchOrders, scanNDC, dispense, syncSnowflake, fetchNdcStatistics, ORDER_STATUS, updateAppointment, updateComments, updateInsurance, getPatientInjectionStatus } from "@/api";
+import { fetchOrders, scanNDC, dispense, syncSnowflake, fetchNdcStatistics, ORDER_STATUS, updateAppointment, updateComments, updateInsurance, getPatientInjectionStatus, uploadPatientPhoto, issueIdCard } from "@/api";
 
 type Status = ApiOrder['status'];
 
@@ -114,6 +116,11 @@ export default function Dashboard({ medicationFilter, statusFilter }: DashboardP
 
   // Role guide state
   const [isRoleGuideOpen, setIsRoleGuideOpen] = useState(false);
+
+  // Patient ID Card state
+  const [isPhotoCaptureOpen, setIsPhotoCaptureOpen] = useState(false);
+  const [isIdCardModalOpen, setIsIdCardModalOpen] = useState(false);
+  const [idCardOrder, setIdCardOrder] = useState<ApiOrder | null>(null);
 
   const queryClient = useQueryClient();
   const { toast } = useToast();
@@ -568,6 +575,67 @@ export default function Dashboard({ medicationFilter, statusFilter }: DashboardP
     setIsDetailsModalOpen(true);
   };
 
+  // Patient ID Card handlers
+  const handleOpenPrintIdCard = (order: ApiOrder) => {
+    setIdCardOrder(order);
+    
+    // If patient already has a photo, show ID card directly
+    if (order.patientPhoto) {
+      setIsIdCardModalOpen(true);
+    } else {
+      // Otherwise, open photo capture first
+      setIsPhotoCaptureOpen(true);
+    }
+  };
+
+  const handlePhotoCapture = async (photoData: string) => {
+    if (!idCardOrder) return;
+
+    try {
+      await uploadPatientPhoto(idCardOrder.id, photoData);
+      
+      // Refresh orders to get updated photo
+      await queryClient.invalidateQueries({ queryKey: ['orders'] });
+      
+      toast({
+        title: "Photo Uploaded",
+        description: "Patient photo has been saved successfully."
+      });
+
+      // Close photo capture and open ID card modal
+      setIsPhotoCaptureOpen(false);
+      setIsIdCardModalOpen(true);
+    } catch (error: any) {
+      toast({
+        title: "Upload Failed",
+        description: error.message || "Failed to upload patient photo",
+        variant: "destructive"
+      });
+    }
+  };
+
+  const handleCloseIdCardModal = async () => {
+    if (idCardOrder) {
+      try {
+        // Mark ID card as issued
+        await issueIdCard(idCardOrder.id);
+        
+        // Refresh orders
+        await queryClient.invalidateQueries({ queryKey: ['orders'] });
+        
+        toast({
+          title: "ID Card Issued",
+          description: `ID card for ${idCardOrder.firstName} ${idCardOrder.lastName} has been issued.`
+        });
+      } catch (error: any) {
+        console.error("Error issuing ID card:", error);
+      }
+    }
+    
+    setIsIdCardModalOpen(false);
+    setIdCardOrder(null);
+  };
+
   // ---------- STATS ----------
   const stats = {
     totalOrders: orders.length,
@@ -861,7 +929,7 @@ export default function Dashboard({ medicationFilter, statusFilter }: DashboardP
                         <Button variant="outline" size="sm" onClick={() => handleViewDetails(o)}>
                           Details
                         </Button>
-                        {(hasCapability(user?.role, 'setAppointment') || hasCapability(user?.role, 'addComment') || hasCapability(user?.role, 'editInsurance') || hasCapability(user?.role, 'editOrder') || hasCapability(user?.role, 'deleteOrder')) && (
+                        {(hasCapability(user?.role, 'setAppointment') || hasCapability(user?.role, 'addComment') || hasCapability(user?.role, 'editInsurance') || hasCapability(user?.role, 'editOrder') || hasCapability(user?.role, 'deleteOrder') || user?.role === 'care_manager') && (
                           <DropdownMenu>
                             <DropdownMenuTrigger asChild>
                               <Button variant="ghost" size="icon" data-testid={`button-menu-${o.id}`}>
@@ -891,6 +959,12 @@ export default function Dashboard({ medicationFilter, statusFilter }: DashboardP
                                 <DropdownMenuItem onClick={() => handleOpenEditDialog(o)} data-testid={`menu-edit-${o.id}`}>
                                   <Edit className="h-4 w-4 mr-2" />
                                   Edit Order
+                                </DropdownMenuItem>
+                              )}
+                              {(user?.role === 'care_manager' || user?.role === 'admin') && (
+                                <DropdownMenuItem onClick={() => handleOpenPrintIdCard(o)} data-testid={`menu-print-id-${o.id}`}>
+                                  <CreditCard className="h-4 w-4 mr-2" />
+                                  Print ID
                                 </DropdownMenuItem>
                               )}
                               {hasCapability(user?.role, 'deleteOrder') && (
@@ -1192,6 +1266,34 @@ export default function Dashboard({ medicationFilter, statusFilter }: DashboardP
         onClose={() => setIsRoleGuideOpen(false)}
         onComplete={handleRoleGuideComplete} 
       />
+
+      {/* Patient Photo Capture Modal */}
+      {idCardOrder && (
+        <PhotoCaptureModal
+          isOpen={isPhotoCaptureOpen}
+          onClose={() => {
+            setIsPhotoCaptureOpen(false);
+            setIdCardOrder(null);
+          }}
+          onCapture={handlePhotoCapture}
+          patientName={`${idCardOrder.firstName} ${idCardOrder.lastName}`}
+        />
+      )}
+
+      {/* Patient ID Card Modal */}
+      {idCardOrder && (
+        <PatientIDCardModal
+          isOpen={isIdCardModalOpen}
+          onClose={handleCloseIdCardModal}
+          patientData={{
+            patientId: idCardOrder.patientId,
+            firstName: idCardOrder.firstName || '',
+            lastName: idCardOrder.lastName || '',
+            dob: idCardOrder.dob ? new Date(idCardOrder.dob) : null,
+            photo: idCardOrder.patientPhoto || null
+          }}
+        />
+      )}
     </div>
   );
 }

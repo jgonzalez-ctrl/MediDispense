@@ -871,6 +871,69 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Upload patient photo for ID card
+  app.post("/api/orders/:id/patient-photo", requireAuth, requireRole('care_manager', 'admin'), async (req, res) => {
+    try {
+      const { id } = req.params;
+      const { photoData } = req.body;
+      
+      if (!photoData) {
+        return res.status(400).json({ error: "Photo data is required" });
+      }
+
+      // Validate photo data format and size
+      if (typeof photoData !== 'string' || !photoData.startsWith('data:image/')) {
+        return res.status(400).json({ error: "Invalid photo format. Must be a base64 image." });
+      }
+
+      // Limit photo size to 5MB (base64 encoded)
+      const maxSize = 5 * 1024 * 1024; // 5MB
+      if (photoData.length > maxSize) {
+        return res.status(400).json({ error: "Photo size exceeds 5MB limit" });
+      }
+      
+      const order = await storage.updateOrderPatientPhoto(id, photoData);
+      
+      if (!order) {
+        return res.status(404).json({ error: "Order not found" });
+      }
+      
+      // Audit log for patient photo upload
+      await createAuditLog(req, 'upload_patient_photo', 'order', id, {
+        patientId: order.patientId
+      });
+      
+      res.json(order);
+    } catch (error) {
+      console.error("Error uploading patient photo:", error);
+      res.status(500).json({ error: "Failed to upload patient photo" });
+    }
+  });
+
+  // Mark ID card as issued
+  app.post("/api/orders/:id/issue-id-card", requireAuth, requireRole('care_manager', 'admin'), async (req, res) => {
+    try {
+      const { id } = req.params;
+      
+      const order = await storage.markIdCardIssued(id);
+      
+      if (!order) {
+        return res.status(404).json({ error: "Order not found" });
+      }
+      
+      // Audit log for ID card issuance
+      await createAuditLog(req, 'issue_id_card', 'order', id, {
+        patientId: order.patientId,
+        issuedDate: order.idCardIssuedDate
+      });
+      
+      res.json(order);
+    } catch (error) {
+      console.error("Error issuing ID card:", error);
+      res.status(500).json({ error: "Failed to issue ID card" });
+    }
+  });
+
   // General update endpoint for order (allows editing all fields)
   app.patch("/api/orders/:id", requireAuth, async (req, res) => {
     try {

@@ -86,6 +86,8 @@ export const orders = pgTable("orders", {
   preparedBy: varchar("prepared_by").references(() => users.id),
   dispensedBy: varchar("dispensed_by").references(() => users.id),
   ndcAssignedBy: varchar("ndc_assigned_by").references(() => users.id),
+  patientPhoto: text("patient_photo"),
+  idCardIssuedDate: timestamp("id_card_issued_date"),
 });
 
 // Entry method enum for scan logs

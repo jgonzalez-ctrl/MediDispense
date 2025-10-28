@@ -67,6 +67,8 @@ export interface IStorage {
   updateOrderAppointment(id: string, appointmentDate: string | null, userId?: string): Promise<Order | undefined>;
   updateOrderComments(id: string, comments: string, author: string, userId?: string): Promise<Order | undefined>;
   updateOrderInsurance(id: string, insurancePrimary: string | null, insuranceSecondary: string | null): Promise<Order | undefined>;
+  updateOrderPatientPhoto(id: string, photoData: string): Promise<Order | undefined>;
+  markIdCardIssued(id: string): Promise<Order | undefined>;
   updateOrder(id: string, updates: Partial<Order>, userId?: string): Promise<Order | undefined>;
   deleteOrder(id: string): Promise<boolean>;
   getOrderById(id: string): Promise<Order | undefined>;
@@ -582,6 +584,74 @@ export class DatabaseStorage implements IStorage {
         const [updatedOrder] = await db
           .update(orders)
           .set({ insurancePrimary, insuranceSecondary })
+          .where(eq(orders.id, id))
+          .returning();
+        return updatedOrder || undefined;
+      }
+    }
+    
+    return undefined;
+  }
+
+  async updateOrderPatientPhoto(id: string, photoData: string): Promise<Order | undefined> {
+    const [localOrder] = await db.select().from(orders).where(eq(orders.id, id));
+    
+    if (localOrder) {
+      const [updatedOrder] = await db
+        .update(orders)
+        .set({ patientPhoto: photoData })
+        .where(eq(orders.id, id))
+        .returning();
+      return updatedOrder || undefined;
+    }
+    
+    // If order doesn't exist locally but is an external order, create it first
+    if (id.startsWith('sf-')) {
+      const externalOrders = await this.getExternalOrders();
+      const externalOrder = externalOrders.find(order => order.id === id);
+      
+      if (externalOrder) {
+        // Insert the order into local database
+        await db.insert(orders).values(externalOrder).onConflictDoNothing();
+        
+        // Now update with photo
+        const [updatedOrder] = await db
+          .update(orders)
+          .set({ patientPhoto: photoData })
+          .where(eq(orders.id, id))
+          .returning();
+        return updatedOrder || undefined;
+      }
+    }
+    
+    return undefined;
+  }
+
+  async markIdCardIssued(id: string): Promise<Order | undefined> {
+    const [localOrder] = await db.select().from(orders).where(eq(orders.id, id));
+    
+    if (localOrder) {
+      const [updatedOrder] = await db
+        .update(orders)
+        .set({ idCardIssuedDate: new Date() })
+        .where(eq(orders.id, id))
+        .returning();
+      return updatedOrder || undefined;
+    }
+    
+    // If order doesn't exist locally but is an external order, create it first
+    if (id.startsWith('sf-')) {
+      const externalOrders = await this.getExternalOrders();
+      const externalOrder = externalOrders.find(order => order.id === id);
+      
+      if (externalOrder) {
+        // Insert the order into local database
+        await db.insert(orders).values(externalOrder).onConflictDoNothing();
+        
+        // Now mark ID card as issued
+        const [updatedOrder] = await db
+          .update(orders)
+          .set({ idCardIssuedDate: new Date() })
           .where(eq(orders.id, id))
           .returning();
         return updatedOrder || undefined;

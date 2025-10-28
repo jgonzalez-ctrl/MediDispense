@@ -27,6 +27,8 @@ export type ApiOrder = {
   lastVisitDate?: string | null;
   lastVisitBilledName?: string | null;
   lastAppointmentId?: string | null;
+  patientPhoto?: string | null;
+  idCardIssuedDate?: string | null;
 };
 
 // Export shared status values for use in frontend
@@ -202,4 +204,19 @@ export const updateInsurance = (orderId: string, insurancePrimary: string | null
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ insurancePrimary, insuranceSecondary }),
+  });
+
+// Upload patient photo for ID card
+export const uploadPatientPhoto = (orderId: string, photoData: string) =>
+  jfetch<ApiOrder>(`/api/orders/${orderId}/patient-photo`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ photoData }),
+  });
+
+// Mark ID card as issued
+export const issueIdCard = (orderId: string) =>
+  jfetch<ApiOrder>(`/api/orders/${orderId}/issue-id-card`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
   });
