@@ -84,6 +84,18 @@ function AppContent() {
     "--sidebar-width": "20rem",
     "--sidebar-width-icon": "4rem",
   };
+  
+  // Detect if mobile and set sidebar to collapsed by default on mobile
+  const [isMobileView, setIsMobileView] = useState(false);
+  
+  useEffect(() => {
+    const checkMobile = () => {
+      setIsMobileView(window.innerWidth < 768);
+    };
+    checkMobile();
+    window.addEventListener('resize', checkMobile);
+    return () => window.removeEventListener('resize', checkMobile);
+  }, []);
 
   const isLoginPage = location === "/login";
   const isTrainingPage = location === "/training";
@@ -133,7 +145,7 @@ function AppContent() {
 
   return (
     <TooltipProvider>
-      <SidebarProvider style={style as React.CSSProperties}>
+      <SidebarProvider style={style as React.CSSProperties} defaultOpen={!isMobileView}>
         <div className="flex h-screen w-full">
           <AppSidebar />
           <div className="flex flex-col flex-1">
