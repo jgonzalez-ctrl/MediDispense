@@ -680,44 +680,46 @@ export default function Dashboard({ medicationFilter, statusFilter }: DashboardP
             Local management + Snowflake synchronization
           </p>
         </div>
-        <div className="flex gap-2">
-          {user?.role === 'admin' && (
-            <>
+        {!isMobile && (
+          <div className="flex gap-2">
+            {user?.role === 'admin' && (
+              <>
+                <Button
+                  onClick={() => bulkUpdatePendingMutation.mutate()}
+                  variant="outline"
+                  disabled={bulkUpdatePendingMutation.isPending}
+                  className="flex items-center gap-2"
+                  data-testid="button-bulk-update-pending"
+                >
+                  {bulkUpdatePendingMutation.isPending ? <RefreshCw className="h-4 w-4 animate-spin" /> : <CheckCircle className="h-4 w-4" />}
+                  Pending → In Process
+                </Button>
+                <Button
+                  onClick={() => cleanupDuplicatesMutation.mutate()}
+                  variant="outline"
+                  disabled={cleanupDuplicatesMutation.isPending}
+                  className="flex items-center gap-2"
+                  data-testid="button-cleanup-duplicates"
+                >
+                  {cleanupDuplicatesMutation.isPending ? <RefreshCw className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
+                  Remove Duplicates
+                </Button>
+              </>
+            )}
+            {canSyncSnowflake(user?.role) && (
               <Button
-                onClick={() => bulkUpdatePendingMutation.mutate()}
+                onClick={() => syncMutation.mutate()}
                 variant="outline"
-                disabled={bulkUpdatePendingMutation.isPending}
+                disabled={syncMutation.isPending}
                 className="flex items-center gap-2"
-                data-testid="button-bulk-update-pending"
+                data-testid="button-sync-snowflake"
               >
-                {bulkUpdatePendingMutation.isPending ? <RefreshCw className="h-4 w-4 animate-spin" /> : <CheckCircle className="h-4 w-4" />}
-                Pending → In Process
+                {syncMutation.isPending ? <RefreshCw className="h-4 w-4 animate-spin" /> : <Database className="h-4 w-4" />}
+                Synchronize
               </Button>
-              <Button
-                onClick={() => cleanupDuplicatesMutation.mutate()}
-                variant="outline"
-                disabled={cleanupDuplicatesMutation.isPending}
-                className="flex items-center gap-2"
-                data-testid="button-cleanup-duplicates"
-              >
-                {cleanupDuplicatesMutation.isPending ? <RefreshCw className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
-                Remove Duplicates
-              </Button>
-            </>
-          )}
-          {canSyncSnowflake(user?.role) && (
-            <Button
-              onClick={() => syncMutation.mutate()}
-              variant="outline"
-              disabled={syncMutation.isPending}
-              className="flex items-center gap-2"
-              data-testid="button-sync-snowflake"
-            >
-              {syncMutation.isPending ? <RefreshCw className="h-4 w-4 animate-spin" /> : <Database className="h-4 w-4" />}
-              Synchronize
-            </Button>
-          )}
-        </div>
+            )}
+          </div>
+        )}
       </div>
 
       {/* Stats - Hidden on mobile */}
