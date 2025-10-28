@@ -23,6 +23,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { hasCapability, canSyncSnowflake } from "@/lib/capabilities";
 import {
   Package, FileText, Clock, CheckCircle, AlertTriangle, AlertCircle,
@@ -34,6 +35,7 @@ import SimpleNdcEntry from "@/components/SimpleNdcEntry";
 import RoleGuide from "@/components/RoleGuide";
 import PhotoCaptureModal from "@/components/PhotoCaptureModal";
 import PatientIDCardModal from "@/components/PatientIDCardModal";
+import MobileOrderCard from "@/components/MobileOrderCard";
 // import SearchBar, { SearchFilters } from "@/components/SearchBar"; // Temporarily disabled to test infinite loop
 interface SearchFilters {
   status?: string;
@@ -125,6 +127,7 @@ export default function Dashboard({ medicationFilter, statusFilter }: DashboardP
   const queryClient = useQueryClient();
   const { toast } = useToast();
   const { user } = useAuth();
+  const isMobile = useIsMobile();
 
   // Show role guide automatically on first visit
   useEffect(() => {
@@ -809,11 +812,71 @@ export default function Dashboard({ medicationFilter, statusFilter }: DashboardP
         </CardContent>
       </Card>
 
-      {/* Orders List (Table) */}
-      <Card>
-        <CardContent className="p-0">
-          <div className="overflow-x-auto">
-            <table className="w-full border-separate border-spacing-0">
+      {/* Orders List - Desktop Table / Mobile Cards */}
+      {isMobile ? (
+        /* Mobile View - Cards */
+        <div className="space-y-3">
+          {filteredOrders.map((o) => {
+            // Define status colors
+            const statusColors: Record<string, string> = {
+              pending: 'bg-amber-100 text-amber-800 dark:bg-amber-900/20 dark:text-amber-400',
+              in_process: 'bg-blue-100 text-blue-800 dark:bg-blue-900/20 dark:text-blue-400',
+              prepared: 'bg-green-100 text-green-800 dark:bg-green-900/20 dark:text-green-400',
+              dispensed: 'bg-gray-100 text-gray-800 dark:bg-gray-900/20 dark:text-gray-400',
+            };
+
+            const statusBadgeClass = o.status === 'dispensed'
+              ? statusColors[o.status] || ''
+              : o.comments 
+              ? 'bg-red-500 text-white hover:bg-red-600' 
+              : o.appointmentDate 
+              ? 'bg-green-500 text-white hover:bg-green-600' 
+              : statusColors[o.status] || '';
+
+            return (
+              <MobileOrderCard
+                key={o.id}
+                order={o}
+                statusBadgeClass={statusBadgeClass}
+                injectionStatus={injectionStatus}
+                user={user}
+                hasCapability={hasCapability}
+                onNdcCapture={handleNdcCapture}
+                onDispense={handleDispense}
+                onViewDetails={handleViewDetails}
+                onSetAppointment={handleOpenAppointmentDialog}
+                onAddComment={handleOpenCommentDialog}
+                onEditInsurance={handleOpenInsuranceDialog}
+                onEditOrder={handleOpenEditDialog}
+                onPrintId={handleOpenPrintIdCard}
+                onDelete={handleOpenDeleteDialog}
+                getShortMedicationName={getShortMedicationName}
+                getDisplayInsurance={getDisplayInsurance}
+              />
+            );
+          })}
+          {filteredOrders.length === 0 && (
+            <Card>
+              <CardContent className="p-8 text-center">
+                <div className="flex flex-col items-center gap-4">
+                  <Package className="h-12 w-12 text-muted-foreground" />
+                  <div>
+                    <h3 className="text-lg font-semibold">No orders found</h3>
+                    <p className="text-muted-foreground">
+                      Adjust filters or synchronize with Snowflake.
+                    </p>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          )}
+        </div>
+      ) : (
+        /* Desktop View - Table */
+        <Card>
+          <CardContent className="p-0">
+            <div className="overflow-x-auto">
+              <table className="w-full border-separate border-spacing-0">
               <thead className="sticky top-0 bg-background">
                 <tr className="border-b">
                   <th className="text-left p-3">Patient ID</th>
@@ -1001,6 +1064,7 @@ export default function Dashboard({ medicationFilter, statusFilter }: DashboardP
           </div>
         </CardContent>
       </Card>
+      )}
 
       {/* Modals */}
       <BarcodeScanner

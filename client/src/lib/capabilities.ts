@@ -1,4 +1,4 @@
-type UserRole = "front_desk" | "nurse" | "care_manager" | "pharmacy" | "manager" | "admin";
+export type UserRole = "front_desk" | "nurse" | "care_manager" | "pharmacy" | "manager" | "admin";
 
 export const CAPABILITIES = {
   front_desk: {
