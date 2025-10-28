@@ -9,9 +9,18 @@ import { AppSidebar } from "@/components/app-sidebar";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { I18nProvider, useT } from "@/i18n/I18nContext";
 import { LanguageSelector } from "@/components/LanguageSelector";
 import { useAuth } from "@/hooks/useAuth";
+import { ChevronDown, Bell, LogOut, Moon, Sun, Globe } from "lucide-react";
+import { useTheme } from "@/components/ThemeProvider";
 import Dashboard from "@/pages/Dashboard";
 import Inventory from "@/pages/Inventory";
 import Reports from "@/pages/Reports";
@@ -73,6 +82,7 @@ function AppContent() {
   const [location, setLocation] = useLocation();
   const { isAuthenticated, isLoading, logout, user } = useAuth();
   const t = useT();
+  const { theme, setTheme } = useTheme();
   
   // Check for pending training
   const { data: pendingTraining } = useQuery<any>({
@@ -153,37 +163,76 @@ function AppContent() {
               <div className="flex items-center gap-3">
                 <SidebarTrigger data-testid="button-sidebar-toggle" />
                 {user && (
-                  <div className="flex items-center gap-2">
-                    <span className="text-sm text-muted-foreground" data-testid="text-username">
-                      {user.fullName}
-                    </span>
-                    <span className="text-xs px-2 py-0.5 rounded-md bg-muted" data-testid="text-role">
-                      {user.role.replace('_', ' ').toUpperCase()}
-                    </span>
-                  </div>
+                  <>
+                    {isMobileView ? (
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button variant="ghost" className="flex items-center gap-2">
+                            <span className="text-sm font-medium" data-testid="text-username">
+                              {user.fullName}
+                            </span>
+                            <ChevronDown className="h-4 w-4" />
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="start" className="w-56">
+                          <div className="px-2 py-2">
+                            <p className="text-xs text-muted-foreground">Role</p>
+                            <p className="text-sm font-medium" data-testid="text-role">
+                              {user.role.replace('_', ' ').toUpperCase()}
+                            </p>
+                          </div>
+                          <DropdownMenuSeparator />
+                          <DropdownMenuItem onClick={() => setIsNotificationCenterOpen(true)}>
+                            <Bell className="h-4 w-4 mr-2" />
+                            {t("common.notifications")}
+                          </DropdownMenuItem>
+                          <DropdownMenuItem onClick={() => setTheme(theme === "dark" ? "light" : "dark")}>
+                            {theme === "dark" ? <Sun className="h-4 w-4 mr-2" /> : <Moon className="h-4 w-4 mr-2" />}
+                            {theme === "dark" ? "Light Mode" : "Dark Mode"}
+                          </DropdownMenuItem>
+                          <DropdownMenuSeparator />
+                          <DropdownMenuItem onClick={() => logout()}>
+                            <LogOut className="h-4 w-4 mr-2" />
+                            Logout
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    ) : (
+                      <div className="flex items-center gap-2">
+                        <span className="text-sm text-muted-foreground" data-testid="text-username">
+                          {user.fullName}
+                        </span>
+                        <span className="text-xs px-2 py-0.5 rounded-md bg-muted" data-testid="text-role">
+                          {user.role.replace('_', ' ').toUpperCase()}
+                        </span>
+                      </div>
+                    )}
+                  </>
                 )}
               </div>
-              <div className="flex items-center gap-2">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setIsNotificationCenterOpen(true)}
-                  data-testid="button-open-notifications"
-                >
-                  <NotificationBadge />
-                  <span className="ml-2">{t("common.notifications")}</span>
-                </Button>
-                <LanguageSelector />
-                <ThemeToggle />
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => logout()}
-                  data-testid="button-logout"
-                >
-                  Logout
-                </Button>
-              </div>
+              {!isMobileView && (
+                <div className="flex items-center gap-2">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setIsNotificationCenterOpen(true)}
+                    data-testid="button-open-notifications"
+                  >
+                    <NotificationBadge />
+                    <span className="ml-2">{t("common.notifications")}</span>
+                  </Button>
+                  <LanguageSelector />
+                  <ThemeToggle />
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => logout()}
+                    data-testid="button-logout"
+                  >
+                    Logout
+                  </Button>
+                </div>
+              )}
             </header>
             <main className="flex-1 overflow-hidden">
               <ProtectedRouter />
