@@ -35,6 +35,7 @@ interface OrderDetailsModalProps {
 
 const statusColors = {
   pending: "bg-amber-100 text-amber-800 dark:bg-amber-900/20 dark:text-amber-400",
+  in_process: "bg-blue-100 text-blue-800 dark:bg-blue-900/20 dark:text-blue-400",
   scanning: "bg-blue-100 text-blue-800 dark:bg-blue-900/20 dark:text-blue-400",
   prepared: "bg-green-100 text-green-800 dark:bg-green-900/20 dark:text-green-400",
   dispensed: "bg-gray-100 text-gray-800 dark:bg-gray-900/20 dark:text-gray-400",
@@ -85,6 +86,7 @@ export default function OrderDetailsModal({
   // Update order mutation
   const updateOrderMutation = useMutation({
     mutationFn: async (updates: Partial<Order>) => {
+      if (!order) throw new Error('No order selected');
       const res = await apiRequest('PATCH', `/api/orders/${order.id}`, updates);
       return res.json();
     },
@@ -107,16 +109,19 @@ export default function OrderDetailsModal({
   });
 
   const handleScan = () => {
+    if (!order) return;
     console.log('Scan action triggered for order:', order.id);
     onScan?.(order.id);
   };
 
   const handlePrepare = () => {
+    if (!order) return;
     console.log('Prepare action triggered for order:', order.id);
     onPrepare?.(order.id);
   };
 
   const handleDispense = () => {
+    if (!order) return;
     console.log('Dispense action triggered for order:', order.id);
     onDispense?.(order.id);
   };
@@ -137,6 +142,7 @@ export default function OrderDetailsModal({
   };
 
   const getCurrentValue = (field: keyof Order): any => {
+    if (!order) return '';
     const value = editedFields[field] !== undefined ? editedFields[field] : order[field];
     // Convert Date objects to string for input fields
     if (value instanceof Date) {
@@ -175,23 +181,24 @@ export default function OrderDetailsModal({
 
   return (
     <div 
-      className="fixed inset-0 bg-black/80 flex items-center justify-center z-[100] p-4" 
+      className="fixed inset-0 bg-black/80 flex items-center justify-center z-[100] p-2 sm:p-4" 
       data-testid="modal-order-details"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
     >
       <Card 
-        className="w-full max-w-2xl max-h-[90vh] overflow-y-auto"
+        className="w-full max-w-full sm:max-w-2xl max-h-[95vh] sm:max-h-[90vh] overflow-y-auto"
         onClick={(e) => e.stopPropagation()}
         tabIndex={-1}
       >
-        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-          <CardTitle className="text-xl font-semibold flex items-center gap-2">
-            <FileText className="h-5 w-5" />
-            Order Details
+        <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0 pb-2">
+          <CardTitle className="text-lg sm:text-xl font-semibold flex items-center gap-2">
+            <FileText className="h-4 w-4 sm:h-5 sm:w-5" />
+            <span className="hidden sm:inline">Order Details</span>
+            <span className="sm:hidden">Order</span>
           </CardTitle>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1 sm:gap-2">
             {isEditing ? (
               <Button
                 variant="default"
@@ -200,8 +207,8 @@ export default function OrderDetailsModal({
                 disabled={updateOrderMutation.isPending}
                 data-testid="button-save-order"
               >
-                <Save className="h-4 w-4 mr-2" />
-                {updateOrderMutation.isPending ? "Saving..." : "Save"}
+                <Save className="h-4 w-4 sm:mr-2" />
+                <span className="hidden sm:inline">{updateOrderMutation.isPending ? "Saving..." : "Save"}</span>
               </Button>
             ) : (
               <Button
@@ -210,8 +217,8 @@ export default function OrderDetailsModal({
                 onClick={() => setIsEditing(true)}
                 data-testid="button-edit-order"
               >
-                <Edit className="h-4 w-4 mr-2" />
-                Edit
+                <Edit className="h-4 w-4 sm:mr-2" />
+                <span className="hidden sm:inline">Edit</span>
               </Button>
             )}
             <Button

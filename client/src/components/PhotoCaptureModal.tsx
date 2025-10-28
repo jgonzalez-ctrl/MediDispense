@@ -105,15 +105,15 @@ export default function PhotoCaptureModal({ isOpen, onClose, onCapture, patientN
 
   return (
     <Dialog open={isOpen} onOpenChange={handleClose}>
-      <DialogContent className="max-w-2xl" data-testid="dialog-photo-capture">
+      <DialogContent className="max-w-full sm:max-w-2xl p-4 sm:p-6" data-testid="dialog-photo-capture">
         <DialogHeader>
-          <DialogTitle>Take Patient Photo</DialogTitle>
-          <DialogDescription>
+          <DialogTitle className="text-lg sm:text-xl">Take Patient Photo</DialogTitle>
+          <DialogDescription className="text-sm sm:text-base">
             Take a photo of {patientName} for their ID card
           </DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-4">
+        <div className="space-y-3 sm:space-y-4">
           <div className="relative bg-muted rounded-lg overflow-hidden" style={{ aspectRatio: "4/3" }}>
             {!capturedPhoto ? (
               <>
@@ -153,10 +153,11 @@ export default function PhotoCaptureModal({ isOpen, onClose, onCapture, patientN
           </div>
         </div>
 
-        <DialogFooter className="flex gap-2">
+        <DialogFooter className="flex flex-col sm:flex-row gap-2">
           <Button
             variant="outline"
             onClick={handleClose}
+            className="w-full sm:w-auto"
             data-testid="button-cancel-photo"
           >
             <X className="w-4 h-4 mr-2" />
@@ -167,6 +168,7 @@ export default function PhotoCaptureModal({ isOpen, onClose, onCapture, patientN
             <Button
               onClick={capturePhoto}
               disabled={isLoading || !stream}
+              className="w-full sm:w-auto"
               data-testid="button-capture-photo"
             >
               <Camera className="w-4 h-4 mr-2" />
@@ -177,6 +179,7 @@ export default function PhotoCaptureModal({ isOpen, onClose, onCapture, patientN
               <Button
                 variant="outline"
                 onClick={retakePhoto}
+                className="w-full sm:w-auto"
                 data-testid="button-retake-photo"
               >
                 <RotateCcw className="w-4 h-4 mr-2" />
@@ -184,6 +187,7 @@ export default function PhotoCaptureModal({ isOpen, onClose, onCapture, patientN
               </Button>
               <Button
                 onClick={handleConfirm}
+                className="w-full sm:w-auto"
                 data-testid="button-confirm-photo"
               >
                 Use This Photo

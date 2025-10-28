@@ -45,11 +45,12 @@ export default function BarcodeScanner({
     setScanResult(null);
     
     try {
+      const isMobile = typeof window !== 'undefined' && window.innerWidth < 768;
       scannerRef.current = new Html5QrcodeScanner(
         elementId,
         { 
           fps: 10, 
-          qrbox: { width: 250, height: 250 },
+          qrbox: isMobile ? { width: 200, height: 200 } : { width: 250, height: 250 },
           aspectRatio: 1.777778
         },
         false
@@ -123,10 +124,10 @@ export default function BarcodeScanner({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 bg-black/80 flex items-center justify-center z-40" data-testid="modal-barcode-scanner">
-      <Card className="w-full max-w-md mx-4">
-        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-          <CardTitle className="text-lg font-semibold">Escanear Código NDC</CardTitle>
+    <div className="fixed inset-0 bg-black/80 flex items-center justify-center z-40 p-2 sm:p-4" data-testid="modal-barcode-scanner">
+      <Card className="w-full max-w-full sm:max-w-md">
+        <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0 pb-2">
+          <CardTitle className="text-base sm:text-lg font-semibold">Scan NDC Code</CardTitle>
           <Button
             variant="ghost"
             size="icon"
@@ -137,11 +138,11 @@ export default function BarcodeScanner({
           </Button>
         </CardHeader>
         
-        <CardContent className="space-y-4">
+        <CardContent className="space-y-3 sm:space-y-4">
           {expectedNdc && (
-            <div className="p-3 bg-muted rounded-md">
-              <p className="text-sm text-muted-foreground">NDC Esperado:</p>
-              <p className="font-mono text-sm font-medium" data-testid="text-expected-ndc">
+            <div className="p-2 sm:p-3 bg-muted rounded-md">
+              <p className="text-xs sm:text-sm text-muted-foreground">Expected NDC:</p>
+              <p className="font-mono text-xs sm:text-sm font-medium" data-testid="text-expected-ndc">
                 {expectedNdc}
               </p>
             </div>
@@ -151,26 +152,26 @@ export default function BarcodeScanner({
             <div 
               id={elementId} 
               className="w-full border rounded-md overflow-hidden"
-              style={{ minHeight: '300px' }}
+              style={{ minHeight: typeof window !== 'undefined' && window.innerWidth < 768 ? '250px' : '300px' }}
             />
             
             {isScanning && (
               <div className="absolute inset-0 flex items-center justify-center bg-black/20">
-                <div className="border-2 border-white border-dashed w-48 h-48 rounded-md animate-pulse" />
+                <div className="border-2 border-white border-dashed w-40 h-40 sm:w-48 sm:h-48 rounded-md animate-pulse" />
               </div>
             )}
           </div>
 
           {lastScannedCode && (
-            <div className="flex items-center gap-2 p-3 rounded-md border">
+            <div className="flex items-center gap-2 p-2 sm:p-3 rounded-md border">
               {scanResult === 'success' ? (
-                <CheckCircle className="h-5 w-5 text-green-600" />
+                <CheckCircle className="h-4 w-4 sm:h-5 sm:w-5 text-green-600" />
               ) : (
-                <XCircle className="h-5 w-5 text-red-600" />
+                <XCircle className="h-4 w-4 sm:h-5 sm:w-5 text-red-600" />
               )}
-              <div className="flex-1">
-                <p className="text-sm text-muted-foreground">Código Escaneado:</p>
-                <p className="font-mono text-sm" data-testid="text-scanned-code">
+              <div className="flex-1 min-w-0">
+                <p className="text-xs sm:text-sm text-muted-foreground">Scanned Code:</p>
+                <p className="font-mono text-xs sm:text-sm truncate" data-testid="text-scanned-code">
                   {lastScannedCode}
                 </p>
               </div>
@@ -178,34 +179,34 @@ export default function BarcodeScanner({
                 variant={scanResult === 'success' ? 'default' : 'destructive'}
                 data-testid="status-scan-result"
               >
-                {scanResult === 'success' ? 'Válido' : 'Inválido'}
+                {scanResult === 'success' ? 'Valid' : 'Invalid'}
               </Badge>
             </div>
           )}
 
-          <div className="flex gap-2">
+          <div className="flex flex-col sm:flex-row gap-2">
             <Button
               variant="outline"
               onClick={handleRetry}
-              className="flex-1"
+              className="w-full sm:flex-1"
               data-testid="button-retry-scan"
             >
               <RotateCcw className="h-4 w-4 mr-2" />
-              Reintentar
+              Retry
             </Button>
             
             <Button
               variant="secondary"
               onClick={handleClose}
-              className="flex-1"
+              className="w-full sm:flex-1"
               data-testid="button-cancel-scan"
             >
-              Cancelar
+              Cancel
             </Button>
           </div>
 
-          <div className="text-xs text-muted-foreground text-center">
-            Posiciona el código NDC dentro del área de escaneo. El escaneo es automático.
+          <div className="text-xs sm:text-sm text-muted-foreground text-center">
+            Position the NDC code within the scanning area. Scanning is automatic.
           </div>
         </CardContent>
       </Card>

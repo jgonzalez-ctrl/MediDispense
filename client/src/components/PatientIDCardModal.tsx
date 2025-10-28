@@ -70,44 +70,39 @@ export default function PatientIDCardModal({ isOpen, onClose, patientData }: Pat
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="max-w-4xl print:max-w-none print:shadow-none" data-testid="dialog-patient-id-card">
+      <DialogContent className="max-w-full sm:max-w-4xl p-3 sm:p-6 print:max-w-none print:shadow-none" data-testid="dialog-patient-id-card">
         <DialogHeader className="print:hidden">
-          <DialogTitle>Patient ID Card Preview</DialogTitle>
+          <DialogTitle className="text-lg sm:text-xl">Patient ID Card Preview</DialogTitle>
         </DialogHeader>
 
         {/* ID Card Design - Based on BLISSHealth template */}
         <div className="print:p-0">
           <div
             id="patient-id-card"
-            className="bg-white mx-auto rounded-2xl overflow-hidden shadow-lg print:shadow-none"
+            className="bg-white mx-auto rounded-2xl overflow-hidden shadow-lg print:shadow-none w-full max-w-[640px]"
             style={{
-              width: "640px",
               aspectRatio: "16/10",
               fontFamily: "Arial, sans-serif"
             }}
           >
             {/* Header with logo */}
-            <div className="bg-[#3a6d8c] h-20 flex items-center justify-center px-6">
-              <div className="bg-white px-8 py-2 rounded">
+            <div className="bg-[#3a6d8c] h-16 sm:h-20 flex items-center justify-center px-4 sm:px-6">
+              <div className="bg-white px-4 sm:px-8 py-1 sm:py-2 rounded">
                 <img 
                   src={blissHealthLogo} 
                   alt="BLISSHealth Logo" 
-                  className="h-12"
+                  className="h-8 sm:h-12"
                   crossOrigin="anonymous"
                 />
               </div>
             </div>
 
             {/* Card Body */}
-            <div className="flex p-6 gap-6">
+            <div className="flex flex-col sm:flex-row p-4 sm:p-6 gap-4 sm:gap-6">
               {/* Photo Section */}
-              <div className="flex-shrink-0">
+              <div className="flex-shrink-0 mx-auto sm:mx-0">
                 <div
-                  className="rounded-2xl overflow-hidden bg-gray-200"
-                  style={{
-                    width: "220px",
-                    height: "220px"
-                  }}
+                  className="rounded-2xl overflow-hidden bg-gray-200 w-40 h-40 sm:w-[220px] sm:h-[220px]"
                 >
                   {patientData.photo ? (
                     <img
@@ -124,29 +119,29 @@ export default function PatientIDCardModal({ isOpen, onClose, patientData }: Pat
               </div>
 
               {/* Information Section */}
-              <div className="flex-1 flex flex-col justify-center space-y-2">
-                <h2 className="text-5xl font-bold text-black leading-tight mb-2">
+              <div className="flex-1 flex flex-col justify-center space-y-1 sm:space-y-2 text-center sm:text-left">
+                <h2 className="text-2xl sm:text-5xl font-bold text-black leading-tight mb-1 sm:mb-2">
                   {fullName}
                 </h2>
 
-                <div className="space-y-1.5 text-2xl">
-                  <div className="flex items-baseline gap-2">
+                <div className="space-y-1 sm:space-y-1.5 text-base sm:text-2xl">
+                  <div className="flex flex-col sm:flex-row sm:items-baseline gap-1 sm:gap-2">
                     <span className="font-semibold text-black">Patient ID</span>
-                    <span className="text-black ml-2">{patientData.patientId}</span>
+                    <span className="text-black sm:ml-2">{patientData.patientId}</span>
                   </div>
 
-                  <div className="flex items-baseline gap-2">
+                  <div className="flex flex-col sm:flex-row sm:items-baseline gap-1 sm:gap-2">
                     <span className="font-semibold text-black">Date of Birth</span>
-                    <span className="text-black ml-2">{dobFormatted}</span>
+                    <span className="text-black sm:ml-2">{dobFormatted}</span>
                   </div>
 
-                  <div className="mt-4 text-2xl text-black font-semibold">
+                  <div className="mt-2 sm:mt-4 text-lg sm:text-2xl text-black font-semibold">
                     BLISSHealth Program
                   </div>
 
-                  <div className="flex items-baseline gap-2 mt-2">
-                    <span className="font-bold text-black text-xl">ISSUED</span>
-                    <span className="text-black ml-2">{issuedDate}</span>
+                  <div className="flex flex-col sm:flex-row sm:items-baseline gap-1 sm:gap-2 mt-1 sm:mt-2">
+                    <span className="font-bold text-black text-base sm:text-xl">ISSUED</span>
+                    <span className="text-black sm:ml-2">{issuedDate}</span>
                   </div>
                 </div>
               </div>
@@ -154,10 +149,11 @@ export default function PatientIDCardModal({ isOpen, onClose, patientData }: Pat
           </div>
         </div>
 
-        <DialogFooter className="print:hidden flex gap-2">
+        <DialogFooter className="print:hidden flex flex-col sm:flex-row gap-2">
           <Button
             variant="outline"
             onClick={onClose}
+            className="w-full sm:w-auto"
             data-testid="button-close-id-card"
           >
             <X className="w-4 h-4 mr-2" />
@@ -166,6 +162,7 @@ export default function PatientIDCardModal({ isOpen, onClose, patientData }: Pat
           <Button
             variant="secondary"
             onClick={handleDownload}
+            className="w-full sm:w-auto"
             data-testid="button-download-id-card"
           >
             <Download className="w-4 h-4 mr-2" />
@@ -173,6 +170,7 @@ export default function PatientIDCardModal({ isOpen, onClose, patientData }: Pat
           </Button>
           <Button
             onClick={handlePrint}
+            className="w-full sm:w-auto"
             data-testid="button-print-id-card"
           >
             <Printer className="w-4 h-4 mr-2" />

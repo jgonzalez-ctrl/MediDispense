@@ -47,8 +47,15 @@ The system includes automatic label printing for DYMO LabelWriter 450 Turbo prin
 ### Design System and Styling
 The UI implements a healthcare-focused design system using Tailwind CSS with custom CSS variables for theming. The design follows Material Design principles adapted for medical environments, emphasizing clarity, efficiency, and accessibility. Color schemes are specifically chosen for medical contexts with semantic color coding for order statuses, alerts, and actions. Typography uses Inter font for optimal readability of medical data and NDC codes.
 
+### Progressive Web App (PWA) and Mobile Responsiveness
+The application is implemented as a Progressive Web App with full offline capabilities and mobile-responsive design. The PWA manifest (client/public/manifest.json) defines app metadata, icons (192x192 and 512x512 maskable), and display preferences for mobile installation. A service worker (client/public/service-worker.js) enables offline caching of static assets including HTML, CSS, JavaScript, and fonts. The service worker implements a cache-first strategy for performance while falling back to network for dynamic content.
+
+**Mobile-Responsive UI**: The application features adaptive layouts optimized for mobile devices with a 768px breakpoint (managed via useIsMobile hook). On mobile screens, the Dashboard switches from table view to a card-based layout using the MobileOrderCard component, maintaining full feature parity with desktop views. All modals (OrderDetailsModal, PhotoCaptureModal, PatientIDCardModal, BarcodeScanner) are optimized for mobile with responsive sizing, stacked button layouts, and adjusted typography. The barcode scanner adjusts scan box size and camera resolution based on screen width for optimal mobile performance.
+
+**Installation and Offline Support**: Users can install PharmDispense as a standalone mobile app on iOS and Android devices via browser installation prompts. Once installed, the app functions offline for cached pages and displays a custom app icon on the home screen. PWA meta tags in index.html enable mobile web app capabilities including theme color (#3a6d8c), viewport configuration, and Apple-specific meta tags for iOS installation.
+
 ### Development and Build Configuration
-The project uses Vite for fast development builds and hot module replacement. TypeScript configuration supports path mapping for clean imports and includes shared type definitions between frontend and backend. The build process uses esbuild for production optimization and includes development-specific tooling for Replit environment integration.
+The project uses Vite for fast development builds and hot module replacement. TypeScript configuration supports path mapping for clean imports and includes shared type definitions between frontend and backend. The build process uses esbuild for production optimization and includes development-specific tooling for Replit environment integration. Service worker registration occurs automatically in production mode via registerSW.ts.
 
 ## External Dependencies
 
