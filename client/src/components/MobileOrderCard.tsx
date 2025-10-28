@@ -56,42 +56,44 @@ export default function MobileOrderCard({
   );
 
   return (
-    <Card className="hover-elevate">
-      <CardContent className="p-4">
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex-1 min-w-0">
-            <h3 className="font-bold text-lg truncate">
+    <Card className="hover-elevate w-full">
+      <CardContent className="p-3">
+        <div className="flex items-center gap-2 w-full">
+          <div className="flex-1 min-w-0 overflow-hidden">
+            <h3 className="font-bold text-base truncate">
               {getShortMedicationName(order.vaccineName)}
             </h3>
-            <p className="text-base font-semibold text-muted-foreground">
+            <p className="text-sm text-muted-foreground truncate">
               {order.patientId}
             </p>
           </div>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon" data-testid={`button-menu-mobile-${order.id}`}>
-                <MoreVertical className="h-5 w-5" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              {hasCapability(user?.role, 'addNdc') && (
-                <DropdownMenuItem onClick={() => onNdcCapture(order)}>
-                  <CheckCircle className="h-4 w-4 mr-2" />
-                  Confirm
+          <div className="flex-shrink-0">
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="icon" className="h-8 w-8" data-testid={`button-menu-mobile-${order.id}`}>
+                  <MoreVertical className="h-4 w-4" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                {hasCapability(user?.role, 'addNdc') && (
+                  <DropdownMenuItem onClick={() => onNdcCapture(order)}>
+                    <CheckCircle className="h-4 w-4 mr-2" />
+                    Confirm
+                  </DropdownMenuItem>
+                )}
+                {hasCapability(user?.role, 'dispense') && (
+                  <DropdownMenuItem onClick={() => onDispense(order)}>
+                    <Package className="h-4 w-4 mr-2" />
+                    Dispense
+                  </DropdownMenuItem>
+                )}
+                <DropdownMenuItem onClick={() => onViewDetails(order)}>
+                  <FileText className="h-4 w-4 mr-2" />
+                  Details
                 </DropdownMenuItem>
-              )}
-              {hasCapability(user?.role, 'dispense') && (
-                <DropdownMenuItem onClick={() => onDispense(order)}>
-                  <Package className="h-4 w-4 mr-2" />
-                  Dispense
-                </DropdownMenuItem>
-              )}
-              <DropdownMenuItem onClick={() => onViewDetails(order)}>
-                <FileText className="h-4 w-4 mr-2" />
-                Details
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
         </div>
       </CardContent>
     </Card>
