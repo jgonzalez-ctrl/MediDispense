@@ -4,6 +4,7 @@ import { Printer, X, Camera, Download } from "lucide-react";
 import { format } from "date-fns";
 import html2canvas from "html2canvas";
 import { useToast } from "@/hooks/use-toast";
+import blissHealthLogo from "@assets/Web-RGB-New-Logo-BLISSHealth-Logo-B-Corp_1761678977724.png";
 
 interface PatientIDCardModalProps {
   isOpen: boolean;
@@ -87,15 +88,13 @@ export default function PatientIDCardModal({ isOpen, onClose, patientData }: Pat
           >
             {/* Header with logo */}
             <div className="bg-[#3a6d8c] h-20 flex items-center justify-center px-6">
-              <div className="bg-white px-12 py-3 rounded">
-                <div className="flex items-center gap-2">
-                  {/* Logo placeholder - you can replace with actual BLISSHealth logo */}
-                  <div className="w-10 h-10 rounded-full bg-gradient-to-br from-blue-300 via-purple-300 to-green-300"></div>
-                  <h1 className="text-3xl font-bold text-[#4a4a4a]">
-                    <span className="text-black font-bold">BLISS</span>
-                    <span className="font-normal text-gray-600">Health</span>
-                  </h1>
-                </div>
+              <div className="bg-white px-8 py-2 rounded">
+                <img 
+                  src={blissHealthLogo} 
+                  alt="BLISSHealth Logo" 
+                  className="h-12"
+                  crossOrigin="anonymous"
+                />
               </div>
             </div>
 
