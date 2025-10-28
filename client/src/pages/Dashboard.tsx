@@ -720,97 +720,101 @@ export default function Dashboard({ medicationFilter, statusFilter }: DashboardP
         </div>
       </div>
 
-      {/* Stats */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-6">
-        <StatCard title="Total Orders" value={stats.totalOrders} icon={FileText} color="text-blue-600" bgColor="bg-blue-100 dark:bg-blue-900/20" />
-        <StatCard title="Pending" value={stats.pending} icon={Clock} color="text-amber-600" bgColor="bg-amber-100 dark:bg-amber-900/20" />
-        <StatCard title="In Process" value={stats.inProcess} icon={Package} color="text-cyan-600" bgColor="bg-cyan-100 dark:bg-cyan-900/20" />
-        <StatCard title="Dispensed" value={stats.dispensed} icon={CheckCircle} color="text-green-600" bgColor="bg-green-100 dark:bg-green-900/20" />
-        <StatCard 
-          title="NDC Assigned" 
-          value={ndcStats ? `${ndcStats.medicationsWithNdc}/${ndcStats.totalMedications}` : "0/0"}
-          subtitle={ndcStats ? `${ndcStats.percentageAssigned}% assigned` : "0% assigned"}
-          icon={Database}
-          color="text-purple-600" 
-          bgColor="bg-purple-100 dark:bg-purple-900/20"
-          data-testid="stat-ndc-assigned"
-        />
-      </div>
+      {/* Stats - Hidden on mobile */}
+      {!isMobile && (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-6">
+          <StatCard title="Total Orders" value={stats.totalOrders} icon={FileText} color="text-blue-600" bgColor="bg-blue-100 dark:bg-blue-900/20" />
+          <StatCard title="Pending" value={stats.pending} icon={Clock} color="text-amber-600" bgColor="bg-amber-100 dark:bg-amber-900/20" />
+          <StatCard title="In Process" value={stats.inProcess} icon={Package} color="text-cyan-600" bgColor="bg-cyan-100 dark:bg-cyan-900/20" />
+          <StatCard title="Dispensed" value={stats.dispensed} icon={CheckCircle} color="text-green-600" bgColor="bg-green-100 dark:bg-green-900/20" />
+          <StatCard 
+            title="NDC Assigned" 
+            value={ndcStats ? `${ndcStats.medicationsWithNdc}/${ndcStats.totalMedications}` : "0/0"}
+            subtitle={ndcStats ? `${ndcStats.percentageAssigned}% assigned` : "0% assigned"}
+            icon={Database}
+            color="text-purple-600" 
+            bgColor="bg-purple-100 dark:bg-purple-900/20"
+            data-testid="stat-ndc-assigned"
+          />
+        </div>
+      )}
 
-      {/* Filters */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <FileText className="h-5 w-5" />
-            Orders
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          {/* Search and Date Filters */}
-          <div className="flex flex-col sm:flex-row gap-4">
-            <div className="flex-1">
-              <label htmlFor="search-input" className="block text-sm font-medium mb-2">
-                Search Orders
-              </label>
-              <input
-                id="search-input"
-                type="text"
-                placeholder="Search by Patient ID, NDC, or Medication..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full px-3 py-2 border border-input rounded-md bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
-                data-testid="input-search-orders"
-              />
+      {/* Filters - Hidden on mobile */}
+      {!isMobile && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <FileText className="h-5 w-5" />
+              Orders
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            {/* Search and Date Filters */}
+            <div className="flex flex-col sm:flex-row gap-4">
+              <div className="flex-1">
+                <label htmlFor="search-input" className="block text-sm font-medium mb-2">
+                  Search Orders
+                </label>
+                <input
+                  id="search-input"
+                  type="text"
+                  placeholder="Search by Patient ID, NDC, or Medication..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="w-full px-3 py-2 border border-input rounded-md bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+                  data-testid="input-search-orders"
+                />
+              </div>
+              <div className="sm:w-48">
+                <label htmlFor="date-filter" className="block text-sm font-medium mb-2">
+                  Filter by Period
+                </label>
+                <Select value={dateFilter} onValueChange={setDateFilter}>
+                  <SelectTrigger id="date-filter" data-testid="select-date-filter">
+                    <Calendar className="h-4 w-4 mr-2" />
+                    <SelectValue placeholder="Select period" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All dates</SelectItem>
+                    <SelectItem value="today">Today</SelectItem>
+                    <SelectItem value="week">Last week</SelectItem>
+                    <SelectItem value="month">Last month</SelectItem>
+                    <SelectItem value="3months">Last 3 months</SelectItem>
+                    <SelectItem value="6months">Last 6 months</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="sm:w-48">
+                <label htmlFor="insurance-filter" className="block text-sm font-medium mb-2">
+                  Insurance Type
+                </label>
+                <Select value={insuranceFilter} onValueChange={setInsuranceFilter}>
+                  <SelectTrigger id="insurance-filter" data-testid="select-insurance-filter">
+                    <Package className="h-4 w-4 mr-2" />
+                    <SelectValue placeholder="All types" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All types</SelectItem>
+                    <SelectItem value="has_insurance">Has Insurance</SelectItem>
+                    <SelectItem value="no_insurance">No Insurance</SelectItem>
+                    <SelectItem value="sliding_fee">Sliding Fee Schedule</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
             </div>
-            <div className="sm:w-48">
-              <label htmlFor="date-filter" className="block text-sm font-medium mb-2">
-                Filter by Period
-              </label>
-              <Select value={dateFilter} onValueChange={setDateFilter}>
-                <SelectTrigger id="date-filter" data-testid="select-date-filter">
-                  <Calendar className="h-4 w-4 mr-2" />
-                  <SelectValue placeholder="Select period" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All dates</SelectItem>
-                  <SelectItem value="today">Today</SelectItem>
-                  <SelectItem value="week">Last week</SelectItem>
-                  <SelectItem value="month">Last month</SelectItem>
-                  <SelectItem value="3months">Last 3 months</SelectItem>
-                  <SelectItem value="6months">Last 6 months</SelectItem>
-                </SelectContent>
-              </Select>
+            <div className="flex items-center justify-between">
+              <p className="text-sm text-muted-foreground">
+                Showing {filteredOrders.length} of {orders.length} orders
+              </p>
+              <div className="flex gap-2">
+                <Badge variant="secondary">PENDING: {filteredOrders.filter(o => o.status === ORDER_STATUS.PENDING).length}</Badge>
+                <Badge variant="secondary">IN_PROCESS: {filteredOrders.filter(o => o.status === ORDER_STATUS.IN_PROCESS).length}</Badge>
+                <Badge variant="secondary">DISPENSED: {filteredOrders.filter(o => o.status === ORDER_STATUS.DISPENSED).length}</Badge>
+              </div>
             </div>
-            <div className="sm:w-48">
-              <label htmlFor="insurance-filter" className="block text-sm font-medium mb-2">
-                Insurance Type
-              </label>
-              <Select value={insuranceFilter} onValueChange={setInsuranceFilter}>
-                <SelectTrigger id="insurance-filter" data-testid="select-insurance-filter">
-                  <Package className="h-4 w-4 mr-2" />
-                  <SelectValue placeholder="All types" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All types</SelectItem>
-                  <SelectItem value="has_insurance">Has Insurance</SelectItem>
-                  <SelectItem value="no_insurance">No Insurance</SelectItem>
-                  <SelectItem value="sliding_fee">Sliding Fee Schedule</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
-          <div className="flex items-center justify-between">
-            <p className="text-sm text-muted-foreground">
-              Showing {filteredOrders.length} of {orders.length} orders
-            </p>
-            <div className="flex gap-2">
-              <Badge variant="secondary">PENDING: {filteredOrders.filter(o => o.status === ORDER_STATUS.PENDING).length}</Badge>
-              <Badge variant="secondary">IN_PROCESS: {filteredOrders.filter(o => o.status === ORDER_STATUS.IN_PROCESS).length}</Badge>
-              <Badge variant="secondary">DISPENSED: {filteredOrders.filter(o => o.status === ORDER_STATUS.DISPENSED).length}</Badge>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
+          </CardContent>
+        </Card>
+      )}
 
       {/* Orders List - Desktop Table / Mobile Cards */}
       {isMobile ? (
