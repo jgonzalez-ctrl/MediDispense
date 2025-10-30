@@ -82,8 +82,7 @@ function AppContent() {
   const [location, setLocation] = useLocation();
   const { isAuthenticated, isLoading, logout, user } = useAuth();
   const t = useT();
-  const themeContext = useTheme();
-  const { theme, setTheme } = themeContext;
+  const { theme, setTheme } = useTheme();
   
   // Check for pending training
   const { data: pendingTraining } = useQuery<any>({
