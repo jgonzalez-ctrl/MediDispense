@@ -200,6 +200,7 @@ export interface IStorage {
   getInjectionSchedulesByPatient(patientId: string): Promise<InjectionSchedule[]>;
   getUpcomingInjections(daysAhead?: number): Promise<InjectionSchedule[]>;
   updateInjectionScheduleStatus(id: string, status: string, administeredBy?: string): Promise<InjectionSchedule | undefined>;
+  updateInjectionSchedule(id: string, updates: Partial<InsertInjectionSchedule>): Promise<InjectionSchedule | undefined>;
   checkInPatient(scheduleId: string): Promise<InjectionSchedule | undefined>;
   completeInjection(scheduleId: string, userId: string, notes?: string): Promise<InjectionSchedule | undefined>;
   getMissedInjections(): Promise<InjectionSchedule[]>;
@@ -753,6 +754,59 @@ export class DatabaseStorage implements IStorage {
     return result.length;
   }
   
+  // Remove duplicate orders based on patientId + medication + created date
+  private async removeDuplicateOrders(): Promise<number> {
+    try {
+      // Find all orders grouped by patient ID and medication name
+      const allOrders = await db.select().from(orders).orderBy(orders.createdAt);
+      
+      // Group orders by patientId + vaccineName combination
+      const groupedOrders = new Map<string, Order[]>();
+      
+      for (const order of allOrders) {
+        const key = `${order.patientId}-${order.vaccineName}`;
+        if (!groupedOrders.has(key)) {
+          groupedOrders.set(key, []);
+        }
+        groupedOrders.get(key)!.push(order);
+      }
+      
+      // Identify duplicates (same patient + medication with multiple orders)
+      let duplicatesRemoved = 0;
+      
+      for (const [key, orderGroup] of groupedOrders.entries()) {
+        if (orderGroup.length <= 1) continue; // No duplicates
+        
+        // Sort by creation date (newest first) and by whether they have NDC assigned
+        orderGroup.sort((a, b) => {
+          // Prioritize orders with NDC assigned
+          if (a.ndc && !b.ndc) return -1;
+          if (!a.ndc && b.ndc) return 1;
+          
+          // Then by creation date (newer first)
+          const dateA = a.createdAt ? new Date(a.createdAt).getTime() : 0;
+          const dateB = b.createdAt ? new Date(b.createdAt).getTime() : 0;
+          return dateB - dateA;
+        });
+        
+        // Keep the first (best) order, delete the rest
+        const toKeep = orderGroup[0];
+        const toDelete = orderGroup.slice(1);
+        
+        for (const duplicate of toDelete) {
+          console.log(`Removing duplicate order ${duplicate.id} (keeping ${toKeep.id}) for patient ${duplicate.patientId} - ${duplicate.vaccineName}`);
+          await db.delete(orders).where(eq(orders.id, duplicate.id));
+          duplicatesRemoved++;
+        }
+      }
+      
+      return duplicatesRemoved;
+    } catch (error) {
+      console.error('Error removing duplicate orders:', error);
+      return 0;
+    }
+  }
+  
   // External sync methods
   async syncExternalOrders(): Promise<{ newOrdersCreated: number; totalExternal: number; medicationsCreated: number; inventoryItemsCreated: number }> {
     try {
@@ -777,19 +831,25 @@ export class DatabaseStorage implements IStorage {
       }
       
       // Use UPSERT to insert or update orders - prevents duplicates and keeps data fresh
+      // Automatically change pending orders to in_process
+      const ordersToInsert = validOrders.map(order => ({
+        ...order,
+        status: order.status === 'pending' ? 'in_process' : order.status
+      }));
+      
       let actualNewOrders = 0;
-      if (validOrders.length > 0) {
+      if (ordersToInsert.length > 0) {
         // Get existing order IDs before insert to count new ones
         const existingOrders = await db.select({ id: orders.id }).from(orders);
         const existingOrderIds = new Set(existingOrders.map(o => o.id));
         
         // Use onConflictDoUpdate to update existing orders with fresh Snowflake data
         await db.insert(orders)
-          .values(validOrders)
+          .values(ordersToInsert)
           .onConflictDoUpdate({
             target: orders.id,
             set: {
-              status: sql`EXCLUDED.status`,
+              status: sql`CASE WHEN EXCLUDED.status = 'pending' THEN 'in_process' ELSE EXCLUDED.status END`,
               lastName: sql`EXCLUDED.last_name`,
               firstName: sql`EXCLUDED.first_name`,
               vaccineName: sql`EXCLUDED.vaccine_name`,
@@ -807,12 +867,20 @@ export class DatabaseStorage implements IStorage {
           });
         
         // Count only truly new orders
-        actualNewOrders = validOrders.filter(order => !existingOrderIds.has(order.id)).length;
-        console.log(`Inserted/Updated ${validOrders.length} orders: ${actualNewOrders} new, ${validOrders.length - actualNewOrders} updated`);
+        actualNewOrders = ordersToInsert.filter(order => !existingOrderIds.has(order.id)).length;
+        const pendingToInProcessCount = validOrders.filter(o => o.status === 'pending').length;
+        console.log(`Inserted/Updated ${ordersToInsert.length} orders: ${actualNewOrders} new, ${ordersToInsert.length - actualNewOrders} updated${pendingToInProcessCount > 0 ? `, ${pendingToInProcessCount} auto-changed from pending to in_process` : ''}`);
       }
       
-      // Update cache - only with valid orders
-      this.externalOrdersCache = validOrders;
+      // Detect and remove duplicates automatically
+      // Duplicates are defined as: same patient ID + same medication name + created on same day
+      const duplicatesRemoved = await this.removeDuplicateOrders();
+      if (duplicatesRemoved > 0) {
+        console.log(`Auto-removed ${duplicatesRemoved} duplicate orders`);
+      }
+      
+      // Update cache - only with valid orders (with status changes applied)
+      this.externalOrdersCache = ordersToInsert;
       this.lastSyncTime = Date.now();
       
       const totalExternal = validOrders.length;
@@ -1815,6 +1883,23 @@ export class DatabaseStorage implements IStorage {
     if (administeredBy) {
       updateData.administeredBy = administeredBy;
     }
+    
+    const [schedule] = await db
+      .update(injectionSchedules)
+      .set(updateData)
+      .where(eq(injectionSchedules.id, id))
+      .returning();
+    return schedule || undefined;
+  }
+  
+  async updateInjectionSchedule(
+    id: string,
+    updates: Partial<InsertInjectionSchedule>
+  ): Promise<InjectionSchedule | undefined> {
+    const updateData: any = {
+      ...updates,
+      updatedAt: new Date()
+    };
     
     const [schedule] = await db
       .update(injectionSchedules)

@@ -16,7 +16,7 @@ import {
   type User
 } from "@shared/schema";
 import { z } from "zod";
-import { requireAuth, requireRole, requireCapability, CAPABILITIES } from "./auth-middleware";
+import { requireAuth, requireRole, requireCapability, requireApiKey, CAPABILITIES } from "./auth-middleware";
 
 // Auth schemas
 const loginSchema = z.object({
@@ -1324,7 +1324,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Sync external orders from Snowflake to local database
+  // Sync external orders from Snowflake to local database (user authenticated)
   app.post("/api/sync/external", requireAuth, async (req, res) => {
     try {
       const result = await storage.syncExternalOrders();
@@ -1336,6 +1336,29 @@ export async function registerRoutes(app: Express): Promise<Server> {
         medicationsCreated: result.medicationsCreated,
         inventoryItemsCreated: result.inventoryItemsCreated
       });
+      
+      res.json({
+        success: true,
+        newOrdersCreated: result.newOrdersCreated,
+        totalExternal: result.totalExternal,
+        medicationsCreated: result.medicationsCreated,
+        inventoryItemsCreated: result.inventoryItemsCreated,
+        message: `Synchronized: ${result.newOrdersCreated} new orders saved to local database, ${result.totalExternal} total orders, ${result.medicationsCreated} medications, ${result.inventoryItemsCreated} inventory items`
+      });
+    } catch (error) {
+      console.error("Error syncing external orders:", error);
+      res.status(500).json({ 
+        success: false,
+        error: "Failed to sync external orders",
+        details: error instanceof Error ? error.message : "Unknown error"
+      });
+    }
+  });
+  
+  // Sync endpoint for Snowflake integration (API key authenticated)
+  app.post("/api/orders/sync", requireApiKey, async (req, res) => {
+    try {
+      const result = await storage.syncExternalOrders();
       
       res.json({
         success: true,
@@ -1808,6 +1831,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error updating injection schedule status:", error);
       res.status(500).json({ error: "Failed to update injection schedule status" });
+    }
+  });
+  
+  // Update injection schedule (full edit: date, status, notes)
+  app.patch("/api/injection-schedules/:id", requireAuth, requireCapability('dispense'), async (req, res) => {
+    try {
+      const schedule = await storage.updateInjectionSchedule(req.params.id, req.body);
+      
+      if (!schedule) {
+        return res.status(404).json({ error: "Injection schedule not found" });
+      }
+      
+      await createAuditLog(req, 'update_injection_schedule', 'injection_schedule', schedule.id, req.body);
+      res.json(schedule);
+    } catch (error) {
+      console.error("Error updating injection schedule:", error);
+      res.status(500).json({ error: "Failed to update injection schedule" });
     }
   });
   

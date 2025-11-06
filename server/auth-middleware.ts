@@ -102,6 +102,29 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
   next();
 }
 
+// Middleware: require API key for external integrations (Snowflake, webhooks)
+export async function requireApiKey(req: Request, res: Response, next: NextFunction) {
+  const apiKey = req.headers['x-api-key'] || req.headers['authorization']?.replace('Bearer ', '');
+  
+  if (!apiKey) {
+    return res.status(401).json({ error: "API key required. Provide X-API-Key header or Authorization: Bearer <key>" });
+  }
+  
+  // Verify API key against environment variable (must be set in production)
+  const validApiKey = process.env.SYNC_API_KEY;
+  
+  if (!validApiKey) {
+    console.error("SYNC_API_KEY environment variable is not configured");
+    return res.status(500).json({ error: "API key authentication not configured on server" });
+  }
+  
+  if (apiKey !== validApiKey) {
+    return res.status(403).json({ error: "Invalid API key" });
+  }
+  
+  next();
+}
+
 // Middleware: require specific role(s)
 export function requireRole(...allowedRoles: UserRole[]) {
   return async (req: Request, res: Response, next: NextFunction) => {

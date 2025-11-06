@@ -1,101 +1,144 @@
 # PharmDispense - Pharmaceutical Vaccine Dispensing System
 
 ## Overview
-
-PharmDispense is a comprehensive pharmaceutical dispensing system specifically designed for vaccine management in healthcare environments. The application provides a complete workflow for pharmacists to manage vaccine orders, perform NDC (National Drug Code) scanning for verification, and track dispensing activities. The system integrates with Snowflake databases to sync prescription orders and maintains local storage for operational efficiency.
-
-The platform features a modern React-based frontend with TypeScript, Express.js backend, and PostgreSQL database with Drizzle ORM. It includes barcode scanning capabilities, real-time order synchronization, and a healthcare-focused design system optimized for mission-critical pharmaceutical operations.
+PharmDispense is a comprehensive pharmaceutical dispensing system for vaccine management in healthcare. It provides a complete workflow for pharmacists to manage vaccine orders, perform NDC scanning for verification, and track dispensing activities. The system integrates with Snowflake for prescription order synchronization and uses local storage for operational efficiency. It features a React-based frontend with TypeScript, an Express.js backend, and a PostgreSQL database with Drizzle ORM, including barcode scanning, real-time order synchronization, and a healthcare-focused design system.
 
 ## User Preferences
-
 Preferred communication style: Simple, everyday language.
 
 ## System Architecture
 
-### Frontend Architecture
-The client-side application is built with React 18 and TypeScript, utilizing a component-based architecture with functional components and hooks. The UI framework leverages Radix UI primitives with shadcn/ui components for consistency and accessibility. State management is handled through React Query (TanStack Query) for server state and React hooks for local state. The application uses Wouter for lightweight client-side routing and supports both light and dark themes through a custom theme provider. The dashboard displays real-time injection status badges for patients with upcoming or missed injections, providing immediate visibility into critical patient care needs.
+### UI/UX Decisions
+The frontend uses React 18 with TypeScript, Radix UI primitives, and shadcn/ui components. Tailwind CSS with custom variables implements a healthcare-focused design system following Material Design principles, emphasizing clarity and accessibility with semantic color coding. Typography uses Inter font. The application supports light/dark themes and is a Progressive Web App (PWA) with offline capabilities and a mobile-responsive design, adapting layouts for different screen sizes.
 
-### Backend Architecture
-The server follows a RESTful API design pattern built on Express.js with TypeScript. The application uses a layered architecture separating concerns between routes, business logic, and data access. The storage layer implements an interface-based approach allowing for flexible data source management. Session handling and middleware are configured for secure API operations with proper error handling and logging.
+### Technical Implementations
+The client-side uses React Query for server state management and React hooks for local state, with Wouter for routing. The server is a RESTful API built with Express.js and TypeScript, employing a layered architecture. PostgreSQL with Drizzle ORM is the primary database, designed with UUID primary keys, foreign key relationships, and audit fields. Barcode scanning is integrated using ZXing, supporting real-time camera input and validation. Automated injection scheduling for long-acting medications follows a Day 0/30/60 protocol, with in-app notifications for reminders and no-show alerts. A label printing system is integrated for DYMO LabelWriter 450 Turbo printers, automatically printing labels upon NDC confirmation.
 
-### Database Design
-The application uses PostgreSQL as the primary database with Drizzle ORM for type-safe database operations. The schema includes three main entities: users for authentication, orders for managing vaccine prescriptions, and scan_logs for tracking NDC verification activities. The database design supports UUID primary keys, proper foreign key relationships, and includes comprehensive audit fields for tracking operational activities.
+### Feature Specifications
+- **Audit Trail System**: Detailed audit trails for all medication-related actions, tracking user actions and timestamps for regulatory compliance.
+- **External Data Synchronization**: Integrates with Snowflake databases for prescription order management via secure API key authentication, featuring periodic synchronization with intelligent UPSERT operations, automatic status updates (pending to in_process), duplicate detection and removal based on patientId + medicationName + similar dates, and data quality validation (mandatory patient name). Secure endpoint: `/api/orders/sync` requires SYNC_API_KEY environment variable.
+- **Dispensing Workflow**: Requires NDC assignment before dispensing; validates NDC presence to ensure data integrity.
+- **Role-Based Dashboard Filtering**: Provides intelligent filtering for different user roles (e.g., Front Desk, Nurse) to ensure they see only relevant orders, optimizing workflow efficiency.
+- **PWA and Mobile Responsiveness**: Full offline capabilities and adaptive layouts for mobile devices and tablets, including a card-based layout for dashboards on smaller screens.
 
-### Audit Trail System
-The system maintains detailed audit trails for all medication-related actions. Each order tracks: who assigned the NDC (ndcAssignedBy), who scheduled the appointment (appointmentAssignedBy), who confirmed the appointment (appointmentConfirmedBy), who dispensed the medication (dispensedBy), and who added comments (commentAuthorId). The Order Details modal displays a complete Activity History showing all actions performed on an order with timestamps, enabling full operational transparency and regulatory compliance. The dispensing process automatically captures the dispense date and dispensing user when the order status changes to dispensed.
-
-### Barcode Scanning Integration
-NDC barcode scanning is implemented using the ZXing library (@zxing/browser and @zxing/library) providing cross-platform barcode reading capabilities. The scanning component supports real-time camera input with overlay guides and validation against expected NDC codes. The system logs all scan attempts for audit purposes and provides immediate feedback for valid/invalid scans.
-
-### External Data Synchronization
-The application integrates with Snowflake databases for prescription order management using the snowflake-sdk. The system implements periodic synchronization with intelligent UPSERT operations to prevent data duplication. When syncing, existing orders are updated with fresh Snowflake data while new orders are inserted. The medication synchronization uses consistent NDC mapping to avoid creating duplicate medications with different NDC codes on subsequent syncs. Hash-based NDC generation for unknown medications ensures the same medication always receives the same NDC code. This architecture allows unlimited re-synchronization without data duplication concerns. 
-
-**Data Quality Validation**: The sync process includes mandatory patient name validation - orders from Snowflake must have both firstName and lastName populated to be accepted into the local database. Orders missing patient names are automatically rejected during synchronization with detailed logging for audit purposes. The system provides administrative cleanup tools to remove any existing orders without patient names, ensuring data integrity and preventing untraceable medication orders.
-
-### Injection Scheduling and Notifications
-The system implements automated injection scheduling for long-acting medications (Apretude/Cabenuva) following a Day 0/30/60-day protocol. The notification service runs hourly to create in-app notifications for: 7-day advance reminders to patients and clinical teams, same-day reminders to patients, and no-show alerts to clinical staff when appointments are missed. Notifications are displayed within the platform's Injection Schedules page and as visual badges on the main dashboard, eliminating the need for external SMS or email services. The dashboard displays "Injection Due Soon" badges in blue for patients with upcoming injections within 30 days, and "Missed Injection" badges in red for patients who did not show up for scheduled injections. The service tracks notification status (sent/pending/failed) and prevents duplicate sends through schedule-based deduplication. Clinical staff (nurses, care managers) can check-in patients, mark injections as administered, and handle recovery workflows for missed appointments directly through the web interface.
-
-### Dispensing Workflow
-The medication dispensing workflow requires NDC assignment before dispensing. When a user (pharmacy or nurse role) attempts to dispense an order, the system validates that an NDC code is already assigned to that order. If no NDC is present, the system displays a clear error message instructing the user to assign an NDC first through the NDC capture or scanning process. Once an NDC is assigned, dispensing proceeds automatically without additional prompts, reducing friction in the clinical workflow while maintaining data integrity and audit trail requirements.
-
-### Role-Based Dashboard Filtering
-The Dashboard implements intelligent role-based filtering to ensure each user type sees only relevant orders. The Front Desk role has restricted visibility and can only view orders that meet specific criteria: orders with status "prepared" (displayed as "Ready to Schedule" with green badge) OR orders that have comments (displayed with red "WITH COMMENTS" badge), BUT excludes any orders that already have an appointment scheduled (appointmentDate is set). This filtering ensures front desk staff focus exclusively on scheduling NEW appointments for prepared medications and addressing orders that require attention through comments, while preventing them from seeing orders that already have appointments scheduled. Nurse role filtering restricts visibility to only orders with scheduled appointments (appointmentDate not null), enabling nurses to focus on patient care and injection administration. Other roles (pharmacy, manager, admin, care_manager) have unrestricted access to all orders.
-
-### Label Printing System
-The system includes automatic label printing for DYMO LabelWriter 450 Turbo printers. When a medication's NDC is confirmed, the system automatically prints a label containing patient ID, patient name, NDC code, confirmation date, and medication name. The printing system uses the DYMO Connect Framework that communicates with a local web service (https://localhost:41951). The service detects available DYMO printers, generates label previews, and handles automatic printing. Users must install DYMO Connect software on their workstation for the feature to function. The label format uses 30252 Address Labels (1-1/8" x 3-1/2") in landscape orientation. If the printer is unavailable, the system continues to function normally but displays warnings about printing capability. See DYMO_PRINTING_SETUP.md for detailed setup instructions.
-
-### Design System and Styling
-The UI implements a healthcare-focused design system using Tailwind CSS with custom CSS variables for theming. The design follows Material Design principles adapted for medical environments, emphasizing clarity, efficiency, and accessibility. Color schemes are specifically chosen for medical contexts with semantic color coding for order statuses, alerts, and actions. Typography uses Inter font for optimal readability of medical data and NDC codes.
-
-### Progressive Web App (PWA) and Mobile Responsiveness
-The application is implemented as a Progressive Web App with full offline capabilities and mobile-responsive design. The PWA manifest (client/public/manifest.json) defines app metadata, icons (192x192 and 512x512 maskable), and display preferences for mobile installation. A service worker (client/public/service-worker.js) enables offline caching of static assets including HTML, CSS, JavaScript, and fonts. The service worker implements a cache-first strategy for performance while falling back to network for dynamic content.
-
-**Mobile-Responsive UI**: The application features adaptive layouts optimized for mobile devices and tablets with a 1024px breakpoint (managed via useIsMobile hook). On mobile/tablet screens including iPads (any device with width < 1024px), the Dashboard switches from table view to a card-based layout using the MobileOrderCard component with enhanced typography, larger text, and improved spacing for better readability. The sidebar automatically collapses on mobile devices to maximize screen space. All modals (OrderDetailsModal, PhotoCaptureModal, PatientIDCardModal, BarcodeScanner) are optimized for mobile with responsive sizing, stacked button layouts, and adjusted typography. The barcode scanner adjusts scan box size and camera resolution based on screen width for optimal mobile performance.
-
-**Installation and Offline Support**: Users can install PharmDispense as a standalone mobile app on iOS and Android devices via browser installation prompts. Once installed, the app functions offline for cached pages and displays a custom app icon on the home screen. PWA meta tags in index.html enable mobile web app capabilities including theme color (#3a6d8c), viewport configuration, and Apple-specific meta tags for iOS installation.
-
-### Development and Build Configuration
-The project uses Vite for fast development builds and hot module replacement. TypeScript configuration supports path mapping for clean imports and includes shared type definitions between frontend and backend. The build process uses esbuild for production optimization and includes development-specific tooling for Replit environment integration. Service worker registration occurs automatically in production mode via registerSW.ts.
+### System Design Choices
+The system uses a component-based architecture for the frontend and a layered architecture for the backend. Database design prioritizes data integrity and auditability. External data synchronization is designed for high reliability and data consistency, preventing duplicates and ensuring data quality. The notification system is integrated directly into the platform, eliminating external dependencies for alerts.
 
 ## External Dependencies
 
 ### Database and ORM
-- **PostgreSQL**: Primary database using Neon serverless PostgreSQL for scalable data storage
-- **Drizzle ORM**: Type-safe database toolkit with migrations support via drizzle-kit
-- **@neondatabase/serverless**: Serverless PostgreSQL client with WebSocket support
+- **PostgreSQL**: Primary database (Neon serverless PostgreSQL)
+- **Drizzle ORM**: Type-safe database toolkit
+- **@neondatabase/serverless**: Serverless PostgreSQL client
 
 ### External Data Sources
-- **Snowflake**: Enterprise data warehouse integration for prescription order synchronization
-- **snowflake-sdk**: Official Snowflake connector for Node.js applications
+- **Snowflake**: Enterprise data warehouse
+- **snowflake-sdk**: Official Node.js connector for Snowflake
 
 ### Frontend Libraries
-- **React Query (@tanstack/react-query)**: Server state management and caching
-- **Radix UI**: Unstyled, accessible UI primitives for component foundation
-- **shadcn/ui**: Pre-styled component library built on Radix UI
-- **Wouter**: Minimalist routing library for React applications
-- **Tailwind CSS**: Utility-first CSS framework with custom healthcare theming
+- **React Query (@tanstack/react-query)**: Server state management
+- **Radix UI**: UI primitives
+- **shadcn/ui**: Component library
+- **Wouter**: Routing library
+- **Tailwind CSS**: CSS framework
 
 ### Barcode and Scanning
-- **@zxing/browser**: Browser-based barcode scanning capabilities
-- **@zxing/library**: Core ZXing barcode reading library
-- **html5-qrcode**: HTML5 QR code and barcode scanner integration
+- **@zxing/browser**: Browser-based barcode scanning
+- **@zxing/library**: Core ZXing library
+- **html5-qrcode**: HTML5 QR code/barcode scanner
 
 ### Development Tools
-- **Vite**: Modern build tool with fast development server
-- **TypeScript**: Type-safe JavaScript development
-- **ESBuild**: Fast JavaScript bundler for production builds
-- **Replit Integration**: Development environment specific tooling and plugins
+- **Vite**: Build tool
+- **TypeScript**: Type-safe development
+- **ESBuild**: JavaScript bundler
 
 ### Authentication and Security
-- **connect-pg-simple**: PostgreSQL session store for Express sessions
-- **Session Management**: Built-in Express session handling for user authentication
+- **connect-pg-simple**: PostgreSQL session store
 
 ### Validation and Forms
-- **Zod**: TypeScript-first schema validation library
-- **React Hook Form**: Performant forms with easy validation
-- **@hookform/resolvers**: Validation resolvers for React Hook Form
+- **Zod**: Schema validation
+- **React Hook Form**: Performant forms
+- **@hookform/resolvers**: Validation resolvers
 
 ### Utility Libraries
-- **date-fns**: Modern JavaScript date utility library
+- **date-fns**: Date utility library
 - **clsx**: Conditional className utility
-- **class-variance-authority**: Utility for creating variant-based component APIs
+- **class-variance-authority**: Variant-based component APIs
+
+## Snowflake Integration Setup
+
+### Using Published App with Snowflake (No ngrok Required)
+
+When the PharmDispense application is published on Replit, it automatically receives enterprise-grade HTTPS support through Replit's deployment infrastructure. This means you can connect Snowflake directly to your published application without needing tunneling tools like ngrok.
+
+#### Published App URL
+Your published application URL: `https://medi-dispense-jgonzalez35.replit.app`
+
+#### Step-by-Step Snowflake Configuration
+
+1. **Use the Published HTTPS URL Directly**
+   - No ngrok installation or configuration needed
+   - No local tunneling required
+   - Automatic SSL/TLS certificate management by Replit
+
+2. **Generate a Secure API Key**
+   - Create a strong, unique API key for your production deployment
+   - Example generation (use any method to create a random key):
+     ```bash
+     # Generate a secure random key
+     openssl rand -base64 32
+     ```
+   - Store this key securely and add it as an environment variable in Replit:
+     - Go to Replit Secrets (lock icon in left sidebar)
+     - Add secret: `SYNC_API_KEY` = `your-generated-secure-key`
+   - **NEVER** share or commit this key to version control
+
+3. **Configure Snowflake Integration**
+   - Use the sync endpoint: `https://medi-dispense-jgonzalez35.replit.app/api/orders/sync`
+   - The endpoint requires API key authentication (not user session)
+   - Add your API key in Snowflake configuration using one of these headers:
+     - `X-API-Key: your-secure-api-key`
+     - Or: `Authorization: Bearer your-secure-api-key`
+
+4. **Automatic Features During Sync**
+   - **Status Auto-Update**: Orders with status "pending" are automatically changed to "in_process"
+   - **Duplicate Removal**: System automatically detects and removes duplicate orders based on patient ID + medication name
+   - **Data Validation**: Orders without patient names (firstName and lastName) are rejected
+   - **UPSERT Logic**: Existing orders are updated, new orders are inserted - no duplicates
+
+5. **Testing the Integration**
+   - Test with curl (replace YOUR_API_KEY with your actual key):
+     ```bash
+     curl -X POST https://medi-dispense-jgonzalez35.replit.app/api/orders/sync \
+       -H "X-API-Key: YOUR_API_KEY"
+     ```
+   - Or with Authorization header:
+     ```bash
+     curl -X POST https://medi-dispense-jgonzalez35.replit.app/api/orders/sync \
+       -H "Authorization: Bearer YOUR_API_KEY"
+     ```
+   - Monitor the application logs for sync success messages
+   - Check the dashboard to verify orders appear with "in_process" status
+
+6. **Why ngrok Is Not Needed**
+   - Published Replit apps have public HTTPS URLs by default
+   - Automatic SSL certificates are managed by Replit
+   - No port forwarding or local server exposure required
+   - Enterprise-grade infrastructure handles all security
+
+#### Sync Endpoint Response Format
+```json
+{
+  "newOrdersCreated": 10,
+  "totalExternal": 150,
+  "medicationsCreated": 2,
+  "inventoryItemsCreated": 5,
+  "message": "Synchronized: 10 new orders saved to local database, 150 total orders, 2 medications, 5 inventory items"
+}
+```
+
+#### Important Notes
+- All synchronization happens automatically when the endpoint is called
+- Duplicate orders are removed automatically - no manual cleanup needed
+- Orders are immediately ready for pharmacy workflow with "in_process" status
+- The published app URL is stable and persistent across deployments
