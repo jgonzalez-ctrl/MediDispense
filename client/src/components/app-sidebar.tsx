@@ -62,6 +62,9 @@ export function AppSidebar() {
   // Check if user is jgonzalez (admin with full access)
   const isFullAccessUser = user?.username === 'jgonzalez';
   
+  // Check if user can manage settings (admin or manager)
+  const canManageSettings = user && (user.role === 'admin' || user.role === 'manager');
+  
   // Fetch medication statistics
   const { data: medicationStats } = useQuery<Record<string, Record<string, number>>>({
     queryKey: ['/api/statistics/medications'],
@@ -220,8 +223,8 @@ export function AppSidebar() {
                 </SidebarMenuItem>
               )}
               
-              {/* Only visible to jgonzalez: Settings */}
-              {isFullAccessUser && (
+              {/* Visible to admin and manager: Settings */}
+              {canManageSettings && (
                 <SidebarMenuItem>
                   <SidebarMenuButton 
                     asChild 
