@@ -207,12 +207,17 @@ export class DymoPrintService {
       <Verticalized>False</Verticalized>
       <StyledText>
         <Element>
-          <String xml:space="preserve">MEDICATION CONFIRMED
-ID: ${patientId}
-NDC: ${ndc}
+          <String xml:space="preserve">ID: ${patientId}</String>
+          <Attributes>
+            <Font Family="Arial" Size="40" Bold="True" Italic="False" Underline="False" Strikeout="False"/>
+            <ForeColor Alpha="255" Red="0" Green="0" Blue="0"/>
+          </Attributes>
+        </Element>
+        <Element>
+          <String xml:space="preserve">
 Date: ${confirmationDate}</String>
           <Attributes>
-            <Font Family="Arial" Size="28" Bold="False" Italic="False" Underline="False" Strikeout="False"/>
+            <Font Family="Arial" Size="24" Bold="False" Italic="False" Underline="False" Strikeout="False"/>
             <ForeColor Alpha="255" Red="0" Green="0" Blue="0"/>
           </Attributes>
         </Element>
