@@ -88,6 +88,8 @@ export const orders = pgTable("orders", {
   ndcAssignedBy: varchar("ndc_assigned_by").references(() => users.id),
   patientPhoto: text("patient_photo"),
   idCardIssuedDate: timestamp("id_card_issued_date"),
+  diagnosisB20: boolean("diagnosis_b20").default(false), // HIV with symptomatic disease (ICD-10: B20)
+  diagnosisB20UpdatedAt: timestamp("diagnosis_b20_updated_at"),
 });
 
 // Entry method enum for scan logs
