@@ -78,6 +78,7 @@ export interface IStorage {
   
   // External sync methods
   syncExternalOrders(): Promise<{ newOrdersCreated: number; totalExternal: number; medicationsCreated: number; inventoryItemsCreated: number }>;
+  syncB20Diagnosis(): Promise<{ patientsMatched: number; ordersUpdated: number; patientsNotFound: number }>;
   
   // Scan log methods
   createScanLog(scanLog: InsertScanLog): Promise<ScanLog>;
@@ -898,6 +899,89 @@ export class DatabaseStorage implements IStorage {
       };
     } catch (error) {
       console.error('Error syncing external orders:', error);
+      throw error;
+    }
+  }
+
+  // Sync B20 diagnosis from Snowflake to local database
+  async syncB20Diagnosis(): Promise<{ patientsMatched: number; ordersUpdated: number; patientsNotFound: number }> {
+    try {
+      console.log('Starting B20 diagnosis sync from Snowflake...');
+      
+      // Fetch patients with B20 diagnosis from Snowflake
+      const b20Patients = await snowflakeClient.fetchPatientsWithB20Diagnosis();
+      console.log(`Fetched ${b20Patients.length} patients with B20 diagnosis from Snowflake`);
+      
+      if (b20Patients.length === 0) {
+        return { patientsMatched: 0, ordersUpdated: 0, patientsNotFound: 0 };
+      }
+      
+      // Deduplicate patient IDs
+      const uniquePatientIds = Array.from(new Set(b20Patients.map(p => p.patientId)));
+      console.log(`Processing ${uniquePatientIds.length} unique patients`);
+      
+      // Use transaction for atomicity
+      const result = await db.transaction(async (tx) => {
+        let patientsMatched = 0;
+        let patientsNotFound = 0;
+        let totalOrdersUpdated = 0;
+        
+        // Process in chunks to avoid large IN clauses (chunk size: 100 patients)
+        const chunkSize = 100;
+        for (let i = 0; i < uniquePatientIds.length; i += chunkSize) {
+          const chunk = uniquePatientIds.slice(i, i + chunkSize);
+          
+          // Find all orders for these patients that don't have diagnosisB20 set
+          const ordersToUpdate = await tx
+            .select({ id: orders.id, patientId: orders.patientId })
+            .from(orders)
+            .where(
+              and(
+                sql`${orders.patientId} IN (${sql.join(chunk.map(id => sql`${id}`), sql`, `)})`,
+                or(
+                  isNull(orders.diagnosisB20),
+                  eq(orders.diagnosisB20, false)
+                )
+              )
+            );
+          
+          if (ordersToUpdate.length === 0) {
+            // No orders found for these patients
+            patientsNotFound += chunk.length;
+            continue;
+          }
+          
+          // Update orders with B20 diagnosis
+          const orderIds = ordersToUpdate.map(o => o.id);
+          const updatedOrders = await tx
+            .update(orders)
+            .set({
+              diagnosisB20: true,
+              diagnosisB20UpdatedAt: new Date()
+            })
+            .where(sql`${orders.id} IN (${sql.join(orderIds.map(id => sql`${id}`), sql`, `)})`)
+            .returning({ id: orders.id, patientId: orders.patientId });
+          
+          // Count unique patients matched in this chunk
+          const uniquePatientsInChunk = new Set(updatedOrders.map(o => o.patientId));
+          patientsMatched += uniquePatientsInChunk.size;
+          totalOrdersUpdated += updatedOrders.length;
+          
+          // Patients in chunk but not found in orders
+          const unmatchedInChunk = chunk.filter(pid => 
+            !ordersToUpdate.some(o => o.patientId === pid)
+          );
+          patientsNotFound += unmatchedInChunk.length;
+        }
+        
+        return { patientsMatched, ordersUpdated: totalOrdersUpdated, patientsNotFound };
+      });
+      
+      console.log(`B20 diagnosis sync complete: ${result.patientsMatched} patients matched, ${result.ordersUpdated} orders updated, ${result.patientsNotFound} patients not found in local database`);
+      
+      return result;
+    } catch (error) {
+      console.error('Error syncing B20 diagnosis:', error);
       throw error;
     }
   }
