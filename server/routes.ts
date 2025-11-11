@@ -1377,6 +1377,35 @@ export async function registerRoutes(app: Express): Promise<Server> {
       });
     }
   });
+  
+  // Sync B20 diagnosis from Snowflake (Manager/Admin only)
+  app.post("/api/sync/b20-diagnosis", requireAuth, requireRole(USER_ROLE.ADMIN, USER_ROLE.MANAGER), async (req, res) => {
+    try {
+      const result = await storage.syncB20Diagnosis();
+      
+      // Audit log for B20 diagnosis sync
+      await createAuditLog(req, 'sync_b20_diagnosis', 'system', 'snowflake', {
+        patientsMatched: result.patientsMatched,
+        ordersUpdated: result.ordersUpdated,
+        patientsNotFound: result.patientsNotFound
+      });
+      
+      res.json({
+        success: true,
+        patientsMatched: result.patientsMatched,
+        ordersUpdated: result.ordersUpdated,
+        patientsNotFound: result.patientsNotFound,
+        message: `B20 diagnosis sync complete: ${result.patientsMatched} patients matched, ${result.ordersUpdated} orders updated, ${result.patientsNotFound} patients not found in local database`
+      });
+    } catch (error) {
+      console.error("Error syncing B20 diagnosis:", error);
+      res.status(500).json({ 
+        success: false,
+        error: "Failed to sync B20 diagnosis",
+        details: error instanceof Error ? error.message : "Unknown error"
+      });
+    }
+  });
 
   // Admin: Cleanup duplicate orders (only Manager and Admin)
   app.post("/api/admin/cleanup-duplicates", requireAuth, requireRole(USER_ROLE.ADMIN, USER_ROLE.MANAGER), async (req, res) => {

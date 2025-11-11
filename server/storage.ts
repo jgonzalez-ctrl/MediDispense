@@ -684,7 +684,7 @@ export class DatabaseStorage implements IStorage {
           entityType: 'order',
           entityId: id,
           userId,
-          details: `Order updated with fields: ${Object.keys(safeUpdates).join(', ')}`,
+          changes: JSON.stringify({ fields: Object.keys(safeUpdates) }),
         });
       }
       
@@ -775,11 +775,11 @@ export class DatabaseStorage implements IStorage {
       // Identify duplicates (same patient + medication with multiple orders)
       let duplicatesRemoved = 0;
       
-      for (const [key, orderGroup] of groupedOrders.entries()) {
+      for (const [key, orderGroup] of Array.from(groupedOrders.entries())) {
         if (orderGroup.length <= 1) continue; // No duplicates
         
         // Sort by creation date (newest first) and by whether they have NDC assigned
-        orderGroup.sort((a, b) => {
+        orderGroup.sort((a: Order, b: Order) => {
           // Prioritize orders with NDC assigned
           if (a.ndc && !b.ndc) return -1;
           if (!a.ndc && b.ndc) return 1;
@@ -1055,7 +1055,7 @@ export class DatabaseStorage implements IStorage {
     }
     
     // Create or update medications using UPSERT
-    for (const medicationData of uniqueMedications.values()) {
+    for (const medicationData of Array.from(uniqueMedications.values())) {
       try {
         // Check if medication exists before insert
         const existingMedications = await db.select().from(medications).where(eq(medications.name, medicationData.name));
