@@ -158,6 +158,37 @@ QUALIFY ROW_NUMBER() OVER (
 ORDER BY pm.createddatetime DESC
 `;
 
+// SQL query to identify patients with B20 diagnosis (HIV with symptomatic disease)
+const SQL_B20_DIAGNOSIS = `
+SELECT 
+    p.patientid AS id,
+    p.lastname,
+    p.firstname,
+    p.dob,
+    MAX(a.appointmentdate) AS last_appointment
+FROM 
+    PATIENT p
+JOIN 
+    appointment a ON p.patientid = a.patientid
+JOIN 
+    (
+        SELECT DISTINCT p.patientid
+        FROM PATIENT p
+        JOIN CLINICALENCOUNTER x ON p.patientid = x.patientid
+        JOIN PATIENTPROBLEM y ON x.chartid = y.chartid
+        WHERE 
+            y.DIAGNOSISCODE = 'B20'
+            AND y.status = 'CHRONIC'
+            AND y.deactivatedby IS NULL
+    ) AS patients_b20 ON p.patientid = patients_b20.patientid
+WHERE 
+    a.appointmentcancelleddatetime IS NULL
+GROUP BY 
+    p.patientid, p.lastname, p.firstname, p.dob
+ORDER BY 
+    last_appointment ASC
+`;
+
 export class SnowflakeClient {
   private connection: snowflake.Connection | null = null;
   private connectingPromise: Promise<snowflake.Connection> | null = null;
@@ -243,6 +274,31 @@ export class SnowflakeClient {
       return rows;
     } catch (error) {
       console.error('Error fetching in-process orders:', error);
+      throw error;
+    }
+  }
+
+  // Fetch patients with B20 diagnosis (HIV with symptomatic disease)
+  async fetchPatientsWithB20Diagnosis(): Promise<Array<{
+    patientId: string;
+    lastName: string;
+    firstName: string;
+    dob: Date | null;
+    lastAppointment: Date | null;
+  }>> {
+    try {
+      const rows = await this.executeQuery(SQL_B20_DIAGNOSIS);
+      console.log(`Fetched ${rows.length} patients with B20 diagnosis from Snowflake`);
+      
+      return rows.map((row: any) => ({
+        patientId: String(row.ID || row.id),
+        lastName: String(row.LASTNAME || row.lastname || ''),
+        firstName: String(row.FIRSTNAME || row.firstname || ''),
+        dob: row.DOB || row.dob ? new Date(row.DOB || row.dob) : null,
+        lastAppointment: row.LAST_APPOINTMENT || row.last_appointment ? new Date(row.LAST_APPOINTMENT || row.last_appointment) : null
+      }));
+    } catch (error) {
+      console.error('Error fetching patients with B20 diagnosis:', error);
       throw error;
     }
   }
