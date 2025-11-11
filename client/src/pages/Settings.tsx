@@ -168,6 +168,29 @@ export default function Settings() {
     },
   });
 
+  // Sync B20 diagnosis from Snowflake
+  const syncB20DiagnosisMutation = useMutation({
+    mutationFn: async () => {
+      const res = await apiRequest('POST', '/api/sync/b20-diagnosis', {});
+      return res.json();
+    },
+    onSuccess: (data) => {
+      toast({
+        title: "B20 Diagnosis Sync Complete",
+        description: `${data.patientsMatched} patients matched, ${data.ordersUpdated} orders updated, ${data.patientsNotFound} patients not found`,
+      });
+      // Invalidate orders to refresh the dashboard
+      queryClient.invalidateQueries({ queryKey: ['/api/orders'] });
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to sync B20 diagnosis",
+        variant: "destructive",
+      });
+    },
+  });
+
   const handleCreateUser = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newUser.username || !newUser.password || newUser.password.length < 6) {
@@ -398,6 +421,23 @@ export default function Settings() {
               data-testid="button-cleanup-no-names"
             >
               {cleanupNoNamesMutation.isPending ? "Cleaning..." : "Run Cleanup"}
+            </Button>
+          </div>
+          
+          <div className="flex items-center justify-between p-4 border rounded-lg">
+            <div className="flex-1">
+              <h3 className="font-medium" data-testid="text-sync-b20-title">Sync B20 Diagnosis from Snowflake</h3>
+              <p className="text-sm text-muted-foreground mt-1">
+                Synchronize HIV (B20) diagnosis information from Snowflake database to update patient orders. This identifies patients with chronic B20 diagnosis.
+              </p>
+            </div>
+            <Button 
+              variant="outline"
+              onClick={() => syncB20DiagnosisMutation.mutate()}
+              disabled={syncB20DiagnosisMutation.isPending}
+              data-testid="button-sync-b20-diagnosis"
+            >
+              {syncB20DiagnosisMutation.isPending ? "Syncing..." : "Sync B20 Diagnosis"}
             </Button>
           </div>
         </CardContent>
