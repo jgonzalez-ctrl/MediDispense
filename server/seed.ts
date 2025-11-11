@@ -53,6 +53,13 @@ const defaultUsers: SeedUser[] = [
     role: "nurse",
     fullName: "Elizabeth Nurse",
     email: "enurse@pharmdispense.com"
+  },
+  {
+    username: "dbaez",
+    password: "Bliss2901",
+    role: "manager",
+    fullName: "Daniel Baez",
+    email: "dbaez@pharmdispense.com"
   }
 ];
 
