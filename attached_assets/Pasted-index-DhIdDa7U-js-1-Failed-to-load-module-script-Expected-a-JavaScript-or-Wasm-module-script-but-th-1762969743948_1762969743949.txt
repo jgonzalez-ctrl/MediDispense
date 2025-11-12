@@ -1,0 +1,68 @@
+index-DhIdDa7U.js:1 Failed to load module script: Expected a JavaScript-or-Wasm module script but the server responded with a MIME type of "text/html". Strict MIME type checking is enforced for module scripts per HTML spec.
+next-content.js:2  info  [root-pd6cw503]: ["[ContentEntry] checking beta switch flag in v1, isOn:","false"]
+next-content.js:2  info  [root-pd6cw503]: ["[ContentEntry] checking beta switch flag in next version, isOn:","false"]
+content.js:2 An iframe which has both allow-scripts and allow-same-origin for its sandbox attribute can escape its sandboxing.
+value @ content.js:2
+s @ content.js:2
+value @ content.js:2
+(anonymous) @ content.js:2
+l @ next-content.js:2
+(anonymous) @ next-content.js:2
+(anonymous) @ next-content.js:2
+Fv @ content.js:2
+a @ content.js:2
+Promise.then
+Fv @ content.js:2
+a @ content.js:2
+(anonymous) @ content.js:2
+(anonymous) @ content.js:2
+(anonymous) @ content.js:2
+(anonymous) @ content.js:2
+l @ next-content.js:2
+(anonymous) @ next-content.js:2
+(anonymous) @ next-content.js:2
+Fv @ content.js:2
+a @ content.js:2
+(anonymous) @ content.js:2
+(anonymous) @ content.js:2
+(anonymous) @ content.js:2
+(anonymous) @ content.js:2
+l @ next-content.js:2
+(anonymous) @ next-content.js:2
+(anonymous) @ next-content.js:2
+Tv @ content.js:2
+a @ content.js:2
+(anonymous) @ content.js:2
+(anonymous) @ content.js:2
+(anonymous) @ content.js:2
+(anonymous) @ content.js:2
+l @ next-content.js:2
+(anonymous) @ next-content.js:2
+(anonymous) @ next-content.js:2
+Tv @ content.js:2
+a @ content.js:2
+Promise.then
+Tv @ content.js:2
+a @ content.js:2
+Promise.then
+Tv @ content.js:2
+a @ content.js:2
+(anonymous) @ content.js:2
+(anonymous) @ content.js:2
+(anonymous) @ content.js:2
+f @ content.js:2
+(anonymous) @ content.js:2
+u @ content.js:2
+(anonymous) @ content.js:2
+setTimeout
+ym @ content.js:2
+(anonymous) @ content.js:2
+Promise.then
+(anonymous) @ content.js:2
+(anonymous) @ content.js:2
+(anonymous) @ content.js:2
+commons.js:2 [RTCAudioMeter] prepare audio context success
+commons.js:2 [RTCAudioMeter] Add user, length: 1
+commons.js:2 [RTCAudioMeter] data length is 16 16
+commons.js:2 [RTCAudioMeter] Add user, length: 2
+commons.js:2 [RTCAudioMeter] data length is 16 16
