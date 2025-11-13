@@ -37,6 +37,13 @@ import { NotificationCenter, NotificationBadge } from "@/components/Notification
 import { Loader2 } from "lucide-react";
 
 function DashboardRoute() {
+  const { user } = useAuth();
+  
+  // Care Manager users see their specialized dashboard as the main page
+  if (user?.role === 'care_manager') {
+    return <CareManagerDashboard />;
+  }
+  
   return <Dashboard />;
 }
 
