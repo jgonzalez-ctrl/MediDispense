@@ -421,12 +421,12 @@ export type InsertSystemNotification = z.infer<typeof insertSystemNotificationSc
 // Care Manager - Patient Data from Snowflake
 export const snowflakePatients = pgTable("snowflake_patients", {
   id: text("id").primaryKey(), // Reuse Snowflake patient ID for idempotency
-  lastname: text("lastname"),
-  firstname: text("firstname"),
+  lastName: text("lastname"),
+  firstName: text("firstname"),
   dob: timestamp("dob"),
   gender: text("gender"),
   address: text("address"),
-  mobilephone: text("mobilephone"),
+  mobilePhone: text("mobilephone"),
   email: text("email"),
   diagnosisType: text("diagnosis_type"), // B20 / PrEP / OTHER
   insurancePrimary: text("insurance_primary"),

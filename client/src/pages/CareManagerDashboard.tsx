@@ -48,12 +48,12 @@ import PatientIDCardModal from "@/components/PatientIDCardModal";
 
 interface SnowflakePatient {
   id: string;
-  lastname: string | null;
-  firstname: string | null;
+  lastName: string | null;
+  firstName: string | null;
   dob: string | null;
   gender: string | null;
   address: string | null;
-  mobilephone: string | null;
+  mobilePhone: string | null;
   email: string | null;
   diagnosisType: string;
   insurancePrimary: string | null;
@@ -202,8 +202,8 @@ export default function CareManagerDashboard() {
     if (flagA === 'yellow' && !flagB) return -1;
     if (!flagA && flagB === 'yellow') return 1;
     
-    const nameA = `${a.lastname || ''} ${a.firstname || ''}`.toLowerCase();
-    const nameB = `${b.lastname || ''} ${b.firstname || ''}`.toLowerCase();
+    const nameA = `${a.lastName || ''} ${a.firstName || ''}`.toLowerCase();
+    const nameB = `${b.lastName || ''} ${b.firstName || ''}`.toLowerCase();
     return nameA.localeCompare(nameB);
   });
 
@@ -283,7 +283,7 @@ export default function CareManagerDashboard() {
                       <div className="space-y-2">
                         <div className="flex items-center justify-between">
                           <div className="font-medium">
-                            {patient.lastname}, {patient.firstname}
+                            {patient.lastName}, {patient.firstName}
                           </div>
                           {flag && (
                             <Badge variant={flag === 'red' ? 'destructive' : 'secondary'} className={flag === 'yellow' ? 'bg-yellow-500 text-white' : ''}>
@@ -364,7 +364,7 @@ export default function CareManagerDashboard() {
                         </td>
                         <td className="p-2 text-sm" data-testid={`text-patient-id-${patient.id}`}>{patient.id}</td>
                         <td className="p-2 font-medium" data-testid={`text-patient-name-${patient.id}`}>
-                          {patient.lastname}, {patient.firstname}
+                          {patient.lastName}, {patient.firstName}
                         </td>
                         <td className="p-2 text-sm text-muted-foreground" data-testid={`text-medication-${patient.id}`}>
                           {/* Medication will come from orders if linked */}
@@ -441,7 +441,7 @@ export default function CareManagerDashboard() {
           <DialogHeader>
             <DialogTitle>Record CCM Action</DialogTitle>
             <DialogDescription>
-              Record a Care Management action for {actionPatient?.lastname}, {actionPatient?.firstname}
+              Record a Care Management action for {actionPatient?.lastName}, {actionPatient?.firstName}
             </DialogDescription>
           </DialogHeader>
           <Form {...form}>
@@ -502,7 +502,7 @@ export default function CareManagerDashboard() {
           <DialogHeader>
             <DialogTitle>Patient Details</DialogTitle>
             <DialogDescription>
-              Complete information for {selectedPatient?.lastname}, {selectedPatient?.firstname}
+              Complete information for {selectedPatient?.lastName}, {selectedPatient?.firstName}
             </DialogDescription>
           </DialogHeader>
           {selectedPatient && (
@@ -514,7 +514,7 @@ export default function CareManagerDashboard() {
                 </div>
                 <div>
                   <Label className="text-muted-foreground">Name</Label>
-                  <p className="font-medium">{selectedPatient.lastname}, {selectedPatient.firstname}</p>
+                  <p className="font-medium">{selectedPatient.lastName}, {selectedPatient.firstName}</p>
                 </div>
                 <div>
                   <Label className="text-muted-foreground">Date of Birth</Label>
@@ -530,7 +530,7 @@ export default function CareManagerDashboard() {
                 </div>
                 <div>
                   <Label className="text-muted-foreground">Mobile Phone</Label>
-                  <p className="font-medium">{selectedPatient.mobilephone || 'N/A'}</p>
+                  <p className="font-medium">{selectedPatient.mobilePhone || 'N/A'}</p>
                 </div>
                 <div>
                   <Label className="text-muted-foreground">Email</Label>
@@ -604,8 +604,8 @@ export default function CareManagerDashboard() {
           }}
           patient={{
             id: idCardPatient.id,
-            firstName: idCardPatient.firstname || '',
-            lastName: idCardPatient.lastname || '',
+            firstName: idCardPatient.firstName || '',
+            lastName: idCardPatient.lastName || '',
             dob: idCardPatient.dob || '',
             insurancePrimary: idCardPatient.insurancePrimary || '',
             insuranceSecondary: idCardPatient.insuranceSecondary || '',

@@ -2430,12 +2430,12 @@ export class DatabaseStorage implements IStorage {
             .onConflictDoUpdate({
               target: snowflakePatients.id,
               set: {
-                lastName: sql`excluded.last_name`,
-                firstName: sql`excluded.first_name`,
+                lastName: sql`excluded.lastname`,
+                firstName: sql`excluded.firstname`,
                 dob: sql`excluded.dob`,
                 gender: sql`excluded.gender`,
                 address: sql`excluded.address`,
-                mobilePhone: sql`excluded.mobile_phone`,
+                mobilePhone: sql`excluded.mobilephone`,
                 email: sql`excluded.email`,
                 diagnosisType: sql`excluded.diagnosis_type`,
                 insurancePrimary: sql`excluded.insurance_primary`,
@@ -2511,7 +2511,34 @@ export class DatabaseStorage implements IStorage {
     query += ' ORDER BY lastname, firstname';
     
     const result = await db.execute(sql.raw(query));
-    return result.rows as any[];
+    
+    // Map DB columns (snake_case) to TypeScript properties (camelCase)
+    return result.rows.map((row: any) => ({
+      id: row.id,
+      lastName: row.lastname,
+      firstName: row.firstname,
+      dob: row.dob,
+      gender: row.gender,
+      address: row.address,
+      mobilePhone: row.mobilephone,
+      email: row.email,
+      diagnosisType: row.diagnosis_type,
+      insurancePrimary: row.insurance_primary,
+      insurancePrimaryIssuedate: row.insurance_primary_issuedate,
+      insurancePrimaryExpirationdate: row.insurance_primary_expirationdate,
+      insuranceSecondary: row.insurance_secondary,
+      insuranceSecondaryIssuedate: row.insurance_secondary_issuedate,
+      insuranceSecondaryExpirationdate: row.insurance_secondary_expirationdate,
+      lastVisitDate: row.last_visit_date,
+      lastVisitType: row.last_visit_type,
+      lastVisitProvider: row.last_visit_provider,
+      nextVisitDate: row.next_visit_date,
+      nextVisitType: row.next_visit_type,
+      nextVisitProvider: row.next_visit_provider,
+      monthsBetweenVisits: row.months_between_visits,
+      targetDateBetweenVisits: row.target_date_between_visits,
+      syncedAt: row.synced_at,
+    }));
   }
 
   // Get single Snowflake patient by ID

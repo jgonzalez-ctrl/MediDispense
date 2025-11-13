@@ -283,6 +283,10 @@ patients AS (
     p.mobilephone,
     p.email
   FROM PATIENT p
+  WHERE TRIM(p.lastname) IS NOT NULL 
+    AND TRIM(p.lastname) != ''
+    AND TRIM(p.firstname) IS NOT NULL
+    AND TRIM(p.firstname) != ''
 ),
 patient_diag AS (
   SELECT
@@ -358,6 +362,11 @@ GROUP BY
   pd.diagnosis_type,
   pa.last_visit_date, pa.last_visit_type, pa.last_visit_provider,
   fa.next_visit_date, fa.next_visit_type, fa.next_visit_provider
+HAVING 
+  TRIM(pts.lastname) IS NOT NULL 
+  AND TRIM(pts.lastname) != ''
+  AND TRIM(pts.firstname) IS NOT NULL
+  AND TRIM(pts.firstname) != ''
 ORDER BY
   fa.next_visit_date NULLS LAST,
   pts.lastname,
@@ -505,11 +514,22 @@ export class SnowflakeClient {
   }
 
   // Helper to get field value handling case variations from Snowflake
+  // Treats placeholder strings ("NULL", "N/A", etc.) as actual NULL values
   private getField(row: any, ...fieldNames: string[]): any {
+    const PLACEHOLDER_VALUES = new Set(['NULL', 'N/A', 'UNKNOWN', 'NONE', '']);
+    
     for (const name of fieldNames) {
       if (row[name] !== undefined && row[name] !== null) {
         const value = row[name];
-        return typeof value === 'string' ? value.trim() || null : value;
+        if (typeof value === 'string') {
+          const trimmed = value.trim();
+          // Treat empty string or placeholder values as NULL
+          if (!trimmed || PLACEHOLDER_VALUES.has(trimmed.toUpperCase())) {
+            return null;
+          }
+          return trimmed;
+        }
+        return value;
       }
     }
     return null;
