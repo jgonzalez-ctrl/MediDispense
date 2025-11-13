@@ -124,10 +124,10 @@ export default function CareManagerDashboard() {
     },
   });
 
-  const { data: patients = [], isLoading } = useQuery<SnowflakePatient[]>({
-    queryKey: ['care-manager-patients'],
+  const { data: patients = [], isLoading } = useQuery<Array<SnowflakePatient & { orders?: any[] }>>({
+    queryKey: ['care-manager-patients-with-orders'],
     queryFn: async () => {
-      const response = await fetch('/api/care-manager/patients');
+      const response = await fetch('/api/care-manager/patients-with-orders');
       if (!response.ok) throw new Error('Failed to fetch patients');
       return response.json();
     },
@@ -222,7 +222,7 @@ export default function CareManagerDashboard() {
   }
 
   return (
-    <div className="p-6 space-y-6">
+    <div className="h-screen overflow-y-auto p-6 space-y-6">
       {/* Header Stats */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <Card>
@@ -298,6 +298,20 @@ export default function CareManagerDashboard() {
                         <div className="text-sm">
                           <strong>Insurance:</strong> {patient.insurancePrimary || 'N/A'}
                         </div>
+                        <div className="text-sm">
+                          <strong>Medications:</strong>{' '}
+                          {patient.orders && patient.orders.length > 0 ? (
+                            <div className="flex flex-wrap gap-1 mt-1">
+                              {patient.orders.map((order: any, idx: number) => (
+                                <Badge key={idx} variant="outline" className="text-xs">
+                                  {order.vaccineName}
+                                </Badge>
+                              ))}
+                            </div>
+                          ) : (
+                            <span className="text-muted-foreground">No medications</span>
+                          )}
+                        </div>
                         <div className="flex gap-2 mt-3">
                           <Button size="sm" onClick={() => handleOpenActionDialog(patient)} data-testid={`button-ccm-action-${patient.id}`}>
                             CCM Action
@@ -367,8 +381,19 @@ export default function CareManagerDashboard() {
                           {patient.lastName}, {patient.firstName}
                         </td>
                         <td className="p-2 text-sm text-muted-foreground" data-testid={`text-medication-${patient.id}`}>
-                          {/* Medication will come from orders if linked */}
-                          -
+                          {patient.orders && patient.orders.length > 0 ? (
+                            <div className="space-y-1">
+                              {patient.orders.map((order: any, idx: number) => (
+                                <div key={idx} className="text-xs">
+                                  <Badge variant="outline" className="text-xs">
+                                    {order.vaccineName}
+                                  </Badge>
+                                </div>
+                              ))}
+                            </div>
+                          ) : (
+                            <span className="text-xs text-muted-foreground">No medications</span>
+                          )}
                         </td>
                         <td className="p-2" data-testid={`text-diagnosis-${patient.id}`}>
                           <Badge variant="outline">{patient.diagnosisType || 'N/A'}</Badge>
