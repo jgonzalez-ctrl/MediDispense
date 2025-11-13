@@ -51,7 +51,7 @@ import {
   type InsertCareManagerSyncState
 } from "@shared/schema";
 import { db } from "./db";
-import { eq, like, and, desc, or, sql, gte, lte, lt, count, sum, max, countDistinct, isNull } from "drizzle-orm";
+import { eq, like, and, desc, asc, or, sql, gte, lte, lt, count, sum, max, countDistinct, isNull } from "drizzle-orm";
 import bcrypt from "bcryptjs";
 
 export interface IStorage {
@@ -2507,11 +2507,11 @@ export class DatabaseStorage implements IStorage {
       query = query.where(and(...conditions));
     }
 
-    // Then apply ordering
+    // Then apply ordering (NULLS LAST for nextVisitDate)
     return await query.orderBy(
-      sql`${snowflakePatients.nextVisitDate} NULLS LAST`,
-      snowflakePatients.lastName,
-      snowflakePatients.firstName
+      asc(snowflakePatients.nextVisitDate),
+      asc(snowflakePatients.lastName),
+      asc(snowflakePatients.firstName)
     );
   }
 
@@ -2537,8 +2537,8 @@ export class DatabaseStorage implements IStorage {
       .from(snowflakePatients)
       .leftJoin(orders, eq(snowflakePatients.id, orders.patientId))
       .orderBy(
-        sql`${snowflakePatients.nextVisitDate} NULLS LAST`,
-        snowflakePatients.lastName
+        asc(snowflakePatients.nextVisitDate),
+        asc(snowflakePatients.lastName)
       );
 
     // Group orders by patient (deduplicate patients, aggregate orders)
