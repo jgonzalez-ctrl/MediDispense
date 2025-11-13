@@ -12,7 +12,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Users, AlertTriangle, Clock, RefreshCw, MoreVertical, CreditCard, FileText } from "lucide-react";
+import { Users, AlertTriangle, Clock, RefreshCw, MoreVertical, CreditCard, FileText, Search } from "lucide-react";
 import { format } from "date-fns";
 import {
   Dialog,
@@ -44,6 +44,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { Input } from "@/components/ui/input";
 import PatientIDCardModal from "@/components/PatientIDCardModal";
 
 interface SnowflakePatient {
@@ -112,6 +113,7 @@ export default function CareManagerDashboard() {
   const [actionPatient, setActionPatient] = useState<SnowflakePatient | null>(null);
   const [isIdCardModalOpen, setIsIdCardModalOpen] = useState(false);
   const [idCardPatient, setIdCardPatient] = useState<SnowflakePatient | null>(null);
+  const [searchTerm, setSearchTerm] = useState('');
 
   const queryClient = useQueryClient();
   const { toast } = useToast();
@@ -194,8 +196,30 @@ export default function CareManagerDashboard() {
     setIsIdCardModalOpen(true);
   };
 
+  // Filter patients based on search term
+  const filteredPatients = patients.filter(patient => {
+    if (!searchTerm) return true;
+    
+    const search = searchTerm.toLowerCase();
+    const fullName = `${patient.lastName || ''} ${patient.firstName || ''}`.toLowerCase();
+    const patientId = (patient.id || '').toLowerCase();
+    const diagnosis = (patient.diagnosisType || '').toLowerCase();
+    const insurance = (patient.insurancePrimary || '').toLowerCase();
+    
+    // Search in medications
+    const medications = patient.orders?.map(order => (order.vaccineName || '').toLowerCase()).join(' ') || '';
+    const ndcs = patient.orders?.map(order => (order.ndc || '').toLowerCase()).join(' ') || '';
+    
+    return fullName.includes(search) || 
+           patientId.includes(search) || 
+           diagnosis.includes(search) || 
+           insurance.includes(search) ||
+           medications.includes(search) ||
+           ndcs.includes(search);
+  });
+
   // Sort: Red flags first, then yellow, then by name
-  const sortedPatients = [...patients].sort((a, b) => {
+  const sortedPatients = [...filteredPatients].sort((a, b) => {
     const flagA = getPatientAlertFlag(a);
     const flagB = getPatientAlertFlag(b);
     
@@ -265,13 +289,26 @@ export default function CareManagerDashboard() {
       {/* Patients Table */}
       <Card>
         <CardHeader>
-          <div className="flex items-center justify-between">
-            <CardTitle>Patient Care Management</CardTitle>
-            {syncState && (
-              <p className="text-xs text-muted-foreground">
-                Last sync: {syncState.lastSyncAt ? format(new Date(syncState.lastSyncAt), 'PPp') : 'Never'}
-              </p>
-            )}
+          <div className="flex flex-col gap-4">
+            <div className="flex items-center justify-between">
+              <CardTitle>Patient Care Management</CardTitle>
+              {syncState && (
+                <p className="text-xs text-muted-foreground">
+                  Last sync: {syncState.lastSyncAt ? format(new Date(syncState.lastSyncAt), 'PPp') : 'Never'}
+                </p>
+              )}
+            </div>
+            <div className="relative">
+              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Input
+                type="text"
+                placeholder="Search by name, ID, medication, NDC, diagnosis, or insurance..."
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                className="pl-10"
+                data-testid="input-search-patients"
+              />
+            </div>
           </div>
         </CardHeader>
         <CardContent>
