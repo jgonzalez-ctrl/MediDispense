@@ -2554,7 +2554,7 @@ export class DatabaseStorage implements IStorage {
 
   // Get Snowflake patients with their orders (deduplicated, one patient per row)
   async getSnowflakePatientsWithOrders(): Promise<Array<SnowflakePatient & { orders: Order[] }>> {
-    // Left join snowflakePatients with orders on patient ID
+    // INNER join to only get patients WITH orders (medications)
     // ONLY BLISSCARE PROGRAM patients (insurancePrimary = 'BLISS CARES PROGRAM')
     const results = await db
       .select({
@@ -2562,7 +2562,7 @@ export class DatabaseStorage implements IStorage {
         order: orders
       })
       .from(snowflakePatients)
-      .leftJoin(orders, eq(snowflakePatients.id, orders.patientId))
+      .innerJoin(orders, eq(snowflakePatients.id, orders.patientId))
       .where(eq(snowflakePatients.insurancePrimary, 'BLISS CARES PROGRAM'))
       .orderBy(snowflakePatients.lastName);
 
@@ -2576,9 +2576,8 @@ export class DatabaseStorage implements IStorage {
           orders: []
         });
       }
-      if (row.order) {
-        patientMap.get(patientId)!.orders.push(row.order);
-      }
+      // With INNER JOIN, row.order is always present
+      patientMap.get(patientId)!.orders.push(row.order);
     }
 
     return Array.from(patientMap.values());
