@@ -52,7 +52,6 @@ import {
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, like, and, desc, or, sql, gte, lte, lt, count, sum, max, countDistinct, isNull } from "drizzle-orm";
-import { snowflakeClient } from "./snowflake-client";
 import bcrypt from "bcryptjs";
 
 export interface IStorage {
@@ -230,7 +229,7 @@ export interface IStorage {
   completeTraining(userId: string, moduleId: string): Promise<void>;
   
   // Care Manager - Snowflake Patient methods
-  syncSnowflakePatients(input: { patients: InsertSnowflakePatient[]; skippedCount?: number }): Promise<{ patientsUpdated: number; skippedCount: number; lastSyncStatus: string; lastSyncMessage: string }>;
+  syncSnowflakePatients(): Promise<{ patientsUpdated: number; skippedCount: number; lastSyncStatus: string; lastSyncMessage: string }>;
   getSnowflakePatients(filter?: { blisscareOnly?: boolean; insurancePrimary?: string; diagnosisType?: string }): Promise<SnowflakePatient[]>;
   getSnowflakePatient(id: string): Promise<SnowflakePatient | null>;
   getSnowflakePatientsWithOrders(): Promise<Array<SnowflakePatient & { orders: Order[] }>>;
@@ -836,6 +835,7 @@ export class DatabaseStorage implements IStorage {
   // External sync methods
   async syncExternalOrders(): Promise<{ newOrdersCreated: number; totalExternal: number; medicationsCreated: number; inventoryItemsCreated: number }> {
     try {
+      const { snowflakeClient } = await import('./snowflake-client');
       const externalData = await snowflakeClient.syncExternalOrders();
       const allOrders = [...externalData.pending, ...externalData.inProcess];
       
@@ -934,6 +934,7 @@ export class DatabaseStorage implements IStorage {
       console.log('Starting B20 diagnosis sync from Snowflake...');
       
       // Fetch patients with B20 diagnosis from Snowflake
+      const { snowflakeClient } = await import('./snowflake-client');
       const b20Patients = await snowflakeClient.fetchPatientsWithB20Diagnosis();
       console.log(`Fetched ${b20Patients.length} patients with B20 diagnosis from Snowflake`);
       
@@ -1872,6 +1873,7 @@ export class DatabaseStorage implements IStorage {
   }> | null> {
     try {
       console.log(`Checking Snowflake for medication history of patient: ${patientId}`);
+      const { snowflakeClient } = await import('./snowflake-client');
       const snowflakeHistory = await snowflakeClient.getPatientMedicationHistory(patientId);
       
       if (!snowflakeHistory || snowflakeHistory.length === 0) {
@@ -2396,22 +2398,26 @@ export class DatabaseStorage implements IStorage {
   // ===== CARE MANAGER METHODS =====
 
   // Sync patients from Snowflake with batch upsert
-  async syncSnowflakePatients(input: { patients: InsertSnowflakePatient[]; skippedCount?: number }): Promise<{ patientsUpdated: number; skippedCount: number; lastSyncStatus: string; lastSyncMessage: string }> {
-    const { patients, skippedCount = 0 } = input;
-    
-    if (patients.length === 0) {
-      return {
-        patientsUpdated: 0,
-        skippedCount,
-        lastSyncStatus: 'success',
-        lastSyncMessage: 'No patients to sync'
-      };
-    }
-
-    const CHUNK_SIZE = 500;
-    let totalAffected = 0;
-
+  async syncSnowflakePatients(): Promise<{ patientsUpdated: number; skippedCount: number; lastSyncStatus: string; lastSyncMessage: string }> {
     try {
+      // Import snowflakeClient dynamically to avoid circular dependency
+      const { snowflakeClient } = await import('./snowflake-client');
+      
+      // Fetch patients from Snowflake
+      const { patients, skippedCount } = await snowflakeClient.fetchPatients();
+      
+      if (patients.length === 0) {
+        return {
+          patientsUpdated: 0,
+          skippedCount,
+          lastSyncStatus: 'success',
+          lastSyncMessage: 'No patients to sync'
+        };
+      }
+
+      const CHUNK_SIZE = 500;
+      let totalAffected = 0;
+
       // Process in chunks to respect parameter limits
       for (let i = 0; i < patients.length; i += CHUNK_SIZE) {
         const chunk = patients.slice(i, i + CHUNK_SIZE);
@@ -2466,8 +2472,8 @@ export class DatabaseStorage implements IStorage {
     } catch (error: any) {
       console.error('Error syncing Snowflake patients:', error);
       return {
-        patientsUpdated: totalAffected,
-        skippedCount,
+        patientsUpdated: 0,
+        skippedCount: 0,
         lastSyncStatus: 'error',
         lastSyncMessage: `Sync failed: ${error.message || 'Unknown error'}`
       };

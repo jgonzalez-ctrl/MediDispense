@@ -11,6 +11,7 @@ import {
   insertUserSchema,
   insertInjectionScheduleSchema,
   insertInjectionNotificationSchema,
+  insertCareManagerActionSchema,
   USER_ROLE,
   type UserRole,
   type User
@@ -2068,6 +2069,161 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error completing training:", error);
       res.status(500).json({ error: "Failed to complete training" });
+    }
+  });
+
+  // ==================== CARE MANAGER ENDPOINTS ====================
+
+  // Sync patients from Snowflake (API key authenticated, for scheduled jobs)
+  app.post("/api/care-manager/sync", requireApiKey, async (req, res) => {
+    try {
+      console.log("Starting Care Manager patient sync from Snowflake...");
+      
+      const result = await storage.syncSnowflakePatients();
+      
+      await storage.updateSyncState({
+        lastSyncAt: new Date(),
+        lastSyncStatus: result.lastSyncStatus,
+        lastSyncMessage: result.lastSyncMessage,
+        patientsUpdated: result.patientsUpdated
+      });
+      
+      // Check if sync actually failed even though no exception was thrown
+      if (result.lastSyncStatus === 'error') {
+        return res.status(500).json({
+          success: false,
+          error: "Sync failed",
+          details: result.lastSyncMessage,
+          patientsUpdated: result.patientsUpdated,
+          skippedCount: result.skippedCount
+        });
+      }
+      
+      res.json({
+        success: true,
+        patientsUpdated: result.patientsUpdated,
+        skippedCount: result.skippedCount,
+        status: result.lastSyncStatus,
+        message: result.lastSyncMessage
+      });
+    } catch (error) {
+      console.error("Error syncing Care Manager patients:", error);
+      
+      await storage.updateSyncState({
+        lastSyncAt: new Date(),
+        lastSyncStatus: 'error',
+        lastSyncMessage: error instanceof Error ? error.message : 'Unknown error',
+        patientsUpdated: 0
+      });
+      
+      res.status(500).json({ 
+        success: false,
+        error: "Failed to sync patients from Snowflake",
+        details: error instanceof Error ? error.message : "Unknown error"
+      });
+    }
+  });
+
+  // Get Care Manager patients - ALWAYS BLISSCARE PROGRAM only
+  app.get("/api/care-manager/patients", requireAuth, requireRole(USER_ROLE.CARE_MANAGER), async (req, res) => {
+    try {
+      // Care Manager dashboard ALWAYS shows BLISSCARE PROGRAM patients only
+      // This endpoint invariant ensures only program members are returned
+      const diagnosisType = req.query.diagnosisType as string | undefined;
+      
+      const patients = await storage.getSnowflakePatients({
+        blisscareOnly: true, // Always enforce BLISSCARE filtering
+        diagnosisType
+      });
+      
+      res.json(patients);
+    } catch (error) {
+      console.error("Error fetching Care Manager patients:", error);
+      res.status(500).json({ error: "Failed to fetch patients" });
+    }
+  });
+
+  // Get single Care Manager patient by ID
+  app.get("/api/care-manager/patients/:id", requireAuth, requireRole(USER_ROLE.CARE_MANAGER), async (req, res) => {
+    try {
+      const patient = await storage.getSnowflakePatient(req.params.id);
+      
+      if (!patient) {
+        return res.status(404).json({ error: "Patient not found" });
+      }
+      
+      res.json(patient);
+    } catch (error) {
+      console.error("Error fetching Care Manager patient:", error);
+      res.status(500).json({ error: "Failed to fetch patient" });
+    }
+  });
+
+  // Get Care Manager patients with their orders (for detailed dashboard view)
+  app.get("/api/care-manager/patients-with-orders", requireAuth, requireRole(USER_ROLE.CARE_MANAGER), async (req, res) => {
+    try {
+      const patientsWithOrders = await storage.getSnowflakePatientsWithOrders();
+      res.json(patientsWithOrders);
+    } catch (error) {
+      console.error("Error fetching patients with orders:", error);
+      res.status(500).json({ error: "Failed to fetch patients with orders" });
+    }
+  });
+
+  // Create Care Manager action
+  app.post("/api/care-manager/actions", requireAuth, requireRole(USER_ROLE.CARE_MANAGER), async (req, res) => {
+    try {
+      const actionData = insertCareManagerActionSchema.parse(req.body);
+      
+      const action = await storage.createCareManagerAction({
+        ...actionData,
+        createdBy: req.user!.id
+      });
+      
+      await createAuditLog(req, 'create_cm_action', 'care_manager_action', action.id, {
+        patientId: action.patientId,
+        actionType: action.actionType
+      });
+      
+      res.json(action);
+    } catch (error) {
+      console.error("Error creating Care Manager action:", error);
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: "Invalid request data", details: error.errors });
+      }
+      res.status(500).json({ error: "Failed to create action" });
+    }
+  });
+
+  // Get Care Manager actions (all or filtered by patient)
+  app.get("/api/care-manager/actions", requireAuth, requireRole(USER_ROLE.CARE_MANAGER), async (req, res) => {
+    try {
+      const patientId = req.query.patientId as string | undefined;
+      
+      const actions = patientId 
+        ? await storage.getCareManagerActions(patientId)
+        : await storage.getAllCareManagerActions();
+      
+      res.json(actions);
+    } catch (error) {
+      console.error("Error fetching Care Manager actions:", error);
+      res.status(500).json({ error: "Failed to fetch actions" });
+    }
+  });
+
+  // Get Care Manager sync state
+  app.get("/api/care-manager/sync-state", requireAuth, requireRole(USER_ROLE.CARE_MANAGER), async (req, res) => {
+    try {
+      const syncState = await storage.getSyncState();
+      res.json(syncState || {
+        lastSyncAt: null,
+        lastSyncStatus: 'never',
+        lastSyncMessage: 'No sync performed yet',
+        patientsUpdated: 0
+      });
+    } catch (error) {
+      console.error("Error fetching sync state:", error);
+      res.status(500).json({ error: "Failed to fetch sync state" });
     }
   });
 

@@ -5,6 +5,7 @@ import { registerRoutes } from "./routes";
 import { setupVite, serveStatic, log } from "./vite";
 import { seedDefaultUsers } from "./seed";
 import { injectionNotificationService } from "./injection-notification-service";
+import { careManagerSyncService } from "./care-manager-sync-service";
 
 const app = express();
 
@@ -76,6 +77,9 @@ app.use((req, res, next) => {
   
   // Start injection notification service (checks every hour)
   injectionNotificationService.start(60 * 60 * 1000);
+  
+  // Start Care Manager sync service (syncs patients from Snowflake every hour)
+  careManagerSyncService.start(60 * 60 * 1000);
 
   app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
     const status = err.status || err.statusCode || 500;

@@ -11,7 +11,8 @@ import {
   Syringe,
   Shield,
   Calendar,
-  BookOpen
+  BookOpen,
+  HeartHandshake
 } from "lucide-react";
 import {
   Sidebar,
@@ -64,6 +65,9 @@ export function AppSidebar() {
   
   // Check if user can manage settings (admin or manager)
   const canManageSettings = user && (user.role === 'admin' || user.role === 'manager');
+  
+  // Check if user is care manager
+  const isCareManager = user?.role === 'care_manager';
   
   // Fetch medication statistics
   const { data: medicationStats } = useQuery<Record<string, Record<string, number>>>({
@@ -176,6 +180,22 @@ export function AppSidebar() {
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>
+              
+              {/* Only visible to care_manager: Care Manager Dashboard */}
+              {isCareManager && (
+                <SidebarMenuItem>
+                  <SidebarMenuButton 
+                    asChild 
+                    className={location === "/care-manager" ? "bg-sidebar-accent" : ""}
+                    data-testid="nav-care-manager"
+                  >
+                    <Link href="/care-manager">
+                      <HeartHandshake className="h-4 w-4" />
+                      <span>Care Manager</span>
+                    </Link>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              )}
               
               {/* Always visible: Role Manual */}
               <SidebarMenuItem>
