@@ -230,19 +230,19 @@ export interface IStorage {
   completeTraining(userId: string, moduleId: string): Promise<void>;
   
   // Care Manager - Snowflake Patient methods
-  syncSnowflakePatients(): Promise<{ patientsUpdated: number; lastSyncStatus: string; lastSyncMessage: string }>;
-  getSnowflakePatients(blisscareOnly?: boolean): Promise<any[]>;
-  getSnowflakePatient(id: string): Promise<any | undefined>;
-  getSnowflakePatientsWithOrders(): Promise<any[]>;
+  syncSnowflakePatients(input: { patients: InsertSnowflakePatient[]; skippedCount?: number }): Promise<{ patientsUpdated: number; skippedCount: number; lastSyncStatus: string; lastSyncMessage: string }>;
+  getSnowflakePatients(filter?: { blisscareOnly?: boolean; insurancePrimary?: string; diagnosisType?: string }): Promise<SnowflakePatient[]>;
+  getSnowflakePatient(id: string): Promise<SnowflakePatient | null>;
+  getSnowflakePatientsWithOrders(): Promise<Array<SnowflakePatient & { orders: Order[] }>>;
   
   // Care Manager Action methods
-  createCareManagerAction(action: any): Promise<any>;
-  getCareManagerActions(patientId: string): Promise<any[]>;
-  getAllCareManagerActions(): Promise<any[]>;
+  createCareManagerAction(action: InsertCareManagerAction): Promise<CareManagerAction>;
+  getCareManagerActions(patientId: string): Promise<CareManagerAction[]>;
+  getAllCareManagerActions(): Promise<CareManagerAction[]>;
   
   // Care Manager Sync State methods
-  getSyncState(): Promise<any | undefined>;
-  updateSyncState(updates: any): Promise<any>;
+  getSyncState(): Promise<CareManagerSyncState | null>;
+  updateSyncState(updates: InsertCareManagerSyncState): Promise<CareManagerSyncState>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -2391,6 +2391,229 @@ export class DatabaseStorage implements IStorage {
       ordersRemoved: removedIds.length,
       removedIds
     };
+  }
+
+  // ===== CARE MANAGER METHODS =====
+
+  // Sync patients from Snowflake with batch upsert
+  async syncSnowflakePatients(input: { patients: InsertSnowflakePatient[]; skippedCount?: number }): Promise<{ patientsUpdated: number; skippedCount: number; lastSyncStatus: string; lastSyncMessage: string }> {
+    const { patients, skippedCount = 0 } = input;
+    
+    if (patients.length === 0) {
+      return {
+        patientsUpdated: 0,
+        skippedCount,
+        lastSyncStatus: 'success',
+        lastSyncMessage: 'No patients to sync'
+      };
+    }
+
+    const CHUNK_SIZE = 500;
+    let totalAffected = 0;
+
+    try {
+      // Process in chunks to respect parameter limits
+      for (let i = 0; i < patients.length; i += CHUNK_SIZE) {
+        const chunk = patients.slice(i, i + CHUNK_SIZE);
+        
+        // Perform bulk insert with conflict resolution for entire chunk
+        await db.transaction(async (tx) => {
+          const result = await tx
+            .insert(snowflakePatients)
+            .values(chunk)
+            .onConflictDoUpdate({
+              target: snowflakePatients.id,
+              set: {
+                lastName: sql`excluded.last_name`,
+                firstName: sql`excluded.first_name`,
+                dob: sql`excluded.dob`,
+                gender: sql`excluded.gender`,
+                address: sql`excluded.address`,
+                mobilePhone: sql`excluded.mobile_phone`,
+                email: sql`excluded.email`,
+                diagnosisType: sql`excluded.diagnosis_type`,
+                insurancePrimary: sql`excluded.insurance_primary`,
+                insurancePrimaryIssuedate: sql`excluded.insurance_primary_issuedate`,
+                insurancePrimaryExpirationdate: sql`excluded.insurance_primary_expirationdate`,
+                insuranceSecondary: sql`excluded.insurance_secondary`,
+                insuranceSecondaryIssuedate: sql`excluded.insurance_secondary_issuedate`,
+                insuranceSecondaryExpirationdate: sql`excluded.insurance_secondary_expirationdate`,
+                lastVisitDate: sql`excluded.last_visit_date`,
+                lastVisitType: sql`excluded.last_visit_type`,
+                lastVisitProvider: sql`excluded.last_visit_provider`,
+                nextVisitDate: sql`excluded.next_visit_date`,
+                nextVisitType: sql`excluded.next_visit_type`,
+                nextVisitProvider: sql`excluded.next_visit_provider`,
+                monthsBetweenVisits: sql`excluded.months_between_visits`,
+                targetDateBetweenVisits: sql`excluded.target_date_between_visits`,
+                syncedAt: sql`CURRENT_TIMESTAMP`,
+              },
+            })
+            .returning();
+          
+          totalAffected += result.length;
+        });
+      }
+
+      console.log(`Synced ${totalAffected} patients from Snowflake (actual affected rows, ${skippedCount} skipped)`);
+      
+      return {
+        patientsUpdated: totalAffected,
+        skippedCount,
+        lastSyncStatus: 'success',
+        lastSyncMessage: `Successfully synced ${totalAffected} patients${skippedCount > 0 ? ` (${skippedCount} skipped due to missing data)` : ''}`
+      };
+    } catch (error: any) {
+      console.error('Error syncing Snowflake patients:', error);
+      return {
+        patientsUpdated: totalAffected,
+        skippedCount,
+        lastSyncStatus: 'error',
+        lastSyncMessage: `Sync failed: ${error.message || 'Unknown error'}`
+      };
+    }
+  }
+
+  // Get Snowflake patients with optional filtering
+  async getSnowflakePatients(filter?: { 
+    blisscareOnly?: boolean;
+    insurancePrimary?: string;
+    diagnosisType?: string;
+  }): Promise<SnowflakePatient[]> {
+    const conditions = [];
+    
+    // Handle blisscareOnly filter (case-insensitive comparison)
+    if (filter?.blisscareOnly) {
+      conditions.push(sql`LOWER(${snowflakePatients.insurancePrimary}) = LOWER('BLISSCARE PROGRAM')`);
+    } else if (filter?.insurancePrimary) {
+      // Use explicit insurancePrimary filter only if blisscareOnly is false/undefined
+      conditions.push(eq(snowflakePatients.insurancePrimary, filter.insurancePrimary));
+    }
+    
+    if (filter?.diagnosisType) {
+      conditions.push(eq(snowflakePatients.diagnosisType, filter.diagnosisType));
+    }
+
+    let query = db.select().from(snowflakePatients);
+
+    // Apply where clause first if filters exist
+    if (conditions.length > 0) {
+      query = query.where(and(...conditions));
+    }
+
+    // Then apply ordering
+    return await query.orderBy(
+      sql`${snowflakePatients.nextVisitDate} NULLS LAST`,
+      snowflakePatients.lastName,
+      snowflakePatients.firstName
+    );
+  }
+
+  // Get single Snowflake patient by ID
+  async getSnowflakePatient(id: string): Promise<SnowflakePatient | null> {
+    const result = await db
+      .select()
+      .from(snowflakePatients)
+      .where(eq(snowflakePatients.id, id))
+      .limit(1);
+
+    return result[0] || null;
+  }
+
+  // Get Snowflake patients with their orders (deduplicated, one patient per row)
+  async getSnowflakePatientsWithOrders(): Promise<Array<SnowflakePatient & { orders: Order[] }>> {
+    // Left join snowflakePatients with orders on patient ID
+    const results = await db
+      .select({
+        patient: snowflakePatients,
+        order: orders
+      })
+      .from(snowflakePatients)
+      .leftJoin(orders, eq(snowflakePatients.id, orders.patientId))
+      .orderBy(
+        sql`${snowflakePatients.nextVisitDate} NULLS LAST`,
+        snowflakePatients.lastName
+      );
+
+    // Group orders by patient (deduplicate patients, aggregate orders)
+    const patientMap = new Map<string, SnowflakePatient & { orders: Order[] }>();
+    for (const row of results) {
+      const patientId = row.patient.id;
+      if (!patientMap.has(patientId)) {
+        patientMap.set(patientId, {
+          ...row.patient,
+          orders: []
+        });
+      }
+      if (row.order) {
+        patientMap.get(patientId)!.orders.push(row.order);
+      }
+    }
+
+    return Array.from(patientMap.values());
+  }
+
+  // Create a Care Manager action
+  async createCareManagerAction(action: InsertCareManagerAction): Promise<CareManagerAction> {
+    const result = await db
+      .insert(careManagerActions)
+      .values(action)
+      .returning();
+
+    return result[0];
+  }
+
+  // Get Care Manager actions for a patient
+  async getCareManagerActions(patientId: string): Promise<CareManagerAction[]> {
+    return await db
+      .select()
+      .from(careManagerActions)
+      .where(eq(careManagerActions.patientId, patientId))
+      .orderBy(desc(careManagerActions.createdAt));
+  }
+
+  // Get all Care Manager actions (all patients)
+  async getAllCareManagerActions(): Promise<CareManagerAction[]> {
+    return await db
+      .select()
+      .from(careManagerActions)
+      .orderBy(desc(careManagerActions.createdAt));
+  }
+
+  // Get sync state (singleton)
+  async getSyncState(): Promise<CareManagerSyncState | null> {
+    const result = await db
+      .select()
+      .from(careManagerSyncState)
+      .where(eq(careManagerSyncState.id, 'singleton'))
+      .limit(1);
+
+    return result[0] || null;
+  }
+
+  // Update sync state (upsert singleton with transaction for atomicity)
+  async updateSyncState(state: InsertCareManagerSyncState): Promise<CareManagerSyncState> {
+    return await db.transaction(async (tx) => {
+      const result = await tx
+        .insert(careManagerSyncState)
+        .values({
+          id: 'singleton',
+          ...state,
+        })
+        .onConflictDoUpdate({
+          target: careManagerSyncState.id,
+          set: {
+            lastSyncAt: state.lastSyncAt,
+            lastSyncStatus: state.lastSyncStatus,
+            lastSyncMessage: state.lastSyncMessage,
+            patientsUpdated: state.patientsUpdated,
+            updatedAt: sql`CURRENT_TIMESTAMP`,
+          },
+        })
+        .returning();
+
+      return result[0];
+    });
   }
 }
 

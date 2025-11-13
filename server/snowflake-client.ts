@@ -504,6 +504,106 @@ export class SnowflakeClient {
     }
   }
 
+  // Helper to get field value handling case variations from Snowflake
+  private getField(row: any, ...fieldNames: string[]): any {
+    for (const name of fieldNames) {
+      if (row[name] !== undefined && row[name] !== null) {
+        const value = row[name];
+        return typeof value === 'string' ? value.trim() || null : value;
+      }
+    }
+    return null;
+  }
+
+  // Transform Snowflake patient row to InsertSnowflakePatient type
+  // Returns null if required fields are missing
+  private mapSnowflakePatientRow(row: any): any | null {
+    const safeDate = (value: any): Date | null => {
+      if (!value) return null;
+      try {
+        const date = new Date(value);
+        return isNaN(date.getTime()) ? null : date;
+      } catch {
+        return null;
+      }
+    };
+
+    const safeNumber = (value: any): number | null => {
+      if (value === null || value === undefined) return null;
+      const num = Number(value);
+      return isNaN(num) ? null : num;
+    };
+
+    // Extract required fields
+    const id = this.getField(row, 'id', 'ID');
+    const lastName = this.getField(row, 'lastname', 'LASTNAME', 'lastName');
+    const firstName = this.getField(row, 'firstname', 'FIRSTNAME', 'firstName');
+
+    // Reject rows missing required identifiers
+    if (!id || !lastName || !firstName) {
+      console.warn('Skipping Snowflake patient row with missing required fields:', {
+        id: id || 'MISSING',
+        lastName: lastName || 'MISSING',
+        firstName: firstName || 'MISSING'
+      });
+      return null;
+    }
+
+    return {
+      id,
+      lastName,
+      firstName,
+      dob: safeDate(this.getField(row, 'dob', 'DOB')),
+      gender: this.getField(row, 'gender', 'GENDER', 'sex', 'SEX') || null,
+      address: this.getField(row, 'address', 'ADDRESS') || null,
+      mobilePhone: this.getField(row, 'mobilephone', 'MOBILEPHONE', 'mobilePhone') || null,
+      email: this.getField(row, 'email', 'EMAIL') || null,
+      diagnosisType: this.getField(row, 'diagnosis_type', 'DIAGNOSIS_TYPE', 'diagnosisType') || 'OTHER',
+      insurancePrimary: this.getField(row, 'insurance_primary', 'INSURANCE_PRIMARY', 'insurancePrimary') || null,
+      insurancePrimaryIssuedate: safeDate(this.getField(row, 'insurance_primary_issuedate', 'INSURANCE_PRIMARY_ISSUEDATE', 'insurancePrimaryIssuedate')),
+      insurancePrimaryExpirationdate: safeDate(this.getField(row, 'insurance_primary_expirationdate', 'INSURANCE_PRIMARY_EXPIRATIONDATE', 'insurancePrimaryExpirationdate')),
+      insuranceSecondary: this.getField(row, 'insurance_secondary', 'INSURANCE_SECONDARY', 'insuranceSecondary') || null,
+      insuranceSecondaryIssuedate: safeDate(this.getField(row, 'insurance_secondary_issuedate', 'INSURANCE_SECONDARY_ISSUEDATE', 'insuranceSecondaryIssuedate')),
+      insuranceSecondaryExpirationdate: safeDate(this.getField(row, 'insurance_secondary_expirationdate', 'INSURANCE_SECONDARY_EXPIRATIONDATE', 'insuranceSecondaryExpirationdate')),
+      lastVisitDate: safeDate(this.getField(row, 'last_visit_date', 'LAST_VISIT_DATE', 'lastVisitDate')),
+      lastVisitType: this.getField(row, 'last_visit_type', 'LAST_VISIT_TYPE', 'lastVisitType') || null,
+      lastVisitProvider: this.getField(row, 'last_visit_provider', 'LAST_VISIT_PROVIDER', 'lastVisitProvider') || null,
+      nextVisitDate: safeDate(this.getField(row, 'next_visit_date', 'NEXT_VISIT_DATE', 'nextVisitDate')),
+      nextVisitType: this.getField(row, 'next_visit_type', 'NEXT_VISIT_TYPE', 'nextVisitType') || null,
+      nextVisitProvider: this.getField(row, 'next_visit_provider', 'NEXT_VISIT_PROVIDER', 'nextVisitProvider') || null,
+      monthsBetweenVisits: safeNumber(this.getField(row, 'months_between_visits', 'MONTHS_BETWEEN_VISITS', 'monthsBetweenVisits')),
+      targetDateBetweenVisits: safeDate(this.getField(row, 'target_date_between_visits', 'TARGET_DATE_BETWEEN_VISITS', 'targetDateBetweenVisits')),
+    };
+  }
+
+  // Fetch all patients for Care Manager dashboard
+  // Returns patients and skipped count for observability
+  async fetchPatients(): Promise<{ patients: any[]; skippedCount: number }> {
+    try {
+      const rows = await this.executeQuery(SQL_PATIENTS);
+      console.log(`Fetched ${rows.length} raw patient records from Snowflake for Care Manager`);
+      
+      const mapped = rows
+        .map(row => this.mapSnowflakePatientRow(row))
+        .filter((patient): patient is any => patient !== null);
+      
+      const skippedCount = rows.length - mapped.length;
+      if (skippedCount > 0) {
+        console.warn(`Skipped ${skippedCount} patients with missing required fields (id, lastName, or firstName)`);
+      }
+      
+      console.log(`Validated ${mapped.length} patients for sync (${skippedCount} skipped)`);
+      
+      return {
+        patients: mapped,
+        skippedCount
+      };
+    } catch (error) {
+      console.error('Error fetching patients for Care Manager:', error);
+      throw error;
+    }
+  }
+
   // Transform Snowflake data to our local Order schema
   transformToLocalOrder(snowflakeRow: any, status: string = ORDER_STATUS.PENDING): any {
     // Support both legacy and new field names from new query
