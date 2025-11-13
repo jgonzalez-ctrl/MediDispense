@@ -83,6 +83,9 @@ const ACTION_TYPES = [
 ];
 
 function getPatientAlertFlag(patient: SnowflakePatient): 'red' | 'yellow' | null {
+  // Patients without a next visit date ALWAYS need assistance (red flag)
+  if (!patient.nextVisitDate) return 'red';
+  
   const months = parseFloat(patient.monthsBetweenVisits || '0');
   const isB20 = patient.diagnosisType === 'B20';
   
