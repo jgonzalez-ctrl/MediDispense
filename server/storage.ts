@@ -53,6 +53,7 @@ import {
 import { db } from "./db";
 import { eq, like, ilike, and, desc, asc, or, sql, gte, lte, lt, count, sum, max, countDistinct, isNull } from "drizzle-orm";
 import bcrypt from "bcryptjs";
+import { snowflakeClient } from "./snowflake-client";
 
 export interface IStorage {
   // User methods
@@ -232,7 +233,7 @@ export interface IStorage {
   syncSnowflakePatients(): Promise<{ patientsUpdated: number; skippedCount: number; lastSyncStatus: string; lastSyncMessage: string }>;
   getSnowflakePatients(filter?: { blisscareOnly?: boolean; insurancePrimary?: string; diagnosisType?: string }): Promise<SnowflakePatient[]>;
   getSnowflakePatient(id: string): Promise<SnowflakePatient | null>;
-  getSnowflakePatientsWithOrders(): Promise<Array<SnowflakePatient & { orders: Order[] }>>;
+  getSnowflakePatientsWithOrders(): Promise<Array<SnowflakePatient & { orders: Order[], lastAdministered?: string | null }>>;
   
   // Care Manager Action methods
   createCareManagerAction(action: InsertCareManagerAction): Promise<CareManagerAction>;
@@ -2553,7 +2554,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Get Snowflake patients with their orders (deduplicated, one patient per row)
-  async getSnowflakePatientsWithOrders(): Promise<Array<SnowflakePatient & { orders: Order[] }>> {
+  async getSnowflakePatientsWithOrders(): Promise<Array<SnowflakePatient & { orders: Order[], lastAdministered?: string | null }>> {
     // INNER join to only get patients WITH orders (medications)
     // ONLY BLISSCARE PROGRAM patients (insurancePrimary = 'BLISS CARES PROGRAM')
     const results = await db
@@ -2567,17 +2568,40 @@ export class DatabaseStorage implements IStorage {
       .orderBy(snowflakePatients.lastName);
 
     // Group orders by patient (deduplicate patients, aggregate orders)
-    const patientMap = new Map<string, SnowflakePatient & { orders: Order[] }>();
+    const patientMap = new Map<string, SnowflakePatient & { orders: Order[], lastAdministered?: string | null }>();
     for (const row of results) {
       const patientId = row.patient.id;
       if (!patientMap.has(patientId)) {
         patientMap.set(patientId, {
           ...row.patient,
-          orders: []
+          orders: [],
+          lastAdministered: null
         });
       }
       // With INNER JOIN, row.order is always present
       patientMap.get(patientId)!.orders.push(row.order);
+    }
+
+    // Fetch last administered dates from Snowflake
+    try {
+      const lastAdministeredMap = await snowflakeClient.getLastAdministeredOrders();
+      
+      // Merge last administered data into patient records
+      for (const [patientId, administeredRecords] of lastAdministeredMap.entries()) {
+        if (patientMap.has(patientId) && administeredRecords.length > 0) {
+          // Get the most recent administration date across all medication groups
+          const mostRecentDate = administeredRecords.reduce((latest, record) => {
+            return record.adminCreatedDateTime > latest ? record.adminCreatedDateTime : latest;
+          }, new Date(0));
+          
+          if (mostRecentDate.getTime() > 0) {
+            patientMap.get(patientId)!.lastAdministered = mostRecentDate.toISOString();
+          }
+        }
+      }
+    } catch (error) {
+      console.error('Error fetching last administered dates:', error);
+      // Continue without last administered data if there's an error
     }
 
     return Array.from(patientMap.values());

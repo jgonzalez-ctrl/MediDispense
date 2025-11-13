@@ -4,6 +4,101 @@ import { ORDER_STATUS } from '../shared/schema';
 // Specific medication keywords for vaccine-related orders from doctors
 const KEYWORDS = ["Apretude", "Cabenuva", "Yeztugo", "Sunlenca"];
 
+// SQL query to get last administered medication dates (Apretude/Cabenuva only, BLISS CARES PROGRAM patients)
+const SQL_LAST_ADMINISTERED = `
+WITH blisscare_patients AS (
+  -- Only BLISS CARES PROGRAM patients
+  SELECT DISTINCT pi.patientid
+  FROM patientinsurance pi
+  JOIN userrelationinsuranceplanusername u ON pi.userrelationshipinsuranceid = u.id
+  WHERE u.name = 'BLISS CARES PROGRAM'
+),
+orders AS (  -- ÓRDENES CREADAS (sin farmacia, con refills)
+  SELECT
+    pm.patientid,
+    pm.createddatetime                           AS med_createddatetime,
+    pm.createdby                                 AS med_createdby,
+    pm.prescriber                                AS order_prescriber,
+    pm.medicationname                            AS order_medication_name,
+    CASE
+      WHEN pm.medicationname ILIKE '%Apretude%' THEN 'Apretude'
+      WHEN pm.medicationname ILIKE '%Cabenuva%' THEN 'Cabenuva'
+    END                                          AS med_group
+  FROM patientmedication pm
+  INNER JOIN blisscare_patients bp ON pm.patientid = bp.patientid
+  WHERE pm.numberofrefillsprescribed IS NOT NULL
+    AND pm.pharmacyname IS NULL
+    AND (
+      pm.medicationname ILIKE '%Apretude%' OR
+      pm.medicationname ILIKE '%Cabenuva%'
+    )
+    AND pm.createddatetime >= DATEADD(month, -6, CURRENT_TIMESTAMP())
+),
+administered AS (  -- REGISTROS ADMINISTRADOS (mL, BLISS CARES PROGRAM only)
+  SELECT
+    pm.patientid,
+    pm.createddatetime                           AS admin_createddatetime,
+    pm.prescriber                                AS admin_prescriber,
+    pm.medicationname                            AS admin_medication_name,
+    CASE
+      WHEN pm.medicationname ILIKE '%Apretude%' THEN 'Apretude'
+      WHEN pm.medicationname ILIKE '%Cabenuva%' THEN 'Cabenuva'
+    END                                          AS med_group
+  FROM patientmedication pm
+  INNER JOIN blisscare_patients bp ON pm.patientid = bp.patientid
+  WHERE pm.dosageform = 'mL'
+    AND (
+      pm.medicationname ILIKE '%Apretude%' OR
+      pm.medicationname ILIKE '%Cabenuva%'
+    )
+    AND pm.createddatetime >= DATEADD(month, -6, CURRENT_TIMESTAMP())
+),
+matched AS (
+  SELECT
+    o.patientid,
+    o.med_group,
+    o.order_medication_name,
+    o.med_createddatetime,
+    o.med_createdby,
+    o.order_prescriber,
+    a.admin_createddatetime,
+    a.admin_prescriber,
+    ROW_NUMBER() OVER (
+      PARTITION BY o.patientid, o.med_group, o.med_createddatetime
+      ORDER BY a.admin_createddatetime
+    ) AS rn_admin
+  FROM orders o
+  LEFT JOIN administered a
+    ON a.patientid = o.patientid
+   AND a.med_group = o.med_group
+   AND a.admin_createddatetime >= o.med_createddatetime
+),
+last_admin_per_patient AS (
+  SELECT
+    m.*,
+    DATEDIFF('day', m.med_createddatetime, m.admin_createddatetime) AS days_to_admin,
+    ROW_NUMBER() OVER (
+      PARTITION BY m.patientid, m.med_group
+      ORDER BY m.admin_createddatetime DESC
+    ) AS rn_last
+  FROM matched m
+  WHERE m.rn_admin = 1
+    AND m.admin_createddatetime IS NOT NULL
+)
+SELECT
+  patientid                                  AS patient_id,
+  med_group                                  AS medication_group,
+  order_medication_name,
+  med_createddatetime,
+  med_createdby,
+  order_prescriber,
+  admin_createddatetime,
+  days_to_admin
+FROM last_admin_per_patient
+WHERE rn_last = 1
+ORDER BY med_group, admin_createddatetime DESC
+`;
+
 // SQL query for pending orders from doctors
 const SQL_PENDING = `
 WITH meds AS (
@@ -861,6 +956,83 @@ export class SnowflakeClient {
     } catch (error) {
       console.error('Error syncing external orders:', error);
       throw error;
+    }
+  }
+
+  // Get last administered medication dates for patients
+  async getLastAdministeredOrders(): Promise<Map<string, Array<{
+    patientId: string;
+    medicationGroup: string;
+    orderMedicationName: string;
+    medCreatedDateTime: Date;
+    medCreatedBy: string;
+    orderPrescriber: string;
+    adminCreatedDateTime: Date;
+    daysToAdmin: number;
+  }>>> {
+    try {
+      console.log('Fetching last administered medication dates from Snowflake (BLISS CARES PROGRAM only)');
+      const connection = await this.getConnection();
+
+      return new Promise((resolve, reject) => {
+        connection.execute({
+          sqlText: SQL_LAST_ADMINISTERED,
+          complete: (err, stmt, rows) => {
+            if (err) {
+              console.error('Error fetching last administered dates:', err);
+              reject(err);
+              return;
+            }
+
+            if (!rows || rows.length === 0) {
+              console.log('No last administered records found');
+              resolve(new Map());
+              return;
+            }
+
+            console.log(`Found ${rows.length} last administered records (BLISS CARES PROGRAM)`);
+
+            // Group by patient ID with date validation
+            const administeredMap = new Map<string, Array<any>>();
+
+            rows.forEach((row: any) => {
+              const patientId = String(row.PATIENT_ID);
+              
+              // Validate dates before creating Date objects
+              const medCreatedDate = row.MED_CREATEDDATETIME ? new Date(row.MED_CREATEDDATETIME) : null;
+              const adminCreatedDate = row.ADMIN_CREATEDDATETIME ? new Date(row.ADMIN_CREATEDDATETIME) : null;
+              
+              // Skip records with invalid dates
+              if (!medCreatedDate || isNaN(medCreatedDate.getTime()) || 
+                  !adminCreatedDate || isNaN(adminCreatedDate.getTime())) {
+                console.warn(`Skipping record for patient ${patientId}: invalid dates`);
+                return;
+              }
+
+              const record = {
+                patientId,
+                medicationGroup: String(row.MEDICATION_GROUP || ''),
+                orderMedicationName: String(row.ORDER_MEDICATION_NAME || ''),
+                medCreatedDateTime: medCreatedDate,
+                medCreatedBy: String(row.MED_CREATEDBY || ''),
+                orderPrescriber: String(row.ORDER_PRESCRIBER || ''),
+                adminCreatedDateTime: adminCreatedDate,
+                daysToAdmin: Number(row.DAYS_TO_ADMIN || 0)
+              };
+
+              if (!administeredMap.has(patientId)) {
+                administeredMap.set(patientId, []);
+              }
+              administeredMap.get(patientId)!.push(record);
+            });
+
+            resolve(administeredMap);
+          }
+        });
+      });
+    } catch (error) {
+      console.error('Error in getLastAdministeredOrders:', error);
+      throw error; // Propagate error instead of silently returning empty Map
     }
   }
 

@@ -72,6 +72,7 @@ interface SnowflakePatient {
   monthsBetweenVisits: string | null;
   targetDateBetweenVisits: string | null;
   syncedAt: string;
+  lastAdministered?: string | null;
 }
 
 const ACTION_TYPES = [
@@ -388,9 +389,9 @@ export default function CareManagerDashboard() {
                   <tr className="border-b">
                     <th className="text-left p-2 font-medium">Alert</th>
                     <th className="text-left p-2 font-medium">ID</th>
-                    <th className="text-left p-2 font-medium">Patient Name</th>
                     <th className="text-left p-2 font-medium">Medication</th>
                     <th className="text-left p-2 font-medium">NDC</th>
+                    <th className="text-left p-2 font-medium">Last Administered</th>
                     <th className="text-left p-2 font-medium">Diagnosis</th>
                     <th className="text-left p-2 font-medium">Insurance</th>
                     <th className="text-left p-2 font-medium">Last Visit</th>
@@ -418,9 +419,6 @@ export default function CareManagerDashboard() {
                           )}
                         </td>
                         <td className="p-2 text-sm" data-testid={`text-patient-id-${patient.id}`}>{patient.id}</td>
-                        <td className="p-2 font-medium" data-testid={`text-patient-name-${patient.id}`}>
-                          {patient.lastName}, {patient.firstName}
-                        </td>
                         <td className="p-2 text-sm text-muted-foreground" data-testid={`text-medication-${patient.id}`}>
                           {patient.orders && patient.orders.length > 0 ? (
                             <div className="space-y-1">
@@ -451,6 +449,13 @@ export default function CareManagerDashboard() {
                             </div>
                           ) : (
                             <span className="text-xs text-muted-foreground">-</span>
+                          )}
+                        </td>
+                        <td className="p-2 text-sm" data-testid={`text-last-administered-${patient.id}`}>
+                          {patient.lastAdministered ? (
+                            <div className="font-medium">{format(new Date(patient.lastAdministered), 'MM/dd/yyyy')}</div>
+                          ) : (
+                            <span className="text-muted-foreground">Not administered</span>
                           )}
                         </td>
                         <td className="p-2" data-testid={`text-diagnosis-${patient.id}`}>
