@@ -353,6 +353,7 @@ export default function CareManagerDashboard() {
                     <th className="text-left p-2 font-medium">ID</th>
                     <th className="text-left p-2 font-medium">Patient Name</th>
                     <th className="text-left p-2 font-medium">Medication</th>
+                    <th className="text-left p-2 font-medium">NDC</th>
                     <th className="text-left p-2 font-medium">Diagnosis</th>
                     <th className="text-left p-2 font-medium">Insurance</th>
                     <th className="text-left p-2 font-medium">Last Visit</th>
@@ -386,16 +387,33 @@ export default function CareManagerDashboard() {
                         <td className="p-2 text-sm text-muted-foreground" data-testid={`text-medication-${patient.id}`}>
                           {patient.orders && patient.orders.length > 0 ? (
                             <div className="space-y-1">
+                              {patient.orders.map((order: any, idx: number) => {
+                                const medName = order.vaccineName || '';
+                                const truncatedName = medName.length > 20 ? medName.substring(0, 20) + '...' : medName;
+                                return (
+                                  <div key={idx} className="text-xs" title={medName}>
+                                    <Badge variant="outline" className="text-xs">
+                                      {truncatedName}
+                                    </Badge>
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          ) : (
+                            <span className="text-xs text-muted-foreground">No medications</span>
+                          )}
+                        </td>
+                        <td className="p-2 text-sm text-muted-foreground" data-testid={`text-ndc-${patient.id}`}>
+                          {patient.orders && patient.orders.length > 0 ? (
+                            <div className="space-y-1">
                               {patient.orders.map((order: any, idx: number) => (
-                                <div key={idx} className="text-xs">
-                                  <Badge variant="outline" className="text-xs">
-                                    {order.vaccineName}
-                                  </Badge>
+                                <div key={idx} className="text-xs font-mono">
+                                  {order.ndc || '-'}
                                 </div>
                               ))}
                             </div>
                           ) : (
-                            <span className="text-xs text-muted-foreground">No medications</span>
+                            <span className="text-xs text-muted-foreground">-</span>
                           )}
                         </td>
                         <td className="p-2" data-testid={`text-diagnosis-${patient.id}`}>
