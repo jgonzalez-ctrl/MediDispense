@@ -11,11 +11,15 @@ import {
   trainingModules,
   userTrainings,
   systemNotifications,
+  snowflakePatients,
+  careManagerActions,
+  careManagerSyncState,
   ENTRY_METHOD,
   INJECTION_STATUS,
   NOTIFICATION_TYPE,
   TRAINING_STATUS,
   SYSTEM_NOTIFICATION_TYPE,
+  CM_ACTION_TYPE,
   type User, 
   type InsertUser,
   type Order,
@@ -38,7 +42,13 @@ import {
   type TrainingModule,
   type UserTraining,
   type SystemNotification,
-  type InsertSystemNotification
+  type InsertSystemNotification,
+  type SnowflakePatient,
+  type InsertSnowflakePatient,
+  type CareManagerAction,
+  type InsertCareManagerAction,
+  type CareManagerSyncState,
+  type InsertCareManagerSyncState
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, like, and, desc, or, sql, gte, lte, lt, count, sum, max, countDistinct, isNull } from "drizzle-orm";
@@ -218,6 +228,21 @@ export interface IStorage {
   assignTrainingToUser(userId: string, role: string): Promise<void>;
   updateTrainingProgress(userId: string, moduleId: string, progress: number): Promise<void>;
   completeTraining(userId: string, moduleId: string): Promise<void>;
+  
+  // Care Manager - Snowflake Patient methods
+  syncSnowflakePatients(): Promise<{ patientsUpdated: number; lastSyncStatus: string; lastSyncMessage: string }>;
+  getSnowflakePatients(blisscareOnly?: boolean): Promise<any[]>;
+  getSnowflakePatient(id: string): Promise<any | undefined>;
+  getSnowflakePatientsWithOrders(): Promise<any[]>;
+  
+  // Care Manager Action methods
+  createCareManagerAction(action: any): Promise<any>;
+  getCareManagerActions(patientId: string): Promise<any[]>;
+  getAllCareManagerActions(): Promise<any[]>;
+  
+  // Care Manager Sync State methods
+  getSyncState(): Promise<any | undefined>;
+  updateSyncState(updates: any): Promise<any>;
 }
 
 export class DatabaseStorage implements IStorage {

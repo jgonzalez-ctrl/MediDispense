@@ -90,6 +90,7 @@ export const orders = pgTable("orders", {
   idCardIssuedDate: timestamp("id_card_issued_date"),
   diagnosisB20: boolean("diagnosis_b20").default(false), // HIV with symptomatic disease (ICD-10: B20)
   diagnosisB20UpdatedAt: timestamp("diagnosis_b20_updated_at"),
+  snowflakePatientId: text("snowflake_patient_id"), // Nullable link to snowflake_patients for enriched patient data
 });
 
 // Entry method enum for scan logs
@@ -416,3 +417,83 @@ export const insertSystemNotificationSchema = createInsertSchema(systemNotificat
 
 export type SystemNotification = typeof systemNotifications.$inferSelect;
 export type InsertSystemNotification = z.infer<typeof insertSystemNotificationSchema>;
+
+// Care Manager - Patient Data from Snowflake
+export const snowflakePatients = pgTable("snowflake_patients", {
+  id: text("id").primaryKey(), // Reuse Snowflake patient ID for idempotency
+  lastname: text("lastname"),
+  firstname: text("firstname"),
+  dob: timestamp("dob"),
+  gender: text("gender"),
+  address: text("address"),
+  mobilephone: text("mobilephone"),
+  email: text("email"),
+  diagnosisType: text("diagnosis_type"), // B20 / PrEP / OTHER
+  insurancePrimary: text("insurance_primary"),
+  insurancePrimaryIssuedate: timestamp("insurance_primary_issuedate"),
+  insurancePrimaryExpirationdate: timestamp("insurance_primary_expirationdate"),
+  insuranceSecondary: text("insurance_secondary"),
+  insuranceSecondaryIssuedate: timestamp("insurance_secondary_issuedate"),
+  insuranceSecondaryExpirationdate: timestamp("insurance_secondary_expirationdate"),
+  lastVisitDate: timestamp("last_visit_date"),
+  lastVisitType: text("last_visit_type"),
+  lastVisitProvider: text("last_visit_provider"),
+  nextVisitDate: timestamp("next_visit_date"),
+  nextVisitType: text("next_visit_type"),
+  nextVisitProvider: text("next_visit_provider"),
+  monthsBetweenVisits: decimal("months_between_visits", { precision: 10, scale: 2 }),
+  targetDateBetweenVisits: timestamp("target_date_between_visits"),
+  syncedAt: timestamp("synced_at").notNull().defaultNow(),
+});
+
+// Care Manager Action Types
+export const CM_ACTION_TYPE = {
+  CALL_MADE: 'call_made',
+  EMAIL_SENT: 'email_sent',
+  MESSAGE_LEFT: 'message_left',
+  APPOINTMENT_SCHEDULED: 'appointment_scheduled',
+  FOLLOW_UP_NEEDED: 'follow_up_needed',
+  OTHER: 'other'
+} as const;
+
+export type CmActionType = typeof CM_ACTION_TYPE[keyof typeof CM_ACTION_TYPE];
+
+// Care Manager Actions - Tracking Care Manager interactions with patients
+export const careManagerActions = pgTable("care_manager_actions", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  patientId: text("patient_id").references(() => snowflakePatients.id).notNull(),
+  actionType: text("action_type").notNull(), // call_made, email_sent, etc.
+  comment: text("comment").notNull(),
+  createdBy: varchar("created_by").references(() => users.id).notNull(),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+// Care Manager Sync State - Track last sync timestamp
+export const careManagerSyncState = pgTable("care_manager_sync_state", {
+  id: varchar("id").primaryKey().default('singleton'), // Single row table
+  lastSyncAt: timestamp("last_sync_at"),
+  lastSyncStatus: text("last_sync_status"), // success, error
+  lastSyncMessage: text("last_sync_message"),
+  patientsUpdated: integer("patients_updated").default(0),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+export const insertSnowflakePatientSchema = createInsertSchema(snowflakePatients).omit({
+  syncedAt: true,
+});
+
+export const insertCareManagerActionSchema = createInsertSchema(careManagerActions).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const insertCareManagerSyncStateSchema = createInsertSchema(careManagerSyncState).omit({
+  updatedAt: true,
+});
+
+export type SnowflakePatient = typeof snowflakePatients.$inferSelect;
+export type InsertSnowflakePatient = z.infer<typeof insertSnowflakePatientSchema>;
+export type CareManagerAction = typeof careManagerActions.$inferSelect;
+export type InsertCareManagerAction = z.infer<typeof insertCareManagerActionSchema>;
+export type CareManagerSyncState = typeof careManagerSyncState.$inferSelect;
+export type InsertCareManagerSyncState = z.infer<typeof insertCareManagerSyncStateSchema>;
