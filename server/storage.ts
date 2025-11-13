@@ -51,7 +51,7 @@ import {
   type InsertCareManagerSyncState
 } from "@shared/schema";
 import { db } from "./db";
-import { eq, like, and, desc, asc, or, sql, gte, lte, lt, count, sum, max, countDistinct, isNull } from "drizzle-orm";
+import { eq, like, ilike, and, desc, asc, or, sql, gte, lte, lt, count, sum, max, countDistinct, isNull } from "drizzle-orm";
 import bcrypt from "bcryptjs";
 
 export interface IStorage {
@@ -2486,42 +2486,32 @@ export class DatabaseStorage implements IStorage {
     insurancePrimary?: string;
     diagnosisType?: string;
   }): Promise<SnowflakePatient[]> {
-    const conditions = [];
+    // Use raw SQL with correct column names (from schema)
+    let query = 'SELECT * FROM snowflake_patients';
+    const conditions: string[] = [];
     
-    // Handle blisscareOnly filter (case-insensitive comparison)
     if (filter?.blisscareOnly) {
-      conditions.push(sql`LOWER(${snowflakePatients.insurancePrimary}) = LOWER('BLISSCARE PROGRAM')`);
+      conditions.push("LOWER(insurance_primary) = LOWER('BLISS CARES PROGRAM')");
+      if (filter.diagnosisType) {
+        conditions.push(`diagnosis_type = '${filter.diagnosisType}'`);
+      }
     } else if (filter?.insurancePrimary) {
-      // Use explicit insurancePrimary filter only if blisscareOnly is false/undefined
-      conditions.push(eq(snowflakePatients.insurancePrimary, filter.insurancePrimary));
+      conditions.push(`insurance_primary = '${filter.insurancePrimary}'`);
+      if (filter.diagnosisType) {
+        conditions.push(`diagnosis_type = '${filter.diagnosisType}'`);
+      }
+    } else if (filter?.diagnosisType) {
+      conditions.push(`diagnosis_type = '${filter.diagnosisType}'`);
     }
     
-    if (filter?.diagnosisType) {
-      conditions.push(eq(snowflakePatients.diagnosisType, filter.diagnosisType));
-    }
-
-    // Build query with conditions
     if (conditions.length > 0) {
-      return await db
-        .select()
-        .from(snowflakePatients)
-        .where(and(...conditions))
-        .orderBy(
-          snowflakePatients.nextVisitDate,
-          snowflakePatients.lastName,
-          snowflakePatients.firstName
-        );
+      query += ' WHERE ' + conditions.join(' AND ');
     }
     
-    // No conditions, just ordering
-    return await db
-      .select()
-      .from(snowflakePatients)
-      .orderBy(
-        snowflakePatients.nextVisitDate,
-        snowflakePatients.lastName,
-        snowflakePatients.firstName
-      );
+    query += ' ORDER BY lastname, firstname';
+    
+    const result = await db.execute(sql.raw(query));
+    return result.rows as any[];
   }
 
   // Get single Snowflake patient by ID
@@ -2545,10 +2535,7 @@ export class DatabaseStorage implements IStorage {
       })
       .from(snowflakePatients)
       .leftJoin(orders, eq(snowflakePatients.id, orders.patientId))
-      .orderBy(
-        snowflakePatients.nextVisitDate,
-        snowflakePatients.lastName
-      );
+      .orderBy(snowflakePatients.lastName);
 
     // Group orders by patient (deduplicate patients, aggregate orders)
     const patientMap = new Map<string, SnowflakePatient & { orders: Order[] }>();
