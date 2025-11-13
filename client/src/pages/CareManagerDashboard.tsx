@@ -6,8 +6,14 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
 import { useIsMobile } from "@/hooks/use-mobile";
-import { Users, AlertTriangle, Clock, RefreshCw } from "lucide-react";
-import { format, differenceInMonths, parseISO } from "date-fns";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Users, AlertTriangle, Clock, RefreshCw, MoreVertical, CreditCard, FileText } from "lucide-react";
+import { format } from "date-fns";
 import {
   Dialog,
   DialogContent,
@@ -38,15 +44,16 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import PatientIDCardModal from "@/components/PatientIDCardModal";
 
 interface SnowflakePatient {
   id: string;
-  firstName: string | null;
-  lastName: string | null;
+  lastname: string | null;
+  firstname: string | null;
   dob: string | null;
   gender: string | null;
   address: string | null;
-  mobilePhone: string | null;
+  mobilephone: string | null;
   email: string | null;
   diagnosisType: string;
   insurancePrimary: string | null;
@@ -61,55 +68,33 @@ interface SnowflakePatient {
   nextVisitDate: string | null;
   nextVisitType: string | null;
   nextVisitProvider: string | null;
-  monthsBetweenVisits: number | null;
+  monthsBetweenVisits: string | null;
   targetDateBetweenVisits: string | null;
   syncedAt: string;
-}
-
-interface CareManagerAction {
-  id: string;
-  patientId: string;
-  actionType: string;
-  comment: string;
-  createdBy: string;
-  createdAt: string;
 }
 
 const ACTION_TYPES = [
   { value: 'call_made', label: 'Call Made' },
   { value: 'email_sent', label: 'Email Sent' },
-  { value: 'message_sent', label: 'Message Sent' },
+  { value: 'message_left', label: 'Message Left' },
   { value: 'appointment_scheduled', label: 'Appointment Scheduled' },
   { value: 'follow_up_needed', label: 'Follow-up Needed' },
-  { value: 'no_answer', label: 'No Answer' },
-  { value: 'left_voicemail', label: 'Left Voicemail' },
+  { value: 'other', label: 'Other' },
 ];
 
-function safeParseDate(dateString: string | null | undefined): Date | null {
-  if (!dateString || dateString.trim() === '') return null;
-  try {
-    const parsed = parseISO(dateString);
-    return isNaN(parsed.getTime()) ? null : parsed;
-  } catch {
-    return null;
-  }
-}
-
-function getPatientRedFlag(patient: SnowflakePatient): 'red' | 'yellow' | 'green' {
-  if (!patient.lastVisitDate) return 'red'; // Missing data = RED flag for follow-up
-  
-  const lastVisit = safeParseDate(patient.lastVisitDate);
-  if (!lastVisit) return 'red'; // Invalid date = RED flag
-  
-  const monthsSinceLastVisit = differenceInMonths(new Date(), lastVisit);
+function getPatientAlertFlag(patient: SnowflakePatient): 'red' | 'yellow' | null {
+  const months = parseFloat(patient.monthsBetweenVisits || '0');
   const isB20 = patient.diagnosisType === 'B20';
   
-  if (isB20 && monthsSinceLastVisit > 3) return 'red';
-  if (!isB20 && monthsSinceLastVisit > 6) return 'red';
-  if (isB20 && monthsSinceLastVisit > 2) return 'yellow';
-  if (!isB20 && monthsSinceLastVisit > 4) return 'yellow';
+  // Red flags based on monthsBetweenVisits
+  if (isB20 && months > 3) return 'red';
+  if (!isB20 && months > 6) return 'red';
   
-  return 'green';
+  // Yellow flags (warning before red)
+  if (isB20 && months > 2.5) return 'yellow';
+  if (!isB20 && months > 5) return 'yellow';
+  
+  return null;
 }
 
 const actionFormSchema = insertCareManagerActionSchema.omit({ id: true, createdAt: true, createdBy: true }).extend({
@@ -122,6 +107,8 @@ export default function CareManagerDashboard() {
   const [isDetailsModalOpen, setIsDetailsModalOpen] = useState(false);
   const [isActionDialogOpen, setIsActionDialogOpen] = useState(false);
   const [actionPatient, setActionPatient] = useState<SnowflakePatient | null>(null);
+  const [isIdCardModalOpen, setIsIdCardModalOpen] = useState(false);
+  const [idCardPatient, setIdCardPatient] = useState<SnowflakePatient | null>(null);
 
   const queryClient = useQueryClient();
   const { toast } = useToast();
@@ -144,7 +131,7 @@ export default function CareManagerDashboard() {
       if (!response.ok) throw new Error('Failed to fetch patients');
       return response.json();
     },
-    refetchInterval: 300000, // Refresh every 5 minutes
+    refetchInterval: 300000,
   });
 
   const { data: syncState } = useQuery({
@@ -154,7 +141,7 @@ export default function CareManagerDashboard() {
       if (!response.ok) throw new Error('Failed to fetch sync state');
       return response.json();
     },
-    refetchInterval: 60000, // Refresh every minute
+    refetchInterval: 60000,
   });
 
   const actionMutation = useMutation({
@@ -199,173 +186,264 @@ export default function CareManagerDashboard() {
     setIsDetailsModalOpen(true);
   };
 
+  const handlePrintIdCard = (patient: SnowflakePatient) => {
+    setIdCardPatient(patient);
+    setIsIdCardModalOpen(true);
+  };
+
+  // Sort: Red flags first, then yellow, then by name
   const sortedPatients = [...patients].sort((a, b) => {
-    const flagA = getPatientRedFlag(a);
-    const flagB = getPatientRedFlag(b);
+    const flagA = getPatientAlertFlag(a);
+    const flagB = getPatientAlertFlag(b);
     
     if (flagA === 'red' && flagB !== 'red') return -1;
     if (flagB === 'red' && flagA !== 'red') return 1;
-    if (flagA === 'yellow' && flagB === 'green') return -1;
-    if (flagB === 'yellow' && flagA === 'green') return 1;
+    if (flagA === 'yellow' && flagB === 'yellow') return 0;
+    if (flagA === 'yellow' && !flagB) return -1;
+    if (!flagA && flagB === 'yellow') return 1;
     
-    if (!a.nextVisitDate && b.nextVisitDate) return 1;
-    if (a.nextVisitDate && !b.nextVisitDate) return -1;
-    if (a.nextVisitDate && b.nextVisitDate) {
-      return new Date(a.nextVisitDate).getTime() - new Date(b.nextVisitDate).getTime();
-    }
-    
-    return `${a.lastName} ${a.firstName}`.localeCompare(`${b.lastName} ${b.firstName}`);
+    const nameA = `${a.lastname || ''} ${a.firstname || ''}`.toLowerCase();
+    const nameB = `${b.lastname || ''} ${b.firstname || ''}`.toLowerCase();
+    return nameA.localeCompare(nameB);
   });
 
-  const redFlagCount = patients.filter(p => getPatientRedFlag(p) === 'red').length;
-  const yellowFlagCount = patients.filter(p => getPatientRedFlag(p) === 'yellow').length;
+  const redFlagCount = patients.filter(p => getPatientAlertFlag(p) === 'red').length;
+  const yellowFlagCount = patients.filter(p => getPatientAlertFlag(p) === 'yellow').length;
 
   if (isLoading) {
     return (
       <div className="flex items-center justify-center h-screen">
-        <RefreshCw className="h-8 w-8 animate-spin text-primary" />
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto mb-4"></div>
+          <p className="text-muted-foreground">Loading patients...</p>
+        </div>
       </div>
     );
   }
 
   return (
-    <div className="p-4 space-y-4">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-3xl font-bold" data-testid="text-page-title">Care Manager Dashboard</h1>
-          <p className="text-muted-foreground">BLISSCARE PROGRAM Patients</p>
-        </div>
-      </div>
-
-      <div className="grid gap-4 md:grid-cols-3">
+    <div className="p-6 space-y-6">
+      {/* Header Stats */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">Total Patients</CardTitle>
             <Users className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold" data-testid="text-total-patients">{patients.length}</div>
-            <p className="text-xs text-muted-foreground">Active BLISSCARE patients</p>
+            <div className="text-2xl font-bold">{patients.length}</div>
+            <p className="text-xs text-muted-foreground">BLISS CARES PROGRAM</p>
           </CardContent>
         </Card>
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">High Priority</CardTitle>
+            <CardTitle className="text-sm font-medium">Needs Assistance</CardTitle>
             <AlertTriangle className="h-4 w-4 text-destructive" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-destructive" data-testid="text-red-flags">{redFlagCount}</div>
-            <p className="text-xs text-muted-foreground">Patients needing immediate attention</p>
+            <div className="text-2xl font-bold text-destructive">{redFlagCount}</div>
+            <p className="text-xs text-muted-foreground">Immediate follow-up required</p>
           </CardContent>
         </Card>
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Follow-up Needed</CardTitle>
+            <CardTitle className="text-sm font-medium">Watch List</CardTitle>
             <Clock className="h-4 w-4 text-yellow-600" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-yellow-600" data-testid="text-yellow-flags">{yellowFlagCount}</div>
-            <p className="text-xs text-muted-foreground">Patients approaching threshold</p>
+            <div className="text-2xl font-bold text-yellow-600">{yellowFlagCount}</div>
+            <p className="text-xs text-muted-foreground">Approaching target date</p>
           </CardContent>
         </Card>
       </div>
 
-      {syncState && (
-        <Card>
-          <CardContent className="pt-6">
-            <div className="flex items-center justify-between text-sm">
-              <div className="flex items-center gap-2">
-                <RefreshCw className="h-4 w-4" />
-                <span>Last Sync: {syncState.lastSyncAt && safeParseDate(syncState.lastSyncAt) ? format(safeParseDate(syncState.lastSyncAt)!, 'PPp') : 'Never'}</span>
-              </div>
-              <Badge variant={syncState.lastSyncStatus === 'success' ? 'default' : 'destructive'}>
-                {syncState.lastSyncStatus}
-              </Badge>
-            </div>
-          </CardContent>
-        </Card>
-      )}
-
+      {/* Patients Table */}
       <Card>
         <CardHeader>
-          <CardTitle>Patient List</CardTitle>
+          <div className="flex items-center justify-between">
+            <CardTitle>Patient Care Management</CardTitle>
+            {syncState && (
+              <p className="text-xs text-muted-foreground">
+                Last sync: {syncState.lastSyncAt ? format(new Date(syncState.lastSyncAt), 'PPp') : 'Never'}
+              </p>
+            )}
+          </div>
         </CardHeader>
         <CardContent>
-          {sortedPatients.length === 0 ? (
-            <div className="text-center py-12 text-muted-foreground">
-              <Users className="h-12 w-12 mx-auto mb-4 opacity-50" />
-              <p>No BLISSCARE patients found</p>
-            </div>
-          ) : (
-            <div className="space-y-2">
+          {isMobile ? (
+            // Mobile Card View
+            <div className="space-y-3">
               {sortedPatients.map((patient) => {
-                const flag = getPatientRedFlag(patient);
-                const fullName = `${patient.lastName}, ${patient.firstName}`;
-                const lastVisitParsed = safeParseDate(patient.lastVisitDate);
-                const monthsSinceLast = lastVisitParsed 
-                  ? differenceInMonths(new Date(), lastVisitParsed)
-                  : null;
-
+                const flag = getPatientAlertFlag(patient);
                 return (
-                  <div
-                    key={patient.id}
-                    className="flex items-center justify-between p-4 border rounded-lg hover-elevate active-elevate-2 cursor-pointer"
-                    onClick={() => handleOpenDetails(patient)}
-                    data-testid={`card-patient-${patient.id}`}
-                  >
-                    <div className="flex items-center gap-4 flex-1">
-                      <div className={`w-3 h-3 rounded-full ${
-                        flag === 'red' ? 'bg-destructive' : 
-                        flag === 'yellow' ? 'bg-yellow-500' : 
-                        'bg-green-500'
-                      }`} />
-                      
-                      <div className="flex-1">
-                        <div className="font-medium">{fullName}</div>
-                        <div className="text-sm text-muted-foreground">
-                          {patient.diagnosisType} • Last Visit: {
-                            lastVisitParsed 
-                              ? `${format(lastVisitParsed, 'MM/dd/yyyy')} (${monthsSinceLast} mo ago)`
-                              : 'No visit recorded'
-                          }
-                        </div>
-                        {patient.nextVisitDate && safeParseDate(patient.nextVisitDate) && (
-                          <div className="text-sm text-muted-foreground">
-                            Next Visit: {format(safeParseDate(patient.nextVisitDate)!, 'MM/dd/yyyy')} • {patient.nextVisitType}
+                  <Card key={patient.id} className={flag === 'red' ? 'border-destructive' : flag === 'yellow' ? 'border-yellow-500' : ''}>
+                    <CardContent className="p-4">
+                      <div className="space-y-2">
+                        <div className="flex items-center justify-between">
+                          <div className="font-medium">
+                            {patient.lastname}, {patient.firstname}
                           </div>
-                        )}
+                          {flag && (
+                            <Badge variant={flag === 'red' ? 'destructive' : 'secondary'} className={flag === 'yellow' ? 'bg-yellow-500 text-white' : ''}>
+                              {flag === 'red' ? 'NEEDS ASSISTANCE' : 'WATCH'}
+                            </Badge>
+                          )}
+                        </div>
+                        <div className="text-sm text-muted-foreground">ID: {patient.id}</div>
+                        <div className="text-sm">
+                          <strong>Diagnosis:</strong> {patient.diagnosisType || 'N/A'}
+                        </div>
+                        <div className="text-sm">
+                          <strong>Insurance:</strong> {patient.insurancePrimary || 'N/A'}
+                        </div>
+                        <div className="flex gap-2 mt-3">
+                          <Button size="sm" onClick={() => handleOpenActionDialog(patient)} data-testid={`button-ccm-action-${patient.id}`}>
+                            CCM Action
+                          </Button>
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                              <Button size="sm" variant="outline" data-testid={`button-menu-${patient.id}`}>
+                                <MoreVertical className="h-4 w-4" />
+                              </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end">
+                              <DropdownMenuItem onClick={() => handlePrintIdCard(patient)} data-testid={`menu-print-id-${patient.id}`}>
+                                <CreditCard className="h-4 w-4 mr-2" />
+                                Print ID
+                              </DropdownMenuItem>
+                              <DropdownMenuItem onClick={() => handleOpenDetails(patient)} data-testid={`menu-details-${patient.id}`}>
+                                <FileText className="h-4 w-4 mr-2" />
+                                Details
+                              </DropdownMenuItem>
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                        </div>
                       </div>
-                    </div>
-
-                    <Button
-                      size="sm"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleOpenActionDialog(patient);
-                      }}
-                      data-testid={`button-cm-action-${patient.id}`}
-                    >
-                      CM Action
-                    </Button>
-                  </div>
+                    </CardContent>
+                  </Card>
                 );
               })}
+            </div>
+          ) : (
+            // Desktop Table View
+            <div className="overflow-x-auto">
+              <table className="w-full">
+                <thead>
+                  <tr className="border-b">
+                    <th className="text-left p-2 font-medium">Alert</th>
+                    <th className="text-left p-2 font-medium">ID</th>
+                    <th className="text-left p-2 font-medium">Patient Name</th>
+                    <th className="text-left p-2 font-medium">Medication</th>
+                    <th className="text-left p-2 font-medium">Diagnosis</th>
+                    <th className="text-left p-2 font-medium">Insurance</th>
+                    <th className="text-left p-2 font-medium">Last Visit</th>
+                    <th className="text-left p-2 font-medium">Next Visit</th>
+                    <th className="text-left p-2 font-medium">Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {sortedPatients.map((patient) => {
+                    const flag = getPatientAlertFlag(patient);
+                    return (
+                      <tr key={patient.id} className="border-b hover-elevate" data-testid={`row-patient-${patient.id}`}>
+                        <td className="p-2">
+                          {flag === 'red' && (
+                            <Badge variant="destructive" className="text-xs">
+                              <AlertTriangle className="h-3 w-3 mr-1" />
+                              ASSIST
+                            </Badge>
+                          )}
+                          {flag === 'yellow' && (
+                            <Badge className="bg-yellow-500 text-white text-xs">
+                              <Clock className="h-3 w-3 mr-1" />
+                              WATCH
+                            </Badge>
+                          )}
+                        </td>
+                        <td className="p-2 text-sm" data-testid={`text-patient-id-${patient.id}`}>{patient.id}</td>
+                        <td className="p-2 font-medium" data-testid={`text-patient-name-${patient.id}`}>
+                          {patient.lastname}, {patient.firstname}
+                        </td>
+                        <td className="p-2 text-sm text-muted-foreground" data-testid={`text-medication-${patient.id}`}>
+                          {/* Medication will come from orders if linked */}
+                          -
+                        </td>
+                        <td className="p-2" data-testid={`text-diagnosis-${patient.id}`}>
+                          <Badge variant="outline">{patient.diagnosisType || 'N/A'}</Badge>
+                        </td>
+                        <td className="p-2 text-sm" data-testid={`text-insurance-${patient.id}`}>
+                          {patient.insurancePrimary || 'N/A'}
+                        </td>
+                        <td className="p-2 text-sm" data-testid={`text-last-visit-${patient.id}`}>
+                          {patient.lastVisitDate ? (
+                            <div>
+                              <div className="font-medium">{format(new Date(patient.lastVisitDate), 'MM/dd/yyyy')}</div>
+                              <div className="text-xs text-muted-foreground">{patient.lastVisitType || 'Unknown'}</div>
+                            </div>
+                          ) : (
+                            <span className="text-muted-foreground">N/A</span>
+                          )}
+                        </td>
+                        <td className="p-2 text-sm" data-testid={`text-next-visit-${patient.id}`}>
+                          {patient.nextVisitDate ? (
+                            <div>
+                              <div className="font-medium">{format(new Date(patient.nextVisitDate), 'MM/dd/yyyy')}</div>
+                              <div className="text-xs text-muted-foreground">{patient.nextVisitType || 'Unknown'}</div>
+                            </div>
+                          ) : (
+                            <span className="text-muted-foreground">N/A</span>
+                          )}
+                        </td>
+                        <td className="p-2">
+                          <div className="flex items-center gap-2">
+                            <Button size="sm" onClick={() => handleOpenActionDialog(patient)} data-testid={`button-ccm-action-${patient.id}`}>
+                              CCM Action
+                            </Button>
+                            <DropdownMenu>
+                              <DropdownMenuTrigger asChild>
+                                <Button size="sm" variant="ghost" data-testid={`button-menu-${patient.id}`}>
+                                  <MoreVertical className="h-4 w-4" />
+                                </Button>
+                              </DropdownMenuTrigger>
+                              <DropdownMenuContent align="end">
+                                <DropdownMenuItem onClick={() => handlePrintIdCard(patient)} data-testid={`menu-print-id-${patient.id}`}>
+                                  <CreditCard className="h-4 w-4 mr-2" />
+                                  Print ID
+                                </DropdownMenuItem>
+                                <DropdownMenuItem onClick={() => handleOpenDetails(patient)} data-testid={`menu-details-${patient.id}`}>
+                                  <FileText className="h-4 w-4 mr-2" />
+                                  Details
+                                </DropdownMenuItem>
+                              </DropdownMenuContent>
+                            </DropdownMenu>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+              {sortedPatients.length === 0 && (
+                <div className="text-center py-12 text-muted-foreground">
+                  No patients found
+                </div>
+              )}
             </div>
           )}
         </CardContent>
       </Card>
 
+      {/* CCM Action Dialog */}
       <Dialog open={isActionDialogOpen} onOpenChange={setIsActionDialogOpen}>
-        <DialogContent data-testid="dialog-cm-action">
+        <DialogContent>
           <DialogHeader>
-            <DialogTitle data-testid="text-dialog-title">Record Care Manager Action</DialogTitle>
-            <DialogDescription data-testid="text-patient-name">
-              {actionPatient && `${actionPatient.lastName}, ${actionPatient.firstName}`}
+            <DialogTitle>Record CCM Action</DialogTitle>
+            <DialogDescription>
+              Record a Care Management action for {actionPatient?.lastname}, {actionPatient?.firstname}
             </DialogDescription>
           </DialogHeader>
-          
           <Form {...form}>
             <form onSubmit={form.handleSubmit(handleSubmitAction)} className="space-y-4">
               <FormField
@@ -381,7 +459,7 @@ export default function CareManagerDashboard() {
                         </SelectTrigger>
                       </FormControl>
                       <SelectContent>
-                        {ACTION_TYPES.map(type => (
+                        {ACTION_TYPES.map((type) => (
                           <SelectItem key={type.value} value={type.value}>
                             {type.label}
                           </SelectItem>
@@ -392,7 +470,6 @@ export default function CareManagerDashboard() {
                   </FormItem>
                 )}
               />
-
               <FormField
                 control={form.control}
                 name="comment"
@@ -400,32 +477,17 @@ export default function CareManagerDashboard() {
                   <FormItem>
                     <FormLabel>Comment</FormLabel>
                     <FormControl>
-                      <Textarea
-                        placeholder="Enter details about this action..."
-                        rows={4}
-                        data-testid="textarea-action-comment"
-                        {...field}
-                      />
+                      <Textarea {...field} placeholder="Enter details about this action..." data-testid="textarea-comment" />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
                 )}
               />
-
               <DialogFooter>
-                <Button 
-                  type="button" 
-                  variant="outline" 
-                  onClick={() => setIsActionDialogOpen(false)}
-                  data-testid="button-cancel-action"
-                >
+                <Button type="button" variant="outline" onClick={() => setIsActionDialogOpen(false)} data-testid="button-cancel-action">
                   Cancel
                 </Button>
-                <Button 
-                  type="submit"
-                  disabled={actionMutation.isPending}
-                  data-testid="button-submit-action"
-                >
+                <Button type="submit" disabled={actionMutation.isPending} data-testid="button-submit-action">
                   {actionMutation.isPending ? 'Saving...' : 'Save Action'}
                 </Button>
               </DialogFooter>
@@ -434,94 +496,123 @@ export default function CareManagerDashboard() {
         </DialogContent>
       </Dialog>
 
+      {/* Patient Details Modal */}
       <Dialog open={isDetailsModalOpen} onOpenChange={setIsDetailsModalOpen}>
         <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Patient Details</DialogTitle>
+            <DialogDescription>
+              Complete information for {selectedPatient?.lastname}, {selectedPatient?.firstname}
+            </DialogDescription>
           </DialogHeader>
-          
           {selectedPatient && (
             <div className="space-y-4">
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <Label>Name</Label>
-                  <div className="font-medium">{selectedPatient.lastName}, {selectedPatient.firstName}</div>
+                  <Label className="text-muted-foreground">Patient ID</Label>
+                  <p className="font-medium">{selectedPatient.id}</p>
                 </div>
                 <div>
-                  <Label>Patient ID</Label>
-                  <div className="font-medium">{selectedPatient.id}</div>
+                  <Label className="text-muted-foreground">Name</Label>
+                  <p className="font-medium">{selectedPatient.lastname}, {selectedPatient.firstname}</p>
                 </div>
                 <div>
-                  <Label>Date of Birth</Label>
-                  <div>{selectedPatient.dob && safeParseDate(selectedPatient.dob) ? format(safeParseDate(selectedPatient.dob)!, 'MM/dd/yyyy') : 'N/A'}</div>
+                  <Label className="text-muted-foreground">Date of Birth</Label>
+                  <p className="font-medium">{selectedPatient.dob ? format(new Date(selectedPatient.dob), 'MM/dd/yyyy') : 'N/A'}</p>
                 </div>
                 <div>
-                  <Label>Gender</Label>
-                  <div>{selectedPatient.gender || 'N/A'}</div>
+                  <Label className="text-muted-foreground">Gender</Label>
+                  <p className="font-medium">{selectedPatient.gender || 'N/A'}</p>
                 </div>
                 <div className="col-span-2">
-                  <Label>Address</Label>
-                  <div>{selectedPatient.address || 'N/A'}</div>
+                  <Label className="text-muted-foreground">Address</Label>
+                  <p className="font-medium">{selectedPatient.address || 'N/A'}</p>
                 </div>
                 <div>
-                  <Label>Mobile Phone</Label>
-                  <div>{selectedPatient.mobilePhone || 'N/A'}</div>
+                  <Label className="text-muted-foreground">Mobile Phone</Label>
+                  <p className="font-medium">{selectedPatient.mobilephone || 'N/A'}</p>
                 </div>
                 <div>
-                  <Label>Email</Label>
-                  <div>{selectedPatient.email || 'N/A'}</div>
+                  <Label className="text-muted-foreground">Email</Label>
+                  <p className="font-medium">{selectedPatient.email || 'N/A'}</p>
                 </div>
-              </div>
-
-              <div className="border-t pt-4">
-                <h3 className="font-semibold mb-2">Diagnosis & Insurance</h3>
-                <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <Label>Diagnosis Type</Label>
-                    <Badge variant={selectedPatient.diagnosisType === 'B20' ? 'destructive' : 'secondary'}>
-                      {selectedPatient.diagnosisType}
-                    </Badge>
-                  </div>
-                  <div>
-                    <Label>Primary Insurance</Label>
-                    <div>{selectedPatient.insurancePrimary || 'N/A'}</div>
-                  </div>
-                  {selectedPatient.insuranceSecondary && (
-                    <div>
-                      <Label>Secondary Insurance</Label>
-                      <div>{selectedPatient.insuranceSecondary}</div>
-                    </div>
-                  )}
+                <div>
+                  <Label className="text-muted-foreground">Diagnosis Type</Label>
+                  <p className="font-medium"><Badge>{selectedPatient.diagnosisType || 'N/A'}</Badge></p>
                 </div>
-              </div>
-
-              <div className="border-t pt-4">
-                <h3 className="font-semibold mb-2">Visit Information</h3>
-                <div className="space-y-3">
-                  {selectedPatient.lastVisitDate && (
-                    <div>
-                      <Label>Last Visit</Label>
-                      <div>{safeParseDate(selectedPatient.lastVisitDate) ? format(safeParseDate(selectedPatient.lastVisitDate)!, 'MM/dd/yyyy') : 'N/A'} - {selectedPatient.lastVisitType || 'N/A'}</div>
-                      <div className="text-sm text-muted-foreground">Provider: {selectedPatient.lastVisitProvider}</div>
-                    </div>
-                  )}
-                  {selectedPatient.nextVisitDate && (
-                    <div>
-                      <Label>Next Visit</Label>
-                      <div>{safeParseDate(selectedPatient.nextVisitDate) ? format(safeParseDate(selectedPatient.nextVisitDate)!, 'MM/dd/yyyy') : 'N/A'} - {selectedPatient.nextVisitType || 'N/A'}</div>
-                      <div className="text-sm text-muted-foreground">Provider: {selectedPatient.nextVisitProvider}</div>
-                    </div>
-                  )}
+                <div>
+                  <Label className="text-muted-foreground">Primary Insurance</Label>
+                  <p className="font-medium">{selectedPatient.insurancePrimary || 'N/A'}</p>
+                </div>
+                <div>
+                  <Label className="text-muted-foreground">Secondary Insurance</Label>
+                  <p className="font-medium">{selectedPatient.insuranceSecondary || 'N/A'}</p>
+                </div>
+                <div>
+                  <Label className="text-muted-foreground">Last Visit Date</Label>
+                  <p className="font-medium">{selectedPatient.lastVisitDate ? format(new Date(selectedPatient.lastVisitDate), 'MM/dd/yyyy') : 'N/A'}</p>
+                </div>
+                <div>
+                  <Label className="text-muted-foreground">Last Visit Type</Label>
+                  <p className="font-medium">{selectedPatient.lastVisitType || 'N/A'}</p>
+                </div>
+                <div>
+                  <Label className="text-muted-foreground">Last Visit Provider</Label>
+                  <p className="font-medium">{selectedPatient.lastVisitProvider || 'N/A'}</p>
+                </div>
+                <div>
+                  <Label className="text-muted-foreground">Next Visit Date</Label>
+                  <p className="font-medium">{selectedPatient.nextVisitDate ? format(new Date(selectedPatient.nextVisitDate), 'MM/dd/yyyy') : 'N/A'}</p>
+                </div>
+                <div>
+                  <Label className="text-muted-foreground">Next Visit Type</Label>
+                  <p className="font-medium">{selectedPatient.nextVisitType || 'N/A'}</p>
+                </div>
+                <div>
+                  <Label className="text-muted-foreground">Next Visit Provider</Label>
+                  <p className="font-medium">{selectedPatient.nextVisitProvider || 'N/A'}</p>
+                </div>
+                <div>
+                  <Label className="text-muted-foreground">Months Between Visits</Label>
+                  <p className="font-medium">
+                    {selectedPatient.monthsBetweenVisits ? parseFloat(selectedPatient.monthsBetweenVisits).toFixed(1) : 'N/A'}
+                    {selectedPatient.monthsBetweenVisits && getPatientAlertFlag(selectedPatient) === 'red' && (
+                      <Badge variant="destructive" className="ml-2">Exceeds Target</Badge>
+                    )}
+                  </p>
+                </div>
+                <div>
+                  <Label className="text-muted-foreground">Target Date</Label>
+                  <p className="font-medium">{selectedPatient.targetDateBetweenVisits ? format(new Date(selectedPatient.targetDateBetweenVisits), 'MM/dd/yyyy') : 'N/A'}</p>
                 </div>
               </div>
             </div>
           )}
-
           <DialogFooter>
-            <Button onClick={() => setIsDetailsModalOpen(false)}>Close</Button>
+            <Button onClick={() => setIsDetailsModalOpen(false)} data-testid="button-close-details">Close</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* ID Card Modal */}
+      {idCardPatient && (
+        <PatientIDCardModal
+          isOpen={isIdCardModalOpen}
+          onClose={() => {
+            setIsIdCardModalOpen(false);
+            setIdCardPatient(null);
+          }}
+          patient={{
+            id: idCardPatient.id,
+            firstName: idCardPatient.firstname || '',
+            lastName: idCardPatient.lastname || '',
+            dob: idCardPatient.dob || '',
+            insurancePrimary: idCardPatient.insurancePrimary || '',
+            insuranceSecondary: idCardPatient.insuranceSecondary || '',
+            photoPath: null
+          }}
+        />
+      )}
     </div>
   );
 }
