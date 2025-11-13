@@ -32,7 +32,7 @@ orders AS (  -- ÓRDENES CREADAS (sin farmacia, con refills)
       pm.medicationname ILIKE '%Apretude%' OR
       pm.medicationname ILIKE '%Cabenuva%'
     )
-    AND pm.createddatetime >= DATEADD(month, -6, CURRENT_TIMESTAMP())
+    AND pm.createddatetime >= DATEADD(year, -2, CURRENT_TIMESTAMP())
 ),
 administered AS (  -- REGISTROS ADMINISTRADOS (mL, BLISS CARES PROGRAM only)
   SELECT
@@ -51,7 +51,7 @@ administered AS (  -- REGISTROS ADMINISTRADOS (mL, BLISS CARES PROGRAM only)
       pm.medicationname ILIKE '%Apretude%' OR
       pm.medicationname ILIKE '%Cabenuva%'
     )
-    AND pm.createddatetime >= DATEADD(month, -6, CURRENT_TIMESTAMP())
+    AND pm.createddatetime >= DATEADD(year, -2, CURRENT_TIMESTAMP())
 ),
 matched AS (
   SELECT
