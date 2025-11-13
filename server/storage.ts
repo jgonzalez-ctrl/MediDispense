@@ -2555,7 +2555,7 @@ export class DatabaseStorage implements IStorage {
   // Get Snowflake patients with their orders (deduplicated, one patient per row)
   async getSnowflakePatientsWithOrders(): Promise<Array<SnowflakePatient & { orders: Order[] }>> {
     // Left join snowflakePatients with orders on patient ID
-    // ONLY BLISSCARE PROGRAM patients (programName = 'BLISSCARE PROGRAM')
+    // ONLY BLISSCARE PROGRAM patients (insurancePrimary = 'BLISS CARES PROGRAM')
     const results = await db
       .select({
         patient: snowflakePatients,
@@ -2563,7 +2563,7 @@ export class DatabaseStorage implements IStorage {
       })
       .from(snowflakePatients)
       .leftJoin(orders, eq(snowflakePatients.id, orders.patientId))
-      .where(eq(snowflakePatients.programName, 'BLISSCARE PROGRAM'))
+      .where(eq(snowflakePatients.insurancePrimary, 'BLISS CARES PROGRAM'))
       .orderBy(snowflakePatients.lastName);
 
     // Group orders by patient (deduplicate patients, aggregate orders)
