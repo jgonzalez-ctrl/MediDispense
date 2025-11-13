@@ -191,6 +191,36 @@ export default function Settings() {
     },
   });
 
+  // Sync Care Manager patients from Snowflake
+  const syncCareManagerMutation = useMutation({
+    mutationFn: async () => {
+      const res = await apiRequest('POST', '/api/care-manager/sync', {});
+      const data = await res.json();
+      
+      if (!data.success) {
+        throw new Error(data.error || data.message || 'Sync failed');
+      }
+      
+      return data;
+    },
+    onSuccess: (data) => {
+      toast({
+        title: "Care Manager Sync Complete",
+        description: `${data.patientsUpdated} patients updated, ${data.skippedCount} skipped`,
+      });
+      // Invalidate Care Manager data to refresh the dashboard
+      queryClient.invalidateQueries({ queryKey: ['care-manager-patients'] });
+      queryClient.invalidateQueries({ queryKey: ['care-manager-sync-state'] });
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to sync Care Manager patients",
+        variant: "destructive",
+      });
+    },
+  });
+
   const handleCreateUser = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newUser.username || !newUser.password || newUser.password.length < 6) {
@@ -442,6 +472,37 @@ export default function Settings() {
           </div>
         </CardContent>
       </Card>
+
+      {/* Care Manager Sync - Only visible to Care Manager users */}
+      {currentUser?.role === 'care_manager' && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Shield className="h-5 w-5" />
+              Care Manager Patient Sync
+            </CardTitle>
+            <CardDescription>Manage BLISSCARE PROGRAM patient synchronization</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="flex items-center justify-between p-4 border rounded-lg">
+              <div className="flex-1">
+                <h3 className="font-medium" data-testid="text-sync-care-manager-title">Sync BLISSCARE Patients from Snowflake</h3>
+                <p className="text-sm text-muted-foreground mt-1">
+                  Manually synchronize BLISSCARE PROGRAM patient data from Snowflake database. This updates patient information, visit history, and diagnosis status for Care Manager dashboard.
+                </p>
+              </div>
+              <Button 
+                variant="outline"
+                onClick={() => syncCareManagerMutation.mutate()}
+                disabled={syncCareManagerMutation.isPending}
+                data-testid="button-sync-care-manager"
+              >
+                {syncCareManagerMutation.isPending ? "Syncing..." : "Sync Patients"}
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       {/* Create User Dialog */}
       <Dialog open={createDialogOpen} onOpenChange={setCreateDialogOpen}>

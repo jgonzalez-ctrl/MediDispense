@@ -2227,6 +2227,54 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Manual sync of Care Manager patients from Snowflake
+  app.post("/api/care-manager/sync", requireAuth, requireRole(USER_ROLE.CARE_MANAGER), async (req, res) => {
+    try {
+      const result = await storage.syncSnowflakePatients();
+      
+      await storage.updateSyncState({
+        lastSyncAt: new Date(),
+        lastSyncStatus: result.lastSyncStatus,
+        lastSyncMessage: result.lastSyncMessage,
+        patientsUpdated: result.patientsUpdated
+      });
+      
+      if (result.lastSyncStatus === 'success') {
+        res.json({
+          success: true,
+          patientsUpdated: result.patientsUpdated,
+          skippedCount: result.skippedCount,
+          message: `Successfully synced ${result.patientsUpdated} patients (${result.skippedCount} skipped)`
+        });
+      } else {
+        res.status(500).json({
+          success: false,
+          error: result.lastSyncMessage,
+          message: `Sync failed: ${result.lastSyncMessage}`
+        });
+      }
+    } catch (error) {
+      console.error("Error syncing Care Manager patients:", error);
+      
+      try {
+        await storage.updateSyncState({
+          lastSyncAt: new Date(),
+          lastSyncStatus: 'error',
+          lastSyncMessage: error instanceof Error ? error.message : 'Unknown error',
+          patientsUpdated: 0
+        });
+      } catch (updateError) {
+        console.error("Failed to update sync state:", updateError);
+      }
+      
+      res.status(500).json({ 
+        success: false,
+        error: error instanceof Error ? error.message : "Failed to sync patients",
+        message: "Manual sync failed"
+      });
+    }
+  });
+
   const httpServer = createServer(app);
 
   return httpServer;
