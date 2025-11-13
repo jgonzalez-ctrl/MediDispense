@@ -2500,19 +2500,28 @@ export class DatabaseStorage implements IStorage {
       conditions.push(eq(snowflakePatients.diagnosisType, filter.diagnosisType));
     }
 
-    let query = db.select().from(snowflakePatients);
-
-    // Apply where clause first if filters exist
+    // Build query with conditions
     if (conditions.length > 0) {
-      query = query.where(and(...conditions));
+      return await db
+        .select()
+        .from(snowflakePatients)
+        .where(and(...conditions))
+        .orderBy(
+          snowflakePatients.nextVisitDate,
+          snowflakePatients.lastName,
+          snowflakePatients.firstName
+        );
     }
-
-    // Then apply ordering (NULLS LAST for nextVisitDate)
-    return await query.orderBy(
-      asc(snowflakePatients.nextVisitDate),
-      asc(snowflakePatients.lastName),
-      asc(snowflakePatients.firstName)
-    );
+    
+    // No conditions, just ordering
+    return await db
+      .select()
+      .from(snowflakePatients)
+      .orderBy(
+        snowflakePatients.nextVisitDate,
+        snowflakePatients.lastName,
+        snowflakePatients.firstName
+      );
   }
 
   // Get single Snowflake patient by ID
@@ -2537,8 +2546,8 @@ export class DatabaseStorage implements IStorage {
       .from(snowflakePatients)
       .leftJoin(orders, eq(snowflakePatients.id, orders.patientId))
       .orderBy(
-        asc(snowflakePatients.nextVisitDate),
-        asc(snowflakePatients.lastName)
+        snowflakePatients.nextVisitDate,
+        snowflakePatients.lastName
       );
 
     // Group orders by patient (deduplicate patients, aggregate orders)
