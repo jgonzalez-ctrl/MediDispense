@@ -54,7 +54,7 @@ export const CAPABILITIES = {
     dispense: true,
     viewAudit: false,
     manageUsers: false,
-    deleteOrder: false,
+    deleteOrder: true,
   },
   // Manager: everything + audit
   [USER_ROLE.MANAGER]: {
