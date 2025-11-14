@@ -2464,6 +2464,7 @@ export class DatabaseStorage implements IStorage {
                 nextVisitDate: sql`excluded.next_visit_date`,
                 nextVisitType: sql`excluded.next_visit_type`,
                 nextVisitProvider: sql`excluded.next_visit_provider`,
+                lastAdministered: sql`excluded.last_administered`,
                 monthsBetweenVisits: sql`excluded.months_between_visits`,
                 targetDateBetweenVisits: sql`excluded.target_date_between_visits`,
                 syncedAt: sql`CURRENT_TIMESTAMP`,
