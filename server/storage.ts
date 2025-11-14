@@ -871,20 +871,33 @@ export class DatabaseStorage implements IStorage {
         const existingOrderIds = new Set(existingOrders.map(o => o.id));
         
         // Use onConflictDoUpdate to update existing orders with fresh Snowflake data
+        // IMPORTANT: Preserve locally-managed fields (NDC, appointmentDate, advanced statuses)
         await db.insert(orders)
           .values(ordersToInsert)
           .onConflictDoUpdate({
             target: orders.id,
             set: {
-              status: sql`CASE WHEN EXCLUDED.status = 'pending' THEN 'in_process' ELSE EXCLUDED.status END`,
+              // Preserve advanced statuses (dispensed, administered, cancelled, completed)
+              // Only update if local is pending/in_process and Snowflake has in_process
+              status: sql`CASE 
+                WHEN ${orders.status} IN ('dispensed', 'administered', 'cancelled', 'completed') THEN ${orders.status}
+                WHEN EXCLUDED.status = 'pending' THEN 'in_process'
+                ELSE EXCLUDED.status 
+              END`,
+              // Always update demographic data from Snowflake
               lastName: sql`EXCLUDED.last_name`,
               firstName: sql`EXCLUDED.first_name`,
               vaccineName: sql`EXCLUDED.vaccine_name`,
-              ndc: sql`EXCLUDED.ndc`,
+              // CRITICAL: ALWAYS preserve local NDC (Snowflake doesn't manage NDC)
+              // Local value takes priority even if Snowflake someday sends NDC data
+              ndc: sql`COALESCE(${orders.ndc}, EXCLUDED.ndc)`,
               quantity: sql`EXCLUDED.quantity`,
               refills: sql`EXCLUDED.refills`,
               prescriber: sql`EXCLUDED.prescriber`,
-              appointmentDate: sql`EXCLUDED.appointment_date`,
+              // CRITICAL: Prefer locally-scheduled appointments over Snowflake data
+              // Local appointments are scheduled within the app and should not be overwritten
+              appointmentDate: sql`COALESCE(${orders.appointmentDate}, EXCLUDED.appointment_date)`,
+              // Always update insurance and visit data from Snowflake
               insurancePrimary: sql`EXCLUDED.insurance_primary`,
               insuranceSecondary: sql`EXCLUDED.insurance_secondary`,
               lastVisitDate: sql`EXCLUDED.last_visit_date`,
