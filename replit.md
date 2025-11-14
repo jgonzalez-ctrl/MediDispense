@@ -115,6 +115,10 @@ Your published application URL: `https://medi-dispense-jgonzalez35.replit.app`
      - **Demographic Updates**: Patient names, insurance, and visit history are still updated from Snowflake
      - Implementation: Uses `COALESCE(local_value, snowflake_value)` to prioritize local data for NDC and appointments
      - This prevents the hourly sync from accidentally erasing NDC assignments or scheduled appointments
+   - **Appointment Date Range** (November 14, 2025):
+     - Care Manager patient sync now retrieves appointments from current year (2025) through end of next year (2026)
+     - Changed from `DATEADD('YEAR', 1, ...)` to `DATEADD('YEAR', 2, ...)` to capture future appointments like 01/07/2026
+     - Ensures "Next Visit" column displays appointments scheduled into next calendar year
 
 5. **Testing the Integration**
    - Test with curl (replace YOUR_API_KEY with your actual key):
