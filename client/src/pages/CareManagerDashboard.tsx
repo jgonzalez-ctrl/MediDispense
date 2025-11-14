@@ -121,10 +121,10 @@ function getInsuranceExpirationStatus(expirationDate: string | null): 'expired' 
   return null;
 }
 
-const actionFormSchema = insertCareManagerActionSchema.omit({ id: true, createdAt: true, createdBy: true }).extend({
+const actionFormSchema = insertCareManagerActionSchema.extend({
   actionType: z.string().min(1, "Action type is required"),
   comment: z.string().min(1, "Comment is required").min(10, "Comment must be at least 10 characters"),
-});
+}).omit({ createdBy: true });
 
 export default function CareManagerDashboard() {
   const [selectedPatient, setSelectedPatient] = useState<SnowflakePatient | null>(null);
