@@ -991,6 +991,21 @@ export class SnowflakeClient {
             }
 
             console.log(`Found ${rows.length} last administered records (BLISS CARES PROGRAM)`);
+            
+            // DEBUG: Log first few records to see what we're getting
+            if (rows.length > 0) {
+              console.log('DEBUG - Sample last administered records:');
+              rows.slice(0, 3).forEach((r: any) => {
+                console.log(`  Patient ${r.PATIENT_ID}: ${r.MEDICATION_GROUP} on ${r.ADMIN_CREATEDDATETIME}`);
+              });
+              // Check if patient 13699 is in results
+              const patient13699 = rows.filter((r: any) => String(r.PATIENT_ID) === '13699');
+              if (patient13699.length > 0) {
+                console.log(`DEBUG - Patient 13699 found in last administered results:`, patient13699);
+              } else {
+                console.log('DEBUG - Patient 13699 NOT found in last administered results');
+              }
+            }
 
             // Group by patient ID with date validation
             const administeredMap = new Map<string, Array<any>>();
