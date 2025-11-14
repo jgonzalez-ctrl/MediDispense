@@ -328,7 +328,7 @@ export default function CareManagerDashboard() {
                           </div>
                           {flag && (
                             <Badge variant={flag === 'red' ? 'destructive' : 'secondary'} className={flag === 'yellow' ? 'bg-yellow-500 text-white' : ''}>
-                              {flag === 'red' ? 'NEEDS ASSISTANCE' : 'WATCH'}
+                              {flag === 'red' ? 'ACTION' : 'WATCH'}
                             </Badge>
                           )}
                         </div>
@@ -408,7 +408,7 @@ export default function CareManagerDashboard() {
                           {flag === 'red' && (
                             <Badge variant="destructive" className="text-xs">
                               <AlertTriangle className="h-3 w-3 mr-1" />
-                              ASSIST
+                              ACTION
                             </Badge>
                           )}
                           {flag === 'yellow' && (
@@ -690,14 +690,12 @@ export default function CareManagerDashboard() {
             setIsIdCardModalOpen(false);
             setIdCardPatient(null);
           }}
-          patient={{
-            id: idCardPatient.id,
+          patientData={{
+            patientId: idCardPatient.id,
             firstName: idCardPatient.firstName || '',
             lastName: idCardPatient.lastName || '',
-            dob: idCardPatient.dob || '',
-            insurancePrimary: idCardPatient.insurancePrimary || '',
-            insuranceSecondary: idCardPatient.insuranceSecondary || '',
-            photoPath: null
+            dob: idCardPatient.dob ? new Date(idCardPatient.dob) : null,
+            photo: null
           }}
         />
       )}
