@@ -441,6 +441,7 @@ export const snowflakePatients = pgTable("snowflake_patients", {
   nextVisitDate: timestamp("next_visit_date"),
   nextVisitType: text("next_visit_type"),
   nextVisitProvider: text("next_visit_provider"),
+  lastAdministered: timestamp("last_administered"),
   monthsBetweenVisits: decimal("months_between_visits", { precision: 10, scale: 2 }),
   targetDateBetweenVisits: timestamp("target_date_between_visits"),
   syncedAt: timestamp("synced_at").notNull().defaultNow(),
