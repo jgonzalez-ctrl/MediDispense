@@ -71,31 +71,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // TEMPORARY DEBUG: Check patient 13699 medications in November 2025
-  app.get("/api/debug/patient-13699-medications", async (req, res) => {
-    try {
-      const { snowflakeClient } = await import("./snowflake-client");
-      const records = await snowflakeClient.debugPatient13699Medications();
-      
-      res.json({
-        totalRecords: records.length,
-        records: records.map((r: any) => ({
-          date: r.CREATEDDATETIME,
-          medication: r.MEDICATIONNAME,
-          dosageForm: r.DOSAGEFORM,
-          prescriber: r.PRESCRIBER,
-          refills: r.NUMBEROFREFILLSPRESCRIBED,
-          pharmacy: r.PHARMACYNAME,
-          createdBy: r.CREATEDBY
-        }))
-      });
-    } catch (error) {
-      res.status(500).json({ 
-        error: error instanceof Error ? error.message : "Unknown error" 
-      });
-    }
-  });
-
   // ==================== AUTH ENDPOINTS ====================
   
   // Login

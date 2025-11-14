@@ -58,7 +58,7 @@ administered AS (
     )
     AND pm.createddatetime >= DATEADD(year, -2, CURRENT_TIMESTAMP())
 ),
--- Matched: Administrations WITH associated orders
+-- Matched: Administrations WITH associated orders (select most recent order before each administration)
 matched_with_order AS (
   SELECT
     o.patientid,
@@ -68,12 +68,23 @@ matched_with_order AS (
     o.med_createdby,
     o.order_prescriber,
     a.admin_createddatetime,
-    DATEDIFF('day', o.med_createddatetime, a.admin_createddatetime) AS days_to_admin
+    DATEDIFF('day', o.med_createddatetime, a.admin_createddatetime) AS days_to_admin,
+    ROW_NUMBER() OVER (
+      PARTITION BY a.patientid, a.med_group, a.admin_createddatetime
+      ORDER BY o.med_createddatetime DESC
+    ) AS order_rn
   FROM orders o
   INNER JOIN administered a
     ON a.patientid = o.patientid
    AND a.med_group = o.med_group
    AND a.admin_createddatetime >= o.med_createddatetime
+),
+matched_filtered AS (
+  SELECT 
+    patientid, med_group, order_medication_name, med_createddatetime,
+    med_createdby, order_prescriber, admin_createddatetime, days_to_admin
+  FROM matched_with_order
+  WHERE order_rn = 1
 ),
 -- Orphaned: Administrations WITHOUT associated orders
 orphaned_admin AS (
@@ -96,7 +107,7 @@ orphaned_admin AS (
 ),
 -- Combine both matched and orphaned administrations
 all_administrations AS (
-  SELECT * FROM matched_with_order
+  SELECT * FROM matched_filtered
   UNION ALL
   SELECT * FROM orphaned_admin
 ),
@@ -629,53 +640,6 @@ export class SnowflakeClient {
       });
     } catch (error) {
       console.error('Error fetching patient medication history:', error);
-      throw error;
-    }
-  }
-
-  // TEMPORARY: Debug method to investigate patient 13699 medication records around Nov 10, 2025
-  async debugPatient13699Medications(): Promise<any[]> {
-    try {
-      const query = `
-        SELECT 
-          pm.patientid,
-          pm.medicationname,
-          pm.dosageform,
-          pm.createddatetime,
-          pm.prescriber,
-          pm.numberofrefillsprescribed,
-          pm.pharmacyname,
-          pm.createdby
-        FROM patientmedication pm
-        WHERE pm.patientid = 13699
-          AND pm.createddatetime >= '2025-11-01'
-          AND pm.createddatetime <= '2025-11-30'
-          AND (pm.medicationname ILIKE '%Apretude%' OR pm.medicationname ILIKE '%Cabenuva%')
-        ORDER BY pm.createddatetime DESC
-      `;
-      
-      const rows = await this.executeQuery(query);
-      console.log(`DEBUG: Found ${rows.length} medication records for patient 13699 in November 2025`);
-      
-      if (rows.length > 0) {
-        rows.forEach((row: any, index: number) => {
-          console.log(`DEBUG Record ${index + 1}:`, {
-            date: row.CREATEDDATETIME,
-            medication: row.MEDICATIONNAME,
-            dosageForm: row.DOSAGEFORM,
-            prescriber: row.PRESCRIBER,
-            refills: row.NUMBEROFREFILLSPRESCRIBED,
-            pharmacy: row.PHARMACYNAME,
-            createdBy: row.CREATEDBY
-          });
-        });
-      } else {
-        console.log('DEBUG: No medication records found for patient 13699 in November 2025');
-      }
-      
-      return rows;
-    } catch (error) {
-      console.error('Error in debugPatient13699Medications:', error);
       throw error;
     }
   }

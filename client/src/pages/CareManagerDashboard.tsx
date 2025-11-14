@@ -481,7 +481,20 @@ export default function CareManagerDashboard() {
                           <Badge variant="outline">{patient.diagnosisType || 'N/A'}</Badge>
                         </td>
                         <td className="p-2 text-sm" data-testid={`text-insurance-${patient.id}`}>
-                          {patient.insurancePrimary || 'N/A'}
+                          <div>
+                            <div className="font-medium">{patient.insurancePrimary || 'N/A'}</div>
+                            {patient.insurancePrimaryExpirationdate && (
+                              <div className={`text-xs ${
+                                getInsuranceExpirationStatus(patient.insurancePrimaryExpirationdate) === 'expired' 
+                                  ? 'text-destructive font-semibold' 
+                                  : getInsuranceExpirationStatus(patient.insurancePrimaryExpirationdate) === 'expiring_soon'
+                                  ? 'text-yellow-600 dark:text-yellow-500 font-semibold'
+                                  : 'text-muted-foreground'
+                              }`}>
+                                Exp: {format(new Date(patient.insurancePrimaryExpirationdate), 'MM/dd/yyyy')}
+                              </div>
+                            )}
+                          </div>
                         </td>
                         <td className="p-2 text-sm" data-testid={`text-last-visit-${patient.id}`}>
                           {patient.lastVisitDate ? (
