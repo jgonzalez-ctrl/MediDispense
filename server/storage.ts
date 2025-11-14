@@ -2588,6 +2588,7 @@ export class DatabaseStorage implements IStorage {
       .orderBy(snowflakePatients.lastName);
 
     // Group orders by patient (deduplicate patients, aggregate orders)
+    // lastAdministered is now read directly from the local database (synced from Snowflake hourly)
     const patientMap = new Map<string, SnowflakePatient & { orders: Order[], lastAdministered?: string | null }>();
     for (const row of results) {
       const patientId = row.patient.id;
@@ -2595,33 +2596,11 @@ export class DatabaseStorage implements IStorage {
         patientMap.set(patientId, {
           ...row.patient,
           orders: [],
-          lastAdministered: null
+          lastAdministered: row.patient.lastAdministered?.toISOString() || null
         });
       }
       // With INNER JOIN, row.order is always present
       patientMap.get(patientId)!.orders.push(row.order);
-    }
-
-    // Fetch last administered dates from Snowflake
-    try {
-      const lastAdministeredMap = await snowflakeClient.getLastAdministeredOrders();
-      
-      // Merge last administered data into patient records
-      for (const [patientId, administeredRecords] of Array.from(lastAdministeredMap.entries())) {
-        if (patientMap.has(patientId) && administeredRecords.length > 0) {
-          // Get the most recent administration date across all medication groups
-          const mostRecentDate = administeredRecords.reduce((latest: Date, record) => {
-            return record.adminCreatedDateTime > latest ? record.adminCreatedDateTime : latest;
-          }, new Date(0));
-          
-          if (mostRecentDate.getTime() > 0) {
-            patientMap.get(patientId)!.lastAdministered = mostRecentDate.toISOString();
-          }
-        }
-      }
-    } catch (error) {
-      console.error('Error fetching last administered dates:', error);
-      // Continue without last administered data if there's an error
     }
 
     return Array.from(patientMap.values());

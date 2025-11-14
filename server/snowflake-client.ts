@@ -745,8 +745,26 @@ export class SnowflakeClient {
       
       console.log(`Validated ${mapped.length} patients for sync (${skippedCount} skipped)`);
       
+      // Fetch last administered data and merge with patients
+      console.log('Fetching last administered medication dates from Snowflake (BLISS CARES PROGRAM only)');
+      const lastAdminMap = await this.getLastAdministeredOrders();
+      console.log(`Found ${lastAdminMap.size} patients with last administered records (BLISS CARES PROGRAM)`);
+      
+      // Merge lastAdministered into patient records
+      const patientsWithLastAdmin = mapped.map(patient => {
+        const lastAdminRecords = lastAdminMap.get(patient.id);
+        const mostRecentAdmin = lastAdminRecords && lastAdminRecords.length > 0 
+          ? lastAdminRecords[0].ADMIN_CREATEDDATETIME 
+          : null;
+        
+        return {
+          ...patient,
+          lastAdministered: mostRecentAdmin ? new Date(mostRecentAdmin) : null
+        };
+      });
+      
       return {
-        patients: mapped,
+        patients: patientsWithLastAdmin,
         skippedCount
       };
     } catch (error) {
