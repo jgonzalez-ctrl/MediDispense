@@ -108,6 +108,13 @@ Your published application URL: `https://medi-dispense-jgonzalez35.replit.app`
    - **Duplicate Removal**: System automatically detects and removes duplicate orders based on patient ID + medication name
    - **Data Validation**: Orders without patient names (firstName and lastName) are rejected
    - **UPSERT Logic**: Existing orders are updated, new orders are inserted - no duplicates
+   - **Local Data Preservation** (Critical Fix - November 2025):
+     - **NDC Preservation**: Local NDC assignments are ALWAYS preserved during sync (Snowflake doesn't manage NDC data)
+     - **Appointment Preservation**: Locally-scheduled appointment dates are ALWAYS preserved (local scheduling takes priority)
+     - **Status Protection**: Advanced statuses (dispensed, administered, cancelled, completed) are protected from being overwritten
+     - **Demographic Updates**: Patient names, insurance, and visit history are still updated from Snowflake
+     - Implementation: Uses `COALESCE(local_value, snowflake_value)` to prioritize local data for NDC and appointments
+     - This prevents the hourly sync from accidentally erasing NDC assignments or scheduled appointments
 
 5. **Testing the Integration**
    - Test with curl (replace YOUR_API_KEY with your actual key):
