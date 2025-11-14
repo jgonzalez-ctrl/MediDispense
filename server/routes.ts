@@ -2075,9 +2075,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // ==================== CARE MANAGER ENDPOINTS ====================
 
   // Sync patients from Snowflake (API key authenticated, for scheduled jobs)
-  app.post("/api/care-manager/sync", requireApiKey, async (req, res) => {
+  app.post("/api/care-manager/sync-scheduled", requireApiKey, async (req, res) => {
     try {
-      console.log("Starting Care Manager patient sync from Snowflake...");
+      console.log("Starting Care Manager patient sync from Snowflake (scheduled job)...");
       
       const result = await storage.syncSnowflakePatients();
       
@@ -2211,9 +2211,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Get Care Manager sync state
-  app.get("/api/care-manager/sync-state", requireAuth, requireRole(USER_ROLE.CARE_MANAGER), async (req, res) => {
+  // Get Care Manager sync state (accessible by Care Manager, Admin, and Manager)
+  app.get("/api/care-manager/sync-state", requireAuth, async (req, res) => {
     try {
+      // Check if user has permission
+      const user = req.user;
+      if (!user || (user.role !== USER_ROLE.CARE_MANAGER && user.role !== USER_ROLE.ADMIN && user.role !== USER_ROLE.MANAGER)) {
+        return res.status(403).json({ error: "Forbidden: Insufficient permissions" });
+      }
+      
       const syncState = await storage.getSyncState();
       res.json(syncState || {
         lastSyncAt: null,
@@ -2227,9 +2233,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Manual sync of Care Manager patients from Snowflake
-  app.post("/api/care-manager/sync", requireAuth, requireRole(USER_ROLE.CARE_MANAGER), async (req, res) => {
+  // Manual sync of Care Manager patients from Snowflake (accessible by Care Manager, Admin, and Manager)
+  app.post("/api/care-manager/sync", requireAuth, async (req, res) => {
     try {
+      // Check if user has permission
+      const user = req.user;
+      if (!user || (user.role !== USER_ROLE.CARE_MANAGER && user.role !== USER_ROLE.ADMIN && user.role !== USER_ROLE.MANAGER)) {
+        return res.status(403).json({ error: "Forbidden: Insufficient permissions" });
+      }
+      
+      console.log(`Manual Care Manager sync initiated by user ${user.username} (${user.role})`);
+      
       const result = await storage.syncSnowflakePatients();
       
       await storage.updateSyncState({
