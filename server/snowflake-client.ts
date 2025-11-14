@@ -609,6 +609,53 @@ export class SnowflakeClient {
     }
   }
 
+  // TEMPORARY: Debug method to investigate patient 13699 medication records around Nov 10, 2025
+  async debugPatient13699Medications(): Promise<any[]> {
+    try {
+      const query = `
+        SELECT 
+          pm.patientid,
+          pm.medicationname,
+          pm.dosageform,
+          pm.createddatetime,
+          pm.prescriber,
+          pm.numberofrefillsprescribed,
+          pm.pharmacyname,
+          pm.createdby
+        FROM patientmedication pm
+        WHERE pm.patientid = 13699
+          AND pm.createddatetime >= '2025-11-01'
+          AND pm.createddatetime <= '2025-11-30'
+          AND (pm.medicationname ILIKE '%Apretude%' OR pm.medicationname ILIKE '%Cabenuva%')
+        ORDER BY pm.createddatetime DESC
+      `;
+      
+      const rows = await this.executeQuery(query);
+      console.log(`DEBUG: Found ${rows.length} medication records for patient 13699 in November 2025`);
+      
+      if (rows.length > 0) {
+        rows.forEach((row: any, index: number) => {
+          console.log(`DEBUG Record ${index + 1}:`, {
+            date: row.CREATEDDATETIME,
+            medication: row.MEDICATIONNAME,
+            dosageForm: row.DOSAGEFORM,
+            prescriber: row.PRESCRIBER,
+            refills: row.NUMBEROFREFILLSPRESCRIBED,
+            pharmacy: row.PHARMACYNAME,
+            createdBy: row.CREATEDBY
+          });
+        });
+      } else {
+        console.log('DEBUG: No medication records found for patient 13699 in November 2025');
+      }
+      
+      return rows;
+    } catch (error) {
+      console.error('Error in debugPatient13699Medications:', error);
+      throw error;
+    }
+  }
+
   // Helper to get field value handling case variations from Snowflake
   // Treats placeholder strings ("NULL", "N/A", etc.) as actual NULL values
   private getField(row: any, ...fieldNames: string[]): any {
