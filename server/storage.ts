@@ -2549,6 +2549,7 @@ export class DatabaseStorage implements IStorage {
       nextVisitDate: row.next_visit_date,
       nextVisitType: row.next_visit_type,
       nextVisitProvider: row.next_visit_provider,
+      lastAdministered: row.last_administered,
       monthsBetweenVisits: row.months_between_visits,
       targetDateBetweenVisits: row.target_date_between_visits,
       syncedAt: row.synced_at,
