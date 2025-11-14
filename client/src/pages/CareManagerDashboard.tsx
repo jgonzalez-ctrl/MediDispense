@@ -387,7 +387,7 @@ export default function CareManagerDashboard() {
               <table className="w-full">
                 <thead>
                   <tr className="border-b">
-                    <th className="text-left p-2 font-medium">Alert</th>
+                    <th className="text-left p-2 font-medium">Action</th>
                     <th className="text-left p-2 font-medium">ID</th>
                     <th className="text-left p-2 font-medium">Medication</th>
                     <th className="text-left p-2 font-medium">NDC</th>
