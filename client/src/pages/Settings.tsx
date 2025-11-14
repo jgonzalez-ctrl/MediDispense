@@ -473,8 +473,8 @@ export default function Settings() {
         </CardContent>
       </Card>
 
-      {/* Care Manager Sync - Only visible to Care Manager users */}
-      {currentUser?.role === 'care_manager' && (
+      {/* Care Manager Sync - Visible to Care Manager, Admin, and Manager users */}
+      {(currentUser?.role === 'care_manager' || currentUser?.role === 'admin' || currentUser?.role === 'manager') && (
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
