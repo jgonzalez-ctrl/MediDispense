@@ -51,7 +51,7 @@ import {
   type InsertCareManagerSyncState
 } from "@shared/schema";
 import { db } from "./db";
-import { eq, like, ilike, and, desc, asc, or, sql, gte, lte, lt, count, sum, max, countDistinct, isNull } from "drizzle-orm";
+import { eq, like, ilike, and, desc, asc, or, sql, gte, lte, lt, count, sum, max, countDistinct, isNull, isNotNull, ne } from "drizzle-orm";
 import bcrypt from "bcryptjs";
 import { snowflakeClient } from "./snowflake-client";
 
@@ -2555,8 +2555,9 @@ export class DatabaseStorage implements IStorage {
 
   // Get Snowflake patients with their orders (deduplicated, one patient per row)
   async getSnowflakePatientsWithOrders(): Promise<Array<SnowflakePatient & { orders: Order[], lastAdministered?: string | null }>> {
-    // INNER join to only get patients WITH orders (medications)
+    // INNER join to only get patients WITH orders (medications) that have NDC assigned
     // ONLY BLISSCARE PROGRAM patients (insurancePrimary = 'BLISS CARES PROGRAM')
+    // ONLY orders with NDC assigned (ndc IS NOT NULL AND ndc != '')
     const results = await db
       .select({
         patient: snowflakePatients,
@@ -2564,7 +2565,13 @@ export class DatabaseStorage implements IStorage {
       })
       .from(snowflakePatients)
       .innerJoin(orders, eq(snowflakePatients.id, orders.patientId))
-      .where(eq(snowflakePatients.insurancePrimary, 'BLISS CARES PROGRAM'))
+      .where(
+        and(
+          eq(snowflakePatients.insurancePrimary, 'BLISS CARES PROGRAM'),
+          isNotNull(orders.ndc),
+          ne(orders.ndc, '')
+        )
+      )
       .orderBy(snowflakePatients.lastName);
 
     // Group orders by patient (deduplicate patients, aggregate orders)
@@ -2587,10 +2594,10 @@ export class DatabaseStorage implements IStorage {
       const lastAdministeredMap = await snowflakeClient.getLastAdministeredOrders();
       
       // Merge last administered data into patient records
-      for (const [patientId, administeredRecords] of lastAdministeredMap.entries()) {
+      for (const [patientId, administeredRecords] of Array.from(lastAdministeredMap.entries())) {
         if (patientMap.has(patientId) && administeredRecords.length > 0) {
           // Get the most recent administration date across all medication groups
-          const mostRecentDate = administeredRecords.reduce((latest, record) => {
+          const mostRecentDate = administeredRecords.reduce((latest: Date, record) => {
             return record.adminCreatedDateTime > latest ? record.adminCreatedDateTime : latest;
           }, new Date(0));
           
