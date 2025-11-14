@@ -7,11 +7,12 @@ const KEYWORDS = ["Apretude", "Cabenuva", "Yeztugo", "Sunlenca"];
 // SQL query to get last administered medication dates (Apretude/Cabenuva only, BLISS CARES PROGRAM patients)
 const SQL_LAST_ADMINISTERED = `
 WITH blisscare_patients AS (
-  -- Only BLISS CARES PROGRAM patients
+  -- Only BLISS CARES PROGRAM patients (using INSURANCEPACKAGE table)
   SELECT DISTINCT pi.patientid
-  FROM patientinsurance pi
-  JOIN userrelationinsuranceplanusername u ON pi.userrelationshipinsuranceid = u.id
-  WHERE u.name = 'BLISS CARES PROGRAM'
+  FROM PATIENTINSURANCE pi
+  JOIN INSURANCEPACKAGE ip ON ip.insurancepackageid = pi.insurancepackageid
+  WHERE pi.cancellationdate IS NULL
+    AND ip.name = 'BLISS CARES PROGRAM'
 ),
 orders AS (  -- ÓRDENES CREADAS (sin farmacia, con refills)
   SELECT
