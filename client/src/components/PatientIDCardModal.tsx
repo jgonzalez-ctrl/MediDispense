@@ -1,3 +1,4 @@
+import { useState, useEffect } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Printer, X, Camera, Download } from "lucide-react";
@@ -5,6 +6,7 @@ import { format } from "date-fns";
 import html2canvas from "html2canvas";
 import { useToast } from "@/hooks/use-toast";
 import blissHealthLogo from "@assets/Web-RGB-New-Logo-BLISSHealth-Logo-B-Corp_1761678977724.png";
+import PhotoCaptureModal from "./PhotoCaptureModal";
 
 interface PatientIDCardModalProps {
   isOpen: boolean;
@@ -20,6 +22,21 @@ interface PatientIDCardModalProps {
 
 export default function PatientIDCardModal({ isOpen, onClose, patientData }: PatientIDCardModalProps) {
   const { toast } = useToast();
+  const [capturedPhoto, setCapturedPhoto] = useState<string | null>(null);
+  const [isPhotoCaptureOpen, setIsPhotoCaptureOpen] = useState(false);
+  
+  // Reset captured photo when modal closes or patient changes
+  useEffect(() => {
+    if (!isOpen) {
+      setCapturedPhoto(null);
+    }
+  }, [isOpen]);
+  
+  useEffect(() => {
+    setCapturedPhoto(null);
+  }, [patientData.patientId]);
+  
+  const currentPhoto = capturedPhoto || patientData.photo;
   
   const handlePrint = () => {
     window.print();
@@ -69,6 +86,7 @@ export default function PatientIDCardModal({ isOpen, onClose, patientData }: Pat
   const dobFormatted = patientData.dob ? format(new Date(patientData.dob), "MM/dd/yyyy") : "N/A";
 
   return (
+    <>
     <Dialog open={isOpen} onOpenChange={onClose}>
       <DialogContent className="max-w-full sm:max-w-4xl p-3 sm:p-6 print:max-w-none print:shadow-none" data-testid="dialog-patient-id-card">
         <DialogHeader className="print:hidden">
@@ -101,19 +119,33 @@ export default function PatientIDCardModal({ isOpen, onClose, patientData }: Pat
             <div className="flex flex-col sm:flex-row p-4 sm:p-6 gap-4 sm:gap-6">
               {/* Photo Section */}
               <div className="flex-shrink-0 mx-auto sm:mx-0">
-                <div
-                  className="rounded-2xl overflow-hidden bg-gray-200 w-40 h-40 sm:w-[220px] sm:h-[220px]"
-                >
-                  {patientData.photo ? (
-                    <img
-                      src={patientData.photo}
-                      alt={fullName}
-                      className="w-full h-full object-cover"
-                    />
-                  ) : (
-                    <div className="w-full h-full flex items-center justify-center text-gray-400">
-                      <Camera className="w-16 h-16" />
-                    </div>
+                <div className="relative">
+                  <div
+                    className="rounded-2xl overflow-hidden bg-gray-200 w-40 h-40 sm:w-[220px] sm:h-[220px]"
+                  >
+                    {currentPhoto ? (
+                      <img
+                        src={currentPhoto}
+                        alt={fullName}
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      <div className="w-full h-full flex items-center justify-center text-gray-400">
+                        <Camera className="w-16 h-16" />
+                      </div>
+                    )}
+                  </div>
+                  {!currentPhoto && (
+                    <Button
+                      onClick={() => setIsPhotoCaptureOpen(true)}
+                      variant="secondary"
+                      size="sm"
+                      className="absolute bottom-2 left-1/2 -translate-x-1/2 print:hidden"
+                      data-testid="button-take-photo"
+                    >
+                      <Camera className="w-4 h-4 mr-2" />
+                      Take Photo
+                    </Button>
                   )}
                 </div>
               </div>
@@ -201,5 +233,21 @@ export default function PatientIDCardModal({ isOpen, onClose, patientData }: Pat
         }
       `}</style>
     </Dialog>
+
+    {/* Photo Capture Modal */}
+    <PhotoCaptureModal
+      isOpen={isPhotoCaptureOpen}
+      onClose={() => setIsPhotoCaptureOpen(false)}
+      onCapture={(photoData) => {
+        setCapturedPhoto(photoData);
+        setIsPhotoCaptureOpen(false);
+        toast({
+          title: "Photo Captured",
+          description: "Photo has been added to the ID card",
+        });
+      }}
+      patientName={fullName}
+    />
+    </>
   );
 }
