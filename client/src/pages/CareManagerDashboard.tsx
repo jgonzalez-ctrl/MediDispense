@@ -102,6 +102,25 @@ function getPatientAlertFlag(patient: SnowflakePatient): 'red' | 'yellow' | null
   return null;
 }
 
+function getInsuranceExpirationStatus(expirationDate: string | null): 'expired' | 'expiring_soon' | null {
+  if (!expirationDate) return null;
+  
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  
+  const expDate = new Date(expirationDate);
+  expDate.setHours(0, 0, 0, 0);
+  
+  // Already expired
+  if (expDate < today) return 'expired';
+  
+  // Expires in next 30 days
+  const daysUntilExpiration = Math.ceil((expDate.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+  if (daysUntilExpiration <= 30) return 'expiring_soon';
+  
+  return null;
+}
+
 const actionFormSchema = insertCareManagerActionSchema.omit({ id: true, createdAt: true, createdBy: true }).extend({
   actionType: z.string().min(1, "Action type is required"),
   comment: z.string().min(1, "Comment is required").min(10, "Comment must be at least 10 characters"),

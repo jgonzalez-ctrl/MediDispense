@@ -5,6 +5,7 @@ import { ORDER_STATUS } from '../shared/schema';
 const KEYWORDS = ["Apretude", "Cabenuva", "Yeztugo", "Sunlenca"];
 
 // SQL query to get last administered medication dates (Apretude/Cabenuva only, BLISS CARES PROGRAM patients)
+// Includes BOTH administrations with orders AND orphaned administrations (no order but dosageForm='mL')
 const SQL_LAST_ADMINISTERED = `
 WITH blisscare_patients AS (
   -- Only BLISS CARES PROGRAM patients (using INSURANCEPACKAGE table)
@@ -14,7 +15,8 @@ WITH blisscare_patients AS (
   WHERE pi.cancellationdate IS NULL
     AND ip.name = 'BLISS CARES PROGRAM'
 ),
-orders AS (  -- ÓRDENES CREADAS (sin farmacia, con refills)
+orders AS (
+  -- Orders created (no pharmacy, with refills)
   SELECT
     pm.patientid,
     pm.createddatetime                           AS med_createddatetime,
@@ -35,12 +37,14 @@ orders AS (  -- ÓRDENES CREADAS (sin farmacia, con refills)
     )
     AND pm.createddatetime >= DATEADD(year, -2, CURRENT_TIMESTAMP())
 ),
-administered AS (  -- REGISTROS ADMINISTRADOS (mL, BLISS CARES PROGRAM only)
+administered AS (
+  -- Administered medications (dosageForm = 'mL')
   SELECT
     pm.patientid,
     pm.createddatetime                           AS admin_createddatetime,
     pm.prescriber                                AS admin_prescriber,
     pm.medicationname                            AS admin_medication_name,
+    pm.createdby                                 AS admin_createdby,
     CASE
       WHEN pm.medicationname ILIKE '%Apretude%' THEN 'Apretude'
       WHEN pm.medicationname ILIKE '%Cabenuva%' THEN 'Cabenuva'
@@ -54,7 +58,8 @@ administered AS (  -- REGISTROS ADMINISTRADOS (mL, BLISS CARES PROGRAM only)
     )
     AND pm.createddatetime >= DATEADD(year, -2, CURRENT_TIMESTAMP())
 ),
-matched AS (
+-- Matched: Administrations WITH associated orders
+matched_with_order AS (
   SELECT
     o.patientid,
     o.med_group,
@@ -63,28 +68,47 @@ matched AS (
     o.med_createdby,
     o.order_prescriber,
     a.admin_createddatetime,
-    a.admin_prescriber,
-    ROW_NUMBER() OVER (
-      PARTITION BY o.patientid, o.med_group, o.med_createddatetime
-      ORDER BY a.admin_createddatetime
-    ) AS rn_admin
+    DATEDIFF('day', o.med_createddatetime, a.admin_createddatetime) AS days_to_admin
   FROM orders o
-  LEFT JOIN administered a
+  INNER JOIN administered a
     ON a.patientid = o.patientid
    AND a.med_group = o.med_group
    AND a.admin_createddatetime >= o.med_createddatetime
 ),
+-- Orphaned: Administrations WITHOUT associated orders
+orphaned_admin AS (
+  SELECT
+    a.patientid,
+    a.med_group,
+    a.admin_medication_name              AS order_medication_name,
+    a.admin_createddatetime              AS med_createddatetime,
+    a.admin_createdby                    AS med_createdby,
+    a.admin_prescriber                   AS order_prescriber,
+    a.admin_createddatetime,
+    0                                    AS days_to_admin
+  FROM administered a
+  WHERE NOT EXISTS (
+    SELECT 1 FROM orders o
+    WHERE o.patientid = a.patientid
+      AND o.med_group = a.med_group
+      AND a.admin_createddatetime >= o.med_createddatetime
+  )
+),
+-- Combine both matched and orphaned administrations
+all_administrations AS (
+  SELECT * FROM matched_with_order
+  UNION ALL
+  SELECT * FROM orphaned_admin
+),
+-- Get most recent administration per patient/medication
 last_admin_per_patient AS (
   SELECT
-    m.*,
-    DATEDIFF('day', m.med_createddatetime, m.admin_createddatetime) AS days_to_admin,
+    *,
     ROW_NUMBER() OVER (
-      PARTITION BY m.patientid, m.med_group
-      ORDER BY m.admin_createddatetime DESC
-    ) AS rn_last
-  FROM matched m
-  WHERE m.rn_admin = 1
-    AND m.admin_createddatetime IS NOT NULL
+      PARTITION BY patientid, med_group
+      ORDER BY admin_createddatetime DESC
+    ) AS rn
+  FROM all_administrations
 )
 SELECT
   patientid                                  AS patient_id,
@@ -96,7 +120,7 @@ SELECT
   admin_createddatetime,
   days_to_admin
 FROM last_admin_per_patient
-WHERE rn_last = 1
+WHERE rn = 1
 ORDER BY med_group, admin_createddatetime DESC
 `;
 
@@ -1039,21 +1063,6 @@ export class SnowflakeClient {
             }
 
             console.log(`Found ${rows.length} last administered records (BLISS CARES PROGRAM)`);
-            
-            // DEBUG: Log first few records to see what we're getting
-            if (rows.length > 0) {
-              console.log('DEBUG - Sample last administered records:');
-              rows.slice(0, 3).forEach((r: any) => {
-                console.log(`  Patient ${r.PATIENT_ID}: ${r.MEDICATION_GROUP} on ${r.ADMIN_CREATEDDATETIME}`);
-              });
-              // Check if patient 13699 is in results
-              const patient13699 = rows.filter((r: any) => String(r.PATIENT_ID) === '13699');
-              if (patient13699.length > 0) {
-                console.log(`DEBUG - Patient 13699 found in last administered results:`, patient13699);
-              } else {
-                console.log('DEBUG - Patient 13699 NOT found in last administered results');
-              }
-            }
 
             // Group by patient ID with date validation
             const administeredMap = new Map<string, Array<any>>();
