@@ -464,16 +464,10 @@ export default function CareManagerDashboard() {
                       <tr key={patient.id} className="border-b hover-elevate" data-testid={`row-patient-${patient.id}`}>
                         <td className="p-2">
                           {flag === 'red' && (
-                            <Badge variant="destructive" className="text-xs">
-                              <AlertTriangle className="h-3 w-3 mr-1" />
-                              {t('careManager.actionBadge')}
-                            </Badge>
+                            <AlertTriangle className="h-5 w-5 text-destructive" />
                           )}
                           {flag === 'yellow' && (
-                            <Badge className="bg-yellow-500 text-white text-xs">
-                              <Clock className="h-3 w-3 mr-1" />
-                              {t('careManager.watchBadge')}
-                            </Badge>
+                            <Clock className="h-5 w-5 text-yellow-500" />
                           )}
                         </td>
                         <td className="p-2 text-sm" data-testid={`text-patient-id-${patient.id}`}>{patient.id}</td>
@@ -482,11 +476,11 @@ export default function CareManagerDashboard() {
                             <div className="space-y-1">
                               {patient.orders.map((order: any, idx: number) => {
                                 const medName = order.vaccineName || '';
-                                const truncatedName = medName.length > 20 ? medName.substring(0, 20) + '...' : medName;
+                                const firstWord = medName.split(' ')[0];
                                 return (
                                   <div key={idx} className="text-xs" title={medName}>
                                     <Badge variant="outline" className="text-xs">
-                                      {truncatedName}
+                                      {firstWord}
                                     </Badge>
                                   </div>
                                 );
@@ -496,12 +490,18 @@ export default function CareManagerDashboard() {
                             <span className="text-xs text-muted-foreground">{t('careManager.noMedications')}</span>
                           )}
                         </td>
-                        <td className="p-2 text-sm text-muted-foreground" data-testid={`text-ndc-${patient.id}`}>
+                        <td className="p-2 text-center" data-testid={`text-ndc-${patient.id}`}>
                           {patient.orders && patient.orders.length > 0 ? (
-                            <div className="space-y-1">
+                            <div className="space-y-1 flex flex-col items-center">
                               {patient.orders.map((order: any, idx: number) => (
-                                <div key={idx} className="text-xs font-mono">
-                                  {order.ndc || '-'}
+                                <div key={idx}>
+                                  {order.ndc && order.ndc !== '' ? (
+                                    <Badge variant="outline" className="bg-green-50 dark:bg-green-950 border-green-500">
+                                      <span className="text-green-600 dark:text-green-400">✓</span>
+                                    </Badge>
+                                  ) : (
+                                    <span className="text-muted-foreground">-</span>
+                                  )}
                                 </div>
                               ))}
                             </div>
