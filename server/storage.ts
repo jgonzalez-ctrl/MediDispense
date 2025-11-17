@@ -51,7 +51,7 @@ import {
   type InsertCareManagerSyncState
 } from "@shared/schema";
 import { db } from "./db";
-import { eq, like, ilike, and, desc, asc, or, sql, gte, lte, lt, count, sum, max, countDistinct, isNull, isNotNull, ne } from "drizzle-orm";
+import { eq, like, ilike, and, desc, asc, or, sql, gte, lte, lt, count, sum, max, countDistinct, isNull, isNotNull, ne, inArray } from "drizzle-orm";
 import bcrypt from "bcryptjs";
 import { snowflakeClient } from "./snowflake-client";
 
