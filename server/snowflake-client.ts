@@ -320,7 +320,7 @@ ORDER BY
     last_appointment ASC
 `;
 
-// SQL query for Care Manager - Patient Data with appointments and insurance
+// SQL query for Care Manager - Patient Data with appointments, insurance, and medication
 const SQL_PATIENTS = `
 WITH appt AS (
   SELECT
@@ -337,8 +337,9 @@ WITH appt AS (
       'efoster24','wnunez1','~LAB','Luz_Acosta','ORTIZ_R','~NURSE_VISITS','Jean_Torres_Davila'
     )
     AND a.APPOINTMENTDATE >= DATE_TRUNC('YEAR', CURRENT_DATE)
-    AND a.APPOINTMENTDATE <  DATEADD('YEAR', 2, DATE_TRUNC('YEAR', CURRENT_DATE))
+    AND a.APPOINTMENTDATE <  DATEADD('YEAR', 1, DATE_TRUNC('YEAR', CURRENT_DATE))
 ),
+
 ins_ranked AS (
   SELECT
     pi.patientid,
@@ -354,6 +355,7 @@ ins_ranked AS (
   WHERE pi.cancellationdate IS NULL
     AND pi.insurancepackageid <> '-100'
 ),
+
 ins_named AS (
   SELECT
     ir.patientid,
@@ -365,6 +367,7 @@ ins_named AS (
   LEFT JOIN INSURANCEPACKAGE ip
     ON ip.insurancepackageid = ir.insurancepackageid
 ),
+
 future_appts AS (
   SELECT *
   FROM (
@@ -384,6 +387,7 @@ future_appts AS (
   )
   WHERE rn = 1
 ),
+
 past_appts AS (
   SELECT *
   FROM (
@@ -403,6 +407,7 @@ past_appts AS (
   )
   WHERE rn = 1
 ),
+
 patients AS (
   SELECT
     p.patientid AS id,
@@ -414,11 +419,8 @@ patients AS (
     p.mobilephone,
     p.email
   FROM PATIENT p
-  WHERE TRIM(p.lastname) IS NOT NULL 
-    AND TRIM(p.lastname) != ''
-    AND TRIM(p.firstname) IS NOT NULL
-    AND TRIM(p.firstname) != ''
 ),
+
 patient_diag AS (
   SELECT
     p.patientid,
@@ -438,7 +440,36 @@ patient_diag AS (
       AND x.specialty != 'Care Management'
   GROUP BY
     p.patientid
+),
+
+meds AS (
+  SELECT
+    pm.patientid,
+    pm.createdby                  AS created_by,
+    pm.prescriber                 AS prescriber,
+    pm.medicationname             AS medication_name,
+    pm.administeredexpirationdate AS administered_expiration_date,
+    pm.createddatetime            AS created_datetime,
+    ROW_NUMBER() OVER (
+      PARTITION BY pm.patientid
+      ORDER BY pm.createddatetime DESC
+    ) AS rn
+  FROM patientmedication pm
+  WHERE (
+      pm.medicationname ILIKE '%Apretude%' OR
+      pm.medicationname ILIKE '%Cabenuva%' OR
+      pm.medicationname ILIKE '%Yeztugo%'  OR
+      pm.medicationname ILIKE '%Sunlenca%'
+    )
+    AND pm.createddatetime >= DATEADD(month, -6, CURRENT_TIMESTAMP())
+),
+
+meds_one AS (
+  SELECT *
+  FROM meds
+  WHERE rn = 1
 )
+
 SELECT
   pts.id,
   pts.lastname,
@@ -448,19 +479,25 @@ SELECT
   pts.address,
   pts.mobilephone,
   pts.email,
+
   COALESCE(pd.diagnosis_type, 'OTHER') AS diagnosis_type,
+
   MAX(CASE WHEN in1.rn = 1 THEN in1.insurance_name END)       AS insurance_primary,
   MAX(CASE WHEN in1.rn = 1 THEN in1.issuedate END)            AS insurance_primary_issuedate,
   MAX(CASE WHEN in1.rn = 1 THEN in1.expirationdate END)       AS insurance_primary_expirationdate,
+
   MAX(CASE WHEN in2.rn = 2 THEN in2.insurance_name END)       AS insurance_secondary,
   MAX(CASE WHEN in2.rn = 2 THEN in2.issuedate END)            AS insurance_secondary_issuedate,
   MAX(CASE WHEN in2.rn = 2 THEN in2.expirationdate END)       AS insurance_secondary_expirationdate,
+
   pa.last_visit_date,
   pa.last_visit_type,
   pa.last_visit_provider,
+
   fa.next_visit_date,
   fa.next_visit_type,
   fa.next_visit_provider,
+
   CASE
     WHEN pa.last_visit_date IS NOT NULL AND fa.next_visit_date IS NOT NULL
       THEN ROUND(
@@ -468,6 +505,7 @@ SELECT
              2
            )
   END AS months_between_visits,
+
   CASE
     WHEN pa.last_visit_date IS NOT NULL AND fa.next_visit_date IS NOT NULL
       THEN DATEADD(
@@ -475,7 +513,14 @@ SELECT
              DATEDIFF('day', pa.last_visit_date, fa.next_visit_date) / 2,
              pa.last_visit_date
            )
-  END AS target_date_between_visits
+  END AS target_date_between_visits,
+
+  m.created_datetime             AS last_med_created_datetime,
+  m.medication_name              AS last_med_name,
+  m.prescriber                   AS last_med_prescriber,
+  m.created_by                   AS last_med_created_by,
+  m.administered_expiration_date AS last_med_administered_expiration_date
+
 FROM patients pts
 LEFT JOIN ins_named in1
   ON in1.patientid = pts.id AND in1.rn = 1
@@ -487,17 +532,15 @@ LEFT JOIN past_appts pa
   ON pa.PATIENTID = pts.id
 LEFT JOIN patient_diag pd
   ON pd.patientid = pts.id
+LEFT JOIN meds_one m
+  ON m.patientid = pts.id
 GROUP BY
   pts.id, pts.lastname, pts.firstname, pts.dob, pts.sex, pts.address,
   pts.mobilephone, pts.email,
   pd.diagnosis_type,
   pa.last_visit_date, pa.last_visit_type, pa.last_visit_provider,
-  fa.next_visit_date, fa.next_visit_type, fa.next_visit_provider
-HAVING 
-  TRIM(pts.lastname) IS NOT NULL 
-  AND TRIM(pts.lastname) != ''
-  AND TRIM(pts.firstname) IS NOT NULL
-  AND TRIM(pts.firstname) != ''
+  fa.next_visit_date, fa.next_visit_type, fa.next_visit_provider,
+  m.created_datetime, m.medication_name, m.prescriber, m.created_by, m.administered_expiration_date
 ORDER BY
   fa.next_visit_date NULLS LAST,
   pts.lastname,
@@ -722,8 +765,13 @@ export class SnowflakeClient {
       nextVisitDate: safeDate(this.getField(row, 'next_visit_date', 'NEXT_VISIT_DATE', 'nextVisitDate')),
       nextVisitType: this.getField(row, 'next_visit_type', 'NEXT_VISIT_TYPE', 'nextVisitType') || null,
       nextVisitProvider: this.getField(row, 'next_visit_provider', 'NEXT_VISIT_PROVIDER', 'nextVisitProvider') || null,
+      lastAdministered: safeDate(this.getField(row, 'last_med_created_datetime', 'LAST_MED_CREATED_DATETIME', 'lastMedCreatedDatetime')),
       monthsBetweenVisits: safeNumber(this.getField(row, 'months_between_visits', 'MONTHS_BETWEEN_VISITS', 'monthsBetweenVisits')),
       targetDateBetweenVisits: safeDate(this.getField(row, 'target_date_between_visits', 'TARGET_DATE_BETWEEN_VISITS', 'targetDateBetweenVisits')),
+      lastMedName: this.getField(row, 'last_med_name', 'LAST_MED_NAME', 'lastMedName') || null,
+      lastMedPrescriber: this.getField(row, 'last_med_prescriber', 'LAST_MED_PRESCRIBER', 'lastMedPrescriber') || null,
+      lastMedCreatedBy: this.getField(row, 'last_med_created_by', 'LAST_MED_CREATED_BY', 'lastMedCreatedBy') || null,
+      lastMedAdministeredExpirationDate: safeDate(this.getField(row, 'last_med_administered_expiration_date', 'LAST_MED_ADMINISTERED_EXPIRATION_DATE', 'lastMedAdministeredExpirationDate')),
     };
   }
 
@@ -745,26 +793,8 @@ export class SnowflakeClient {
       
       console.log(`Validated ${mapped.length} patients for sync (${skippedCount} skipped)`);
       
-      // Fetch last administered data and merge with patients
-      console.log('Fetching last administered medication dates from Snowflake (BLISS CARES PROGRAM only)');
-      const lastAdminMap = await this.getLastAdministeredOrders();
-      console.log(`Found ${lastAdminMap.size} patients with last administered records (BLISS CARES PROGRAM)`);
-      
-      // Merge lastAdministered into patient records
-      const patientsWithLastAdmin = mapped.map(patient => {
-        const lastAdminRecords = lastAdminMap.get(String(patient.id));
-        const mostRecentAdmin = lastAdminRecords && lastAdminRecords.length > 0 
-          ? lastAdminRecords[0].adminCreatedDateTime 
-          : null;
-        
-        return {
-          ...patient,
-          lastAdministered: mostRecentAdmin
-        };
-      });
-      
       return {
-        patients: patientsWithLastAdmin,
+        patients: mapped,
         skippedCount
       };
     } catch (error) {

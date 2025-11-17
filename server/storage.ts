@@ -2467,6 +2467,10 @@ export class DatabaseStorage implements IStorage {
                 lastAdministered: sql`excluded.last_administered`,
                 monthsBetweenVisits: sql`excluded.months_between_visits`,
                 targetDateBetweenVisits: sql`excluded.target_date_between_visits`,
+                lastMedName: sql`excluded.last_med_name`,
+                lastMedPrescriber: sql`excluded.last_med_prescriber`,
+                lastMedCreatedBy: sql`excluded.last_med_created_by`,
+                lastMedAdministeredExpirationDate: sql`excluded.last_med_administered_expiration_date`,
                 syncedAt: sql`CURRENT_TIMESTAMP`,
               },
             })
@@ -2553,6 +2557,10 @@ export class DatabaseStorage implements IStorage {
       lastAdministered: row.last_administered,
       monthsBetweenVisits: row.months_between_visits,
       targetDateBetweenVisits: row.target_date_between_visits,
+      lastMedName: row.last_med_name,
+      lastMedPrescriber: row.last_med_prescriber,
+      lastMedCreatedBy: row.last_med_created_by,
+      lastMedAdministeredExpirationDate: row.last_med_administered_expiration_date,
       syncedAt: row.synced_at,
     }));
   }

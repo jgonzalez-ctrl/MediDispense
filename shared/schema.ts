@@ -444,6 +444,10 @@ export const snowflakePatients = pgTable("snowflake_patients", {
   lastAdministered: timestamp("last_administered"),
   monthsBetweenVisits: decimal("months_between_visits", { precision: 10, scale: 2 }),
   targetDateBetweenVisits: timestamp("target_date_between_visits"),
+  lastMedName: text("last_med_name"),
+  lastMedPrescriber: text("last_med_prescriber"),
+  lastMedCreatedBy: text("last_med_created_by"),
+  lastMedAdministeredExpirationDate: timestamp("last_med_administered_expiration_date"),
   syncedAt: timestamp("synced_at").notNull().defaultNow(),
 });
 
