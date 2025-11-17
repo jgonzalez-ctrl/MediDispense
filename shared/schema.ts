@@ -490,6 +490,7 @@ export const insertSnowflakePatientSchema = createInsertSchema(snowflakePatients
 export const insertCareManagerActionSchema = createInsertSchema(careManagerActions).omit({
   id: true,
   createdAt: true,
+  createdBy: true,
 });
 
 export const insertCareManagerSyncStateSchema = createInsertSchema(careManagerSyncState).omit({

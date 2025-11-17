@@ -122,25 +122,24 @@ function getInsuranceExpirationStatus(expirationDate: string | null): 'expired' 
 }
 
 // Helper to format dates without timezone issues
-// Parses date string and formats it in local timezone
+// Uses parseISO to correctly handle date-only strings from database
 function formatDateLocal(dateString: string | null | undefined): string {
   if (!dateString) return 'N/A';
   
-  // Parse the date string (assumes ISO format from database)
-  const date = new Date(dateString);
-  
-  // Extract year, month, day in UTC to avoid timezone shifts
-  const year = date.getUTCFullYear();
-  const month = String(date.getUTCMonth() + 1).padStart(2, '0');
-  const day = String(date.getUTCDate()).padStart(2, '0');
-  
-  return `${month}/${day}/${year}`;
+  try {
+    // parseISO correctly handles date strings without timezone info
+    // It treats them as local dates, avoiding timezone conversion issues
+    const date = parseISO(dateString);
+    return format(date, 'MM/dd/yyyy');
+  } catch {
+    return 'N/A';
+  }
 }
 
 const actionFormSchema = insertCareManagerActionSchema.extend({
   actionType: z.string().min(1, "Action type is required"),
   comment: z.string().min(1, "Comment is required").min(10, "Comment must be at least 10 characters"),
-}).omit({ createdBy: true });
+});
 
 export default function CareManagerDashboard() {
   const [selectedPatient, setSelectedPatient] = useState<SnowflakePatient | null>(null);
