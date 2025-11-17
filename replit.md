@@ -107,7 +107,7 @@ Your published application URL: `https://medi-dispense-jgonzalez35.replit.app`
 
 4. **Automatic Features During Sync**
    - **Status Auto-Update**: Orders with status "pending" are automatically changed to "in_process"
-   - **Duplicate Removal**: System automatically detects and removes duplicate orders based on patient ID + medication name
+   - **Duplicate Removal** (November 17, 2025): System automatically detects and removes duplicate orders based on patient ID + medication name. **Priority Logic**: When duplicates are found, the system keeps the order with NDC assigned (if any), otherwise keeps the most recent order. This ensures NDC assignments are never lost during cleanup.
    - **Data Validation**: Orders without patient names (firstName and lastName) are rejected
    - **UPSERT Logic**: Existing orders are updated, new orders are inserted - no duplicates
    - **Local Data Preservation** (Critical Fix - November 2025):

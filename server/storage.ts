@@ -2300,9 +2300,9 @@ export class DatabaseStorage implements IStorage {
 
     let totalRemoved = 0;
 
-    // Step 2: For each duplicate group, keep the most recent and delete others
+    // Step 2: For each duplicate group, prioritize keeping order with NDC
     for (const group of duplicateGroupsQuery) {
-      // Get all orders in this duplicate group, ordered by order_date DESC
+      // Get all orders in this duplicate group
       const duplicateOrders = await db
         .select()
         .from(orders)
@@ -2312,14 +2312,28 @@ export class DatabaseStorage implements IStorage {
             eq(orders.vaccineName, group.vaccineName),
             sql`DATE(${orders.orderDate}) = ${group.orderDate}`
           )
-        )
-        .orderBy(desc(orders.orderDate));
+        );
 
       if (duplicateOrders.length <= 1) continue;
 
-      // Keep the first one (most recent), delete the rest
-      const keptOrder = duplicateOrders[0];
-      const ordersToDelete = duplicateOrders.slice(1);
+      // Sort in JavaScript: prioritize NDC first, then most recent date
+      const sortedOrders = duplicateOrders.sort((a, b) => {
+        const aHasNDC = a.ndc && a.ndc.trim() !== '';
+        const bHasNDC = b.ndc && b.ndc.trim() !== '';
+        
+        // If one has NDC and the other doesn't, prefer the one with NDC
+        if (aHasNDC && !bHasNDC) return -1;
+        if (!aHasNDC && bHasNDC) return 1;
+        
+        // If both have NDC or both don't, prefer most recent orderDate
+        return new Date(b.orderDate).getTime() - new Date(a.orderDate).getTime();
+      });
+
+      // Keep the first one (has NDC if any exist, otherwise most recent)
+      const keptOrder = sortedOrders[0];
+      
+      // Delete all others except the kept one
+      const ordersToDelete = sortedOrders.slice(1);
       const idsToDelete = ordersToDelete.map(o => o.id);
 
       // Delete duplicates (first delete related data, then the orders)
