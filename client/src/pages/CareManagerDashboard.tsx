@@ -392,18 +392,6 @@ export default function CareManagerDashboard() {
                         </div>
                         <div className="text-sm text-muted-foreground">ID: {patient.id}</div>
                         <div className="text-sm">
-                          <strong>{t('careManager.table.status')}:</strong>{' '}
-                          {patient.isUrgent ? (
-                            <Badge variant="destructive" className="font-semibold">
-                              {t('careManager.status.urgent')}
-                            </Badge>
-                          ) : (
-                            <Badge variant="outline" className="text-muted-foreground">
-                              {t('careManager.status.normal')}
-                            </Badge>
-                          )}
-                        </div>
-                        <div className="text-sm">
                           <strong>{t('careManager.diagnosis')}:</strong> {patient.diagnosisType || 'N/A'}
                         </div>
                         <div className="text-sm">
@@ -458,7 +446,6 @@ export default function CareManagerDashboard() {
                 <thead>
                   <tr className="border-b">
                     <th className="text-left p-2 font-medium">{t('careManager.table.action')}</th>
-                    <th className="text-left p-2 font-medium">{t('careManager.table.status')}</th>
                     <th className="text-left p-2 font-medium">{t('careManager.table.id')}</th>
                     <th className="text-left p-2 font-medium">{t('careManager.table.medication')}</th>
                     <th className="text-left p-2 font-medium">{t('careManager.table.ndc')}</th>
@@ -483,17 +470,6 @@ export default function CareManagerDashboard() {
                           )}
                           {flag === 'yellow' && (
                             <Clock className="h-5 w-5 text-yellow-500" />
-                          )}
-                        </td>
-                        <td className="p-2" data-testid={`text-status-${patient.id}`}>
-                          {patient.isUrgent ? (
-                            <Badge variant="destructive" className="font-semibold">
-                              {t('careManager.status.urgent')}
-                            </Badge>
-                          ) : (
-                            <Badge variant="outline" className="text-muted-foreground">
-                              {t('careManager.status.normal')}
-                            </Badge>
                           )}
                         </td>
                         <td className="p-2 text-sm" data-testid={`text-patient-id-${patient.id}`}>{patient.id}</td>
