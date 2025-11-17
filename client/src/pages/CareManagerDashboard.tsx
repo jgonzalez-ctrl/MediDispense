@@ -297,7 +297,7 @@ export default function CareManagerDashboard() {
       <div className="flex items-center justify-center h-screen">
         <div className="text-center">
           <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto mb-4"></div>
-          <p className="text-muted-foreground">Loading patients...</p>
+          <p className="text-muted-foreground">Cargando pacientes...</p>
         </div>
       </div>
     );
@@ -357,7 +357,7 @@ export default function CareManagerDashboard() {
               <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
               <Input
                 type="text"
-                placeholder="Search by name, ID, medication, NDC, diagnosis, or insurance..."
+                placeholder="Buscar por nombre, ID, medicamento, NDC, diagnóstico o seguro..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 className="pl-10"
@@ -388,13 +388,13 @@ export default function CareManagerDashboard() {
                         </div>
                         <div className="text-sm text-muted-foreground">ID: {patient.id}</div>
                         <div className="text-sm">
-                          <strong>Diagnosis:</strong> {patient.diagnosisType || 'N/A'}
+                          <strong>Diagnóstico:</strong> {patient.diagnosisType || 'N/A'}
                         </div>
                         <div className="text-sm">
-                          <strong>Insurance:</strong> {patient.insurancePrimary || 'N/A'}
+                          <strong>Seguro:</strong> {patient.insurancePrimary || 'N/A'}
                         </div>
                         <div className="text-sm">
-                          <strong>Medications:</strong>{' '}
+                          <strong>Medicamentos:</strong>{' '}
                           {patient.orders && patient.orders.length > 0 ? (
                             <div className="flex flex-wrap gap-1 mt-1">
                               {patient.orders.map((order: any, idx: number) => (
@@ -404,12 +404,12 @@ export default function CareManagerDashboard() {
                               ))}
                             </div>
                           ) : (
-                            <span className="text-muted-foreground">No medications</span>
+                            <span className="text-muted-foreground">Sin medicamentos</span>
                           )}
                         </div>
                         <div className="flex gap-2 mt-3">
                           <Button size="sm" onClick={() => handleOpenActionDialog(patient)} data-testid={`button-ccm-action-${patient.id}`}>
-                            CCM Action
+                            Acción CCM
                           </Button>
                           <DropdownMenu>
                             <DropdownMenuTrigger asChild>
@@ -420,11 +420,11 @@ export default function CareManagerDashboard() {
                             <DropdownMenuContent align="end">
                               <DropdownMenuItem onClick={() => handlePrintIdCard(patient)} data-testid={`menu-print-id-${patient.id}`}>
                                 <CreditCard className="h-4 w-4 mr-2" />
-                                Print ID
+                                Imprimir ID
                               </DropdownMenuItem>
                               <DropdownMenuItem onClick={() => handleOpenDetails(patient)} data-testid={`menu-details-${patient.id}`}>
                                 <FileText className="h-4 w-4 mr-2" />
-                                Details
+                                Detalles
                               </DropdownMenuItem>
                             </DropdownMenuContent>
                           </DropdownMenu>
@@ -441,18 +441,18 @@ export default function CareManagerDashboard() {
               <table className="w-full">
                 <thead>
                   <tr className="border-b">
-                    <th className="text-left p-2 font-medium">Action</th>
+                    <th className="text-left p-2 font-medium">Acción</th>
                     <th className="text-left p-2 font-medium">ID</th>
-                    <th className="text-left p-2 font-medium">Medication</th>
+                    <th className="text-left p-2 font-medium">Medicamento</th>
                     <th className="text-left p-2 font-medium">NDC</th>
-                    <th className="text-left p-2 font-medium">Last Administered</th>
-                    <th className="text-left p-2 font-medium">Diagnosis</th>
-                    <th className="text-left p-2 font-medium">Insurance</th>
-                    <th className="text-left p-2 font-medium">Last Visit</th>
-                    <th className="text-left p-2 font-medium">Next Visit</th>
+                    <th className="text-left p-2 font-medium">Última Admin.</th>
+                    <th className="text-left p-2 font-medium">Diagnóstico</th>
+                    <th className="text-left p-2 font-medium">Seguro</th>
+                    <th className="text-left p-2 font-medium">Última Visita</th>
+                    <th className="text-left p-2 font-medium">Próxima Visita</th>
                     <th className="text-left p-2 font-medium">Trabajado Por</th>
                     <th className="text-left p-2 font-medium">Última Acción</th>
-                    <th className="text-left p-2 font-medium">Actions</th>
+                    <th className="text-left p-2 font-medium">Acciones</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -573,7 +573,7 @@ export default function CareManagerDashboard() {
                         <td className="p-2">
                           <div className="flex items-center gap-2">
                             <Button size="sm" onClick={() => handleOpenActionDialog(patient)} data-testid={`button-ccm-action-${patient.id}`}>
-                              CCM Action
+                              Acción CCM
                             </Button>
                             <DropdownMenu>
                               <DropdownMenuTrigger asChild>
@@ -584,11 +584,11 @@ export default function CareManagerDashboard() {
                               <DropdownMenuContent align="end">
                                 <DropdownMenuItem onClick={() => handlePrintIdCard(patient)} data-testid={`menu-print-id-${patient.id}`}>
                                   <CreditCard className="h-4 w-4 mr-2" />
-                                  Print ID
+                                  Imprimir ID
                                 </DropdownMenuItem>
                                 <DropdownMenuItem onClick={() => handleOpenDetails(patient)} data-testid={`menu-details-${patient.id}`}>
                                   <FileText className="h-4 w-4 mr-2" />
-                                  Details
+                                  Detalles
                                 </DropdownMenuItem>
                               </DropdownMenuContent>
                             </DropdownMenu>
@@ -601,7 +601,7 @@ export default function CareManagerDashboard() {
               </table>
               {sortedPatients.length === 0 && (
                 <div className="text-center py-12 text-muted-foreground">
-                  No patients found
+                  No se encontraron pacientes
                 </div>
               )}
             </div>
@@ -613,9 +613,9 @@ export default function CareManagerDashboard() {
       <Dialog open={isActionDialogOpen} onOpenChange={setIsActionDialogOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Record CCM Action</DialogTitle>
+            <DialogTitle>Registrar Acción CCM</DialogTitle>
             <DialogDescription>
-              Record a Care Management action for {actionPatient?.lastName}, {actionPatient?.firstName}
+              Registrar acción de Gestión de Cuidados para {actionPatient?.lastName}, {actionPatient?.firstName}
             </DialogDescription>
           </DialogHeader>
           <Form {...form}>
@@ -649,9 +649,9 @@ export default function CareManagerDashboard() {
                 name="comment"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Comment</FormLabel>
+                    <FormLabel>Comentario</FormLabel>
                     <FormControl>
-                      <Textarea {...field} placeholder="Enter details about this action..." data-testid="textarea-comment" />
+                      <Textarea {...field} placeholder="Ingrese detalles sobre esta acción..." data-testid="textarea-comment" />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -659,10 +659,10 @@ export default function CareManagerDashboard() {
               />
               <DialogFooter>
                 <Button type="button" variant="outline" onClick={() => setIsActionDialogOpen(false)} data-testid="button-cancel-action">
-                  Cancel
+                  Cancelar
                 </Button>
                 <Button type="submit" disabled={actionMutation.isPending} data-testid="button-submit-action">
-                  {actionMutation.isPending ? 'Saving...' : 'Save Action'}
+                  {actionMutation.isPending ? 'Guardando...' : 'Guardar Acción'}
                 </Button>
               </DialogFooter>
             </form>
@@ -674,96 +674,96 @@ export default function CareManagerDashboard() {
       <Dialog open={isDetailsModalOpen} onOpenChange={setIsDetailsModalOpen}>
         <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>Patient Details</DialogTitle>
+            <DialogTitle>Detalles del Paciente</DialogTitle>
             <DialogDescription>
-              Complete information for {selectedPatient?.lastName}, {selectedPatient?.firstName}
+              Información completa de {selectedPatient?.lastName}, {selectedPatient?.firstName}
             </DialogDescription>
           </DialogHeader>
           {selectedPatient && (
             <div className="space-y-4">
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <Label className="text-muted-foreground">Patient ID</Label>
+                  <Label className="text-muted-foreground">ID del Paciente</Label>
                   <p className="font-medium">{selectedPatient.id}</p>
                 </div>
                 <div>
-                  <Label className="text-muted-foreground">Name</Label>
+                  <Label className="text-muted-foreground">Nombre</Label>
                   <p className="font-medium">{selectedPatient.lastName}, {selectedPatient.firstName}</p>
                 </div>
                 <div>
-                  <Label className="text-muted-foreground">Date of Birth</Label>
+                  <Label className="text-muted-foreground">Fecha de Nacimiento</Label>
                   <p className="font-medium">{formatDateLocal(selectedPatient.dob)}</p>
                 </div>
                 <div>
-                  <Label className="text-muted-foreground">Gender</Label>
+                  <Label className="text-muted-foreground">Género</Label>
                   <p className="font-medium">{selectedPatient.gender || 'N/A'}</p>
                 </div>
                 <div className="col-span-2">
-                  <Label className="text-muted-foreground">Address</Label>
+                  <Label className="text-muted-foreground">Dirección</Label>
                   <p className="font-medium">{selectedPatient.address || 'N/A'}</p>
                 </div>
                 <div>
-                  <Label className="text-muted-foreground">Mobile Phone</Label>
+                  <Label className="text-muted-foreground">Teléfono Móvil</Label>
                   <p className="font-medium">{selectedPatient.mobilePhone || 'N/A'}</p>
                 </div>
                 <div>
-                  <Label className="text-muted-foreground">Email</Label>
+                  <Label className="text-muted-foreground">Correo Electrónico</Label>
                   <p className="font-medium">{selectedPatient.email || 'N/A'}</p>
                 </div>
                 <div>
-                  <Label className="text-muted-foreground">Diagnosis Type</Label>
+                  <Label className="text-muted-foreground">Tipo de Diagnóstico</Label>
                   <p className="font-medium"><Badge>{selectedPatient.diagnosisType || 'N/A'}</Badge></p>
                 </div>
                 <div>
-                  <Label className="text-muted-foreground">Primary Insurance</Label>
+                  <Label className="text-muted-foreground">Seguro Primario</Label>
                   <p className="font-medium">{selectedPatient.insurancePrimary || 'N/A'}</p>
                 </div>
                 <div>
-                  <Label className="text-muted-foreground">Secondary Insurance</Label>
+                  <Label className="text-muted-foreground">Seguro Secundario</Label>
                   <p className="font-medium">{selectedPatient.insuranceSecondary || 'N/A'}</p>
                 </div>
                 <div>
-                  <Label className="text-muted-foreground">Last Visit Date</Label>
+                  <Label className="text-muted-foreground">Fecha Última Visita</Label>
                   <p className="font-medium">{formatDateLocal(selectedPatient.lastVisitDate)}</p>
                 </div>
                 <div>
-                  <Label className="text-muted-foreground">Last Visit Type</Label>
+                  <Label className="text-muted-foreground">Tipo Última Visita</Label>
                   <p className="font-medium">{selectedPatient.lastVisitType || 'N/A'}</p>
                 </div>
                 <div>
-                  <Label className="text-muted-foreground">Last Visit Provider</Label>
+                  <Label className="text-muted-foreground">Proveedor Última Visita</Label>
                   <p className="font-medium">{selectedPatient.lastVisitProvider || 'N/A'}</p>
                 </div>
                 <div>
-                  <Label className="text-muted-foreground">Next Visit Date</Label>
+                  <Label className="text-muted-foreground">Fecha Próxima Visita</Label>
                   <p className="font-medium">{formatDateLocal(selectedPatient.nextVisitDate)}</p>
                 </div>
                 <div>
-                  <Label className="text-muted-foreground">Next Visit Type</Label>
+                  <Label className="text-muted-foreground">Tipo Próxima Visita</Label>
                   <p className="font-medium">{selectedPatient.nextVisitType || 'N/A'}</p>
                 </div>
                 <div>
-                  <Label className="text-muted-foreground">Next Visit Provider</Label>
+                  <Label className="text-muted-foreground">Proveedor Próxima Visita</Label>
                   <p className="font-medium">{selectedPatient.nextVisitProvider || 'N/A'}</p>
                 </div>
                 <div>
-                  <Label className="text-muted-foreground">Months Between Visits</Label>
+                  <Label className="text-muted-foreground">Meses Entre Visitas</Label>
                   <p className="font-medium">
                     {selectedPatient.monthsBetweenVisits ? parseFloat(selectedPatient.monthsBetweenVisits).toFixed(1) : 'N/A'}
                     {selectedPatient.monthsBetweenVisits && getPatientAlertFlag(selectedPatient) === 'red' && (
-                      <Badge variant="destructive" className="ml-2">Exceeds Target</Badge>
+                      <Badge variant="destructive" className="ml-2">Excede Objetivo</Badge>
                     )}
                   </p>
                 </div>
                 <div>
-                  <Label className="text-muted-foreground">Target Date</Label>
+                  <Label className="text-muted-foreground">Fecha Objetivo</Label>
                   <p className="font-medium">{formatDateLocal(selectedPatient.targetDateBetweenVisits)}</p>
                 </div>
               </div>
 
               {/* Care Manager Actions History */}
               <div className="mt-6 border-t pt-4">
-                <h3 className="font-semibold mb-3">Action History</h3>
+                <h3 className="font-semibold mb-3">Historial de Acciones</h3>
                 {patientActions.length > 0 ? (
                   <div className="space-y-3 max-h-60 overflow-y-auto">
                     {patientActions.map((action: any) => (
@@ -779,13 +779,13 @@ export default function CareManagerDashboard() {
                     ))}
                   </div>
                 ) : (
-                  <p className="text-sm text-muted-foreground">No actions recorded yet.</p>
+                  <p className="text-sm text-muted-foreground">No se han registrado acciones aún.</p>
                 )}
               </div>
             </div>
           )}
           <DialogFooter>
-            <Button onClick={() => setIsDetailsModalOpen(false)} data-testid="button-close-details">Close</Button>
+            <Button onClick={() => setIsDetailsModalOpen(false)} data-testid="button-close-details">Cerrar</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
