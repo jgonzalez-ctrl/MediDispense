@@ -184,12 +184,25 @@ export default function CareManagerDashboard() {
     refetchInterval: 60000,
   });
 
+  // Get patient actions when viewing details
+  const { data: patientActions = [] } = useQuery<any[]>({
+    queryKey: ['care-manager-actions', selectedPatient?.id],
+    queryFn: async () => {
+      if (!selectedPatient?.id) return [];
+      const response = await fetch(`/api/care-manager/actions?patientId=${selectedPatient.id}`);
+      if (!response.ok) throw new Error('Failed to fetch actions');
+      return response.json();
+    },
+    enabled: !!selectedPatient?.id && isDetailsModalOpen
+  });
+
   const actionMutation = useMutation({
     mutationFn: async (data: { patientId: string; actionType: string; comment: string }) => {
       return apiRequest('POST', '/api/care-manager/actions', data);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['care-manager-patients'] });
+      queryClient.invalidateQueries({ queryKey: ['care-manager-actions'] });
       toast({
         title: "Action Recorded",
         description: "Care Manager action has been saved successfully.",
@@ -720,6 +733,28 @@ export default function CareManagerDashboard() {
                   <Label className="text-muted-foreground">Target Date</Label>
                   <p className="font-medium">{formatDateLocal(selectedPatient.targetDateBetweenVisits)}</p>
                 </div>
+              </div>
+
+              {/* Care Manager Actions History */}
+              <div className="mt-6 border-t pt-4">
+                <h3 className="font-semibold mb-3">Action History</h3>
+                {patientActions.length > 0 ? (
+                  <div className="space-y-3 max-h-60 overflow-y-auto">
+                    {patientActions.map((action: any) => (
+                      <div key={action.id} className="p-3 bg-muted rounded-md">
+                        <div className="flex justify-between items-start mb-1">
+                          <Badge variant="outline">{action.actionType.replace(/_/g, ' ').toUpperCase()}</Badge>
+                          <span className="text-xs text-muted-foreground">
+                            {format(new Date(action.createdAt), 'MMM dd, yyyy hh:mm a')}
+                          </span>
+                        </div>
+                        <p className="text-sm mt-2">{action.comment}</p>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-sm text-muted-foreground">No actions recorded yet.</p>
+                )}
               </div>
             </div>
           )}
