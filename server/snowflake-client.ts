@@ -763,6 +763,26 @@ export class SnowflakeClient {
         };
       });
       
+      // DEBUG: Log merge results
+      const mergedWithLastAdmin = patientsWithLastAdmin.filter(p => p.lastAdministered);
+      console.log(`DEBUG fetchPatients: Merged ${mergedWithLastAdmin.length}/${patientsWithLastAdmin.length} patients with lastAdministered`);
+      if (mergedWithLastAdmin.length > 0) {
+        const sample = mergedWithLastAdmin[0];
+        console.log('DEBUG fetchPatients sample:', {
+          id: sample.id,
+          name: `${sample.firstName} ${sample.lastName}`,
+          lastAdministered: sample.lastAdministered,
+          type: typeof sample.lastAdministered,
+          isDate: sample.lastAdministered instanceof Date
+        });
+      } else if (lastAdminMap.size > 0) {
+        // Check if there's a mismatch between IDs
+        const mapKeys = Array.from(lastAdminMap.keys());
+        const patientIds = mapped.slice(0, 5).map(p => p.id);
+        console.log('DEBUG: ID mismatch check - Map keys sample:', mapKeys.slice(0, 5));
+        console.log('DEBUG: ID mismatch check - Patient IDs sample:', patientIds);
+      }
+      
       return {
         patients: patientsWithLastAdmin,
         skippedCount
