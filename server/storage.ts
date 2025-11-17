@@ -2420,6 +2420,20 @@ export class DatabaseStorage implements IStorage {
       // Fetch patients from Snowflake
       const { patients, skippedCount } = await snowflakeClient.fetchPatients();
       
+      // DEBUG: Check if lastAdministered is present in fetched data
+      const patientsWithLastAdmin = patients.filter(p => p.lastAdministered);
+      console.log(`DEBUG: Patients with lastAdministered from Snowflake: ${patientsWithLastAdmin.length}/${patients.length}`);
+      if (patientsWithLastAdmin.length > 0) {
+        const sample = patientsWithLastAdmin[0];
+        console.log('DEBUG: Sample patient from fetchPatients:', {
+          id: sample.id,
+          name: `${sample.firstName} ${sample.lastName}`,
+          lastAdministered: sample.lastAdministered,
+          type: typeof sample.lastAdministered,
+          isDate: sample.lastAdministered instanceof Date
+        });
+      }
+      
       if (patients.length === 0) {
         return {
           patientsUpdated: 0,
