@@ -204,6 +204,27 @@ export default function CareManagerDashboard() {
     enabled: !!selectedPatient?.id && isDetailsModalOpen
   });
 
+  // Get urgent alerts (appointment_scheduled or follow_up_needed)
+  const { data: urgentAlerts = [] } = useQuery<Array<{
+    id: string;
+    patientId: string;
+    actionType: string;
+    comment: string;
+    createdAt: string;
+    createdBy: string;
+    patientFirstName: string;
+    patientLastName: string;
+    createdByUsername: string;
+  }>>({
+    queryKey: ['care-manager-urgent-alerts'],
+    queryFn: async () => {
+      const response = await fetch('/api/care-manager/urgent-alerts');
+      if (!response.ok) throw new Error('Failed to fetch urgent alerts');
+      return response.json();
+    },
+    refetchInterval: 60000, // Refresh every minute
+  });
+
   const actionMutation = useMutation({
     mutationFn: async (data: { patientId: string; actionType: string; comment: string }) => {
       return apiRequest('POST', '/api/care-manager/actions', data);
@@ -212,6 +233,7 @@ export default function CareManagerDashboard() {
       queryClient.invalidateQueries({ queryKey: ['care-manager-patients'] });
       queryClient.invalidateQueries({ queryKey: ['care-manager-patients-with-orders'] });
       queryClient.invalidateQueries({ queryKey: ['care-manager-actions'] });
+      queryClient.invalidateQueries({ queryKey: ['care-manager-urgent-alerts'] });
       toast({
         title: "Action Recorded",
         description: "Care Manager action has been saved successfully.",
@@ -342,6 +364,57 @@ export default function CareManagerDashboard() {
           </CardContent>
         </Card>
       </div>
+
+      {/* Urgent Alerts Section */}
+      {urgentAlerts.length > 0 && (
+        <Card className="border-destructive bg-destructive/5">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-destructive">
+              <AlertTriangle className="h-5 w-5" />
+              {t('careManager.urgentAlerts')}
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-3">
+              {urgentAlerts.map((alert) => (
+                <div key={alert.id} className="p-4 bg-background rounded-md border border-destructive/20 hover-elevate active-elevate-2">
+                  <div className="flex items-start justify-between gap-4">
+                    <div className="flex-1 space-y-2">
+                      <div className="flex items-center gap-2">
+                        <Badge variant="destructive" className="font-semibold">
+                          {alert.actionType === 'appointment_scheduled' ? 'APPOINTMENT SCHEDULED' : 'FOLLOW-UP NEEDED'}
+                        </Badge>
+                        <span className="font-semibold">
+                          {alert.patientLastName}, {alert.patientFirstName}
+                        </span>
+                      </div>
+                      <p className="text-sm font-medium text-destructive">
+                        {t('careManager.requiresAppointment')}
+                      </p>
+                      <p className="text-sm text-muted-foreground italic">
+                        "{alert.comment}"
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        {t('careManager.alertCreatedBy')} <span className="font-medium">{alert.createdByUsername}</span> {t('careManager.alertCreatedAt')} {format(new Date(alert.createdAt), 'MMM dd, yyyy hh:mm a')}
+                      </p>
+                    </div>
+                    <Button
+                      size="sm"
+                      onClick={() => {
+                        const patient = patients.find(p => p.id === alert.patientId);
+                        if (patient) handleOpenDetails(patient);
+                      }}
+                      data-testid={`button-view-alert-${alert.id}`}
+                    >
+                      {t('careManager.viewPatient')}
+                    </Button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       {/* Patients Table */}
       <Card>
