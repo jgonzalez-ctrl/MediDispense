@@ -2420,20 +2420,6 @@ export class DatabaseStorage implements IStorage {
       // Fetch patients from Snowflake
       const { patients, skippedCount } = await snowflakeClient.fetchPatients();
       
-      // DEBUG: Check if lastAdministered is present in fetched data
-      const patientsWithLastAdmin = patients.filter(p => p.lastAdministered);
-      console.log(`DEBUG: Patients with lastAdministered from Snowflake: ${patientsWithLastAdmin.length}/${patients.length}`);
-      if (patientsWithLastAdmin.length > 0) {
-        const sample = patientsWithLastAdmin[0];
-        console.log('DEBUG: Sample patient from fetchPatients:', {
-          id: sample.id,
-          name: `${sample.firstName} ${sample.lastName}`,
-          lastAdministered: sample.lastAdministered,
-          type: typeof sample.lastAdministered,
-          isDate: sample.lastAdministered instanceof Date
-        });
-      }
-      
       if (patients.length === 0) {
         return {
           patientsUpdated: 0,
@@ -2449,17 +2435,6 @@ export class DatabaseStorage implements IStorage {
       // Process in chunks to respect parameter limits
       for (let i = 0; i < patients.length; i += CHUNK_SIZE) {
         const chunk = patients.slice(i, i + CHUNK_SIZE);
-        
-        // DEBUG: Log sample patient with lastAdministered
-        const sampleWithLastAdmin = chunk.find(p => p.lastAdministered);
-        if (sampleWithLastAdmin) {
-          console.log('DEBUG: Sample patient with lastAdministered:', {
-            id: sampleWithLastAdmin.id,
-            name: `${sampleWithLastAdmin.firstName} ${sampleWithLastAdmin.lastName}`,
-            lastAdministered: sampleWithLastAdmin.lastAdministered,
-            type: typeof sampleWithLastAdmin.lastAdministered
-          });
-        }
         
         // Perform bulk insert with conflict resolution for entire chunk
         await db.transaction(async (tx) => {
