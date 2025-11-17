@@ -222,6 +222,92 @@ export const translations = {
       },
     },
     
+    // Care Manager Dashboard
+    careManager: {
+      title: "Patient Care Management",
+      totalPatients: "Total Patients",
+      blissCaresProgram: "BLISS CARES PROGRAM",
+      needsAssistance: "Needs Assistance",
+      immediateFollowUp: "Immediate follow-up required",
+      watchList: "Watch List",
+      approachingTarget: "Approaching target date",
+      lastSync: "Last sync",
+      loadingPatients: "Loading patients...",
+      searchPlaceholder: "Search by name, ID, medication, NDC, diagnosis, or insurance...",
+      noPatients: "No patients found",
+      
+      // Action badges
+      actionBadge: "ACTION",
+      watchBadge: "WATCH",
+      
+      // Mobile view labels
+      diagnosis: "Diagnosis",
+      insurance: "Insurance", 
+      medications: "Medications",
+      noMedications: "No medications",
+      
+      // Table headers
+      table: {
+        action: "Action",
+        id: "ID",
+        medication: "Medication",
+        ndc: "NDC",
+        lastAdministered: "Last Administered",
+        diagnosis: "Diagnosis",
+        insurance: "Insurance",
+        lastVisit: "Last Visit",
+        nextVisit: "Next Visit",
+        workedBy: "Worked By",
+        lastAction: "Last Action",
+        actions: "Actions",
+      },
+      
+      // Buttons and actions
+      ccmAction: "CCM Action",
+      printId: "Print ID",
+      details: "Details",
+      notWorked: "Not worked",
+      unknownUser: "Unknown user",
+      
+      // Dialogs
+      recordAction: {
+        title: "Record CCM Action",
+        description: "Record a Care Management action for",
+        comment: "Comment",
+        commentPlaceholder: "Enter details about this action...",
+        cancel: "Cancel",
+        save: "Save Action",
+        saving: "Saving...",
+      },
+      
+      patientDetails: {
+        title: "Patient Details",
+        description: "Complete information for",
+        patientId: "Patient ID",
+        name: "Name",
+        dob: "Date of Birth",
+        gender: "Gender",
+        address: "Address",
+        mobilePhone: "Mobile Phone",
+        email: "Email",
+        diagnosisType: "Diagnosis Type",
+        primaryInsurance: "Primary Insurance",
+        secondaryInsurance: "Secondary Insurance",
+        lastVisitDate: "Last Visit Date",
+        lastVisitType: "Last Visit Type",
+        lastVisitProvider: "Last Visit Provider",
+        nextVisitDate: "Next Visit Date",
+        nextVisitType: "Next Visit Type",
+        nextVisitProvider: "Next Visit Provider",
+        monthsBetween: "Months Between Visits",
+        targetDate: "Target Date",
+        exceedsTarget: "Exceeds Target",
+        actionHistory: "Action History",
+        noActions: "No actions recorded yet.",
+        close: "Close",
+      },
+    },
+    
     // Common
     common: {
       loading: "Loading...",
@@ -483,6 +569,92 @@ export const translations = {
         noHistory: "Sin historial",
         noHistoryMessage: "No se encontró historial de medicamentos para este paciente.",
         loading: "Cargando historial...",
+      },
+    },
+    
+    // Care Manager Dashboard
+    careManager: {
+      title: "Gestión de Cuidado de Pacientes",
+      totalPatients: "Total de Pacientes",
+      blissCaresProgram: "PROGRAMA BLISS CARES",
+      needsAssistance: "Necesita Asistencia",
+      immediateFollowUp: "Seguimiento inmediato requerido",
+      watchList: "Lista de Vigilancia",
+      approachingTarget: "Aproximándose a fecha objetivo",
+      lastSync: "Última sincronización",
+      loadingPatients: "Cargando pacientes...",
+      searchPlaceholder: "Buscar por nombre, ID, medicamento, NDC, diagnóstico o seguro...",
+      noPatients: "No se encontraron pacientes",
+      
+      // Action badges
+      actionBadge: "ACCIÓN",
+      watchBadge: "VIGILAR",
+      
+      // Mobile view labels
+      diagnosis: "Diagnóstico",
+      insurance: "Seguro", 
+      medications: "Medicamentos",
+      noMedications: "Sin medicamentos",
+      
+      // Table headers
+      table: {
+        action: "Acción",
+        id: "ID",
+        medication: "Medicamento",
+        ndc: "NDC",
+        lastAdministered: "Última Admin.",
+        diagnosis: "Diagnóstico",
+        insurance: "Seguro",
+        lastVisit: "Última Visita",
+        nextVisit: "Próxima Visita",
+        workedBy: "Trabajado Por",
+        lastAction: "Última Acción",
+        actions: "Acciones",
+      },
+      
+      // Buttons and actions
+      ccmAction: "Acción CCM",
+      printId: "Imprimir ID",
+      details: "Detalles",
+      notWorked: "Sin trabajar",
+      unknownUser: "Usuario desconocido",
+      
+      // Dialogs
+      recordAction: {
+        title: "Registrar Acción CCM",
+        description: "Registrar acción de Gestión de Cuidados para",
+        comment: "Comentario",
+        commentPlaceholder: "Ingrese detalles sobre esta acción...",
+        cancel: "Cancelar",
+        save: "Guardar Acción",
+        saving: "Guardando...",
+      },
+      
+      patientDetails: {
+        title: "Detalles del Paciente",
+        description: "Información completa de",
+        patientId: "ID del Paciente",
+        name: "Nombre",
+        dob: "Fecha de Nacimiento",
+        gender: "Género",
+        address: "Dirección",
+        mobilePhone: "Teléfono Móvil",
+        email: "Correo Electrónico",
+        diagnosisType: "Tipo de Diagnóstico",
+        primaryInsurance: "Seguro Primario",
+        secondaryInsurance: "Seguro Secundario",
+        lastVisitDate: "Fecha Última Visita",
+        lastVisitType: "Tipo Última Visita",
+        lastVisitProvider: "Proveedor Última Visita",
+        nextVisitDate: "Fecha Próxima Visita",
+        nextVisitType: "Tipo Próxima Visita",
+        nextVisitProvider: "Proveedor Próxima Visita",
+        monthsBetween: "Meses Entre Visitas",
+        targetDate: "Fecha Objetivo",
+        exceedsTarget: "Excede Objetivo",
+        actionHistory: "Historial de Acciones",
+        noActions: "No se han registrado acciones aún.",
+        close: "Cerrar",
       },
     },
     

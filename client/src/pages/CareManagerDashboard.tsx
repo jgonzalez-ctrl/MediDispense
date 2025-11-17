@@ -6,6 +6,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { useT } from "@/i18n/I18nContext";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -154,6 +155,7 @@ export default function CareManagerDashboard() {
   const { toast } = useToast();
   const { user } = useAuth();
   const isMobile = useIsMobile();
+  const t = useT();
 
   const form = useForm<z.infer<typeof actionFormSchema>>({
     resolver: zodResolver(actionFormSchema),
@@ -297,7 +299,7 @@ export default function CareManagerDashboard() {
       <div className="flex items-center justify-center h-screen">
         <div className="text-center">
           <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto mb-4"></div>
-          <p className="text-muted-foreground">Cargando pacientes...</p>
+          <p className="text-muted-foreground">{t('careManager.loadingPatients')}</p>
         </div>
       </div>
     );
@@ -309,34 +311,34 @@ export default function CareManagerDashboard() {
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Total Patients</CardTitle>
+            <CardTitle className="text-sm font-medium">{t('careManager.totalPatients')}</CardTitle>
             <Users className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">{patients.length}</div>
-            <p className="text-xs text-muted-foreground">BLISS CARES PROGRAM</p>
+            <p className="text-xs text-muted-foreground">{t('careManager.blissCaresProgram')}</p>
           </CardContent>
         </Card>
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Needs Assistance</CardTitle>
+            <CardTitle className="text-sm font-medium">{t('careManager.needsAssistance')}</CardTitle>
             <AlertTriangle className="h-4 w-4 text-destructive" />
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold text-destructive">{redFlagCount}</div>
-            <p className="text-xs text-muted-foreground">Immediate follow-up required</p>
+            <p className="text-xs text-muted-foreground">{t('careManager.immediateFollowUp')}</p>
           </CardContent>
         </Card>
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Watch List</CardTitle>
+            <CardTitle className="text-sm font-medium">{t('careManager.watchList')}</CardTitle>
             <Clock className="h-4 w-4 text-yellow-600" />
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold text-yellow-600">{yellowFlagCount}</div>
-            <p className="text-xs text-muted-foreground">Approaching target date</p>
+            <p className="text-xs text-muted-foreground">{t('careManager.approachingTarget')}</p>
           </CardContent>
         </Card>
       </div>
@@ -346,10 +348,10 @@ export default function CareManagerDashboard() {
         <CardHeader>
           <div className="flex flex-col gap-4">
             <div className="flex items-center justify-between">
-              <CardTitle>Patient Care Management</CardTitle>
+              <CardTitle>{t('careManager.title')}</CardTitle>
               {syncState && (
                 <p className="text-xs text-muted-foreground">
-                  Last sync: {syncState.lastSyncAt ? format(new Date(syncState.lastSyncAt), 'PPp') : 'Never'}
+                  {t('careManager.lastSync')}: {syncState.lastSyncAt ? format(new Date(syncState.lastSyncAt), 'PPp') : 'Never'}
                 </p>
               )}
             </div>
@@ -357,7 +359,7 @@ export default function CareManagerDashboard() {
               <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
               <Input
                 type="text"
-                placeholder="Buscar por nombre, ID, medicamento, NDC, diagnóstico o seguro..."
+                placeholder={t('careManager.searchPlaceholder')}
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 className="pl-10"
@@ -382,19 +384,19 @@ export default function CareManagerDashboard() {
                           </div>
                           {flag && (
                             <Badge variant={flag === 'red' ? 'destructive' : 'secondary'} className={flag === 'yellow' ? 'bg-yellow-500 text-white' : ''}>
-                              {flag === 'red' ? 'ACTION' : 'WATCH'}
+                              {flag === 'red' ? t('careManager.actionBadge') : t('careManager.watchBadge')}
                             </Badge>
                           )}
                         </div>
                         <div className="text-sm text-muted-foreground">ID: {patient.id}</div>
                         <div className="text-sm">
-                          <strong>Diagnóstico:</strong> {patient.diagnosisType || 'N/A'}
+                          <strong>{t('careManager.diagnosis')}:</strong> {patient.diagnosisType || 'N/A'}
                         </div>
                         <div className="text-sm">
-                          <strong>Seguro:</strong> {patient.insurancePrimary || 'N/A'}
+                          <strong>{t('careManager.insurance')}:</strong> {patient.insurancePrimary || 'N/A'}
                         </div>
                         <div className="text-sm">
-                          <strong>Medicamentos:</strong>{' '}
+                          <strong>{t('careManager.medications')}:</strong>{' '}
                           {patient.orders && patient.orders.length > 0 ? (
                             <div className="flex flex-wrap gap-1 mt-1">
                               {patient.orders.map((order: any, idx: number) => (
@@ -404,12 +406,12 @@ export default function CareManagerDashboard() {
                               ))}
                             </div>
                           ) : (
-                            <span className="text-muted-foreground">Sin medicamentos</span>
+                            <span className="text-muted-foreground">{t('careManager.noMedications')}</span>
                           )}
                         </div>
                         <div className="flex gap-2 mt-3">
                           <Button size="sm" onClick={() => handleOpenActionDialog(patient)} data-testid={`button-ccm-action-${patient.id}`}>
-                            Acción CCM
+                            {t('careManager.ccmAction')}
                           </Button>
                           <DropdownMenu>
                             <DropdownMenuTrigger asChild>
@@ -420,11 +422,11 @@ export default function CareManagerDashboard() {
                             <DropdownMenuContent align="end">
                               <DropdownMenuItem onClick={() => handlePrintIdCard(patient)} data-testid={`menu-print-id-${patient.id}`}>
                                 <CreditCard className="h-4 w-4 mr-2" />
-                                Imprimir ID
+                                {t('careManager.printId')}
                               </DropdownMenuItem>
                               <DropdownMenuItem onClick={() => handleOpenDetails(patient)} data-testid={`menu-details-${patient.id}`}>
                                 <FileText className="h-4 w-4 mr-2" />
-                                Detalles
+                                {t('careManager.details')}
                               </DropdownMenuItem>
                             </DropdownMenuContent>
                           </DropdownMenu>
@@ -441,18 +443,18 @@ export default function CareManagerDashboard() {
               <table className="w-full">
                 <thead>
                   <tr className="border-b">
-                    <th className="text-left p-2 font-medium">Acción</th>
-                    <th className="text-left p-2 font-medium">ID</th>
-                    <th className="text-left p-2 font-medium">Medicamento</th>
-                    <th className="text-left p-2 font-medium">NDC</th>
-                    <th className="text-left p-2 font-medium">Última Admin.</th>
-                    <th className="text-left p-2 font-medium">Diagnóstico</th>
-                    <th className="text-left p-2 font-medium">Seguro</th>
-                    <th className="text-left p-2 font-medium">Última Visita</th>
-                    <th className="text-left p-2 font-medium">Próxima Visita</th>
-                    <th className="text-left p-2 font-medium">Trabajado Por</th>
-                    <th className="text-left p-2 font-medium">Última Acción</th>
-                    <th className="text-left p-2 font-medium">Acciones</th>
+                    <th className="text-left p-2 font-medium">{t('careManager.table.action')}</th>
+                    <th className="text-left p-2 font-medium">{t('careManager.table.id')}</th>
+                    <th className="text-left p-2 font-medium">{t('careManager.table.medication')}</th>
+                    <th className="text-left p-2 font-medium">{t('careManager.table.ndc')}</th>
+                    <th className="text-left p-2 font-medium">{t('careManager.table.lastAdministered')}</th>
+                    <th className="text-left p-2 font-medium">{t('careManager.table.diagnosis')}</th>
+                    <th className="text-left p-2 font-medium">{t('careManager.table.insurance')}</th>
+                    <th className="text-left p-2 font-medium">{t('careManager.table.lastVisit')}</th>
+                    <th className="text-left p-2 font-medium">{t('careManager.table.nextVisit')}</th>
+                    <th className="text-left p-2 font-medium">{t('careManager.table.workedBy')}</th>
+                    <th className="text-left p-2 font-medium">{t('careManager.table.lastAction')}</th>
+                    <th className="text-left p-2 font-medium">{t('careManager.table.actions')}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -464,13 +466,13 @@ export default function CareManagerDashboard() {
                           {flag === 'red' && (
                             <Badge variant="destructive" className="text-xs">
                               <AlertTriangle className="h-3 w-3 mr-1" />
-                              ACTION
+                              {t('careManager.actionBadge')}
                             </Badge>
                           )}
                           {flag === 'yellow' && (
                             <Badge className="bg-yellow-500 text-white text-xs">
                               <Clock className="h-3 w-3 mr-1" />
-                              WATCH
+                              {t('careManager.watchBadge')}
                             </Badge>
                           )}
                         </td>
@@ -491,7 +493,7 @@ export default function CareManagerDashboard() {
                               })}
                             </div>
                           ) : (
-                            <span className="text-xs text-muted-foreground">No medications</span>
+                            <span className="text-xs text-muted-foreground">{t('careManager.noMedications')}</span>
                           )}
                         </td>
                         <td className="p-2 text-sm text-muted-foreground" data-testid={`text-ndc-${patient.id}`}>
@@ -511,7 +513,7 @@ export default function CareManagerDashboard() {
                           {patient.lastAdministered ? (
                             <div className="font-medium">{formatDateLocal(patient.lastAdministered)}</div>
                           ) : (
-                            <span className="text-muted-foreground">Not administered</span>
+                            <span className="text-muted-foreground">N/A</span>
                           )}
                         </td>
                         <td className="p-2" data-testid={`text-diagnosis-${patient.id}`}>
@@ -537,7 +539,7 @@ export default function CareManagerDashboard() {
                           {patient.lastVisitDate ? (
                             <div>
                               <div className="font-medium">{formatDateLocal(patient.lastVisitDate)}</div>
-                              <div className="text-xs text-muted-foreground">{patient.lastVisitType || 'Unknown'}</div>
+                              <div className="text-xs text-muted-foreground">{patient.lastVisitType || 'N/A'}</div>
                             </div>
                           ) : (
                             <span className="text-muted-foreground">N/A</span>
@@ -547,7 +549,7 @@ export default function CareManagerDashboard() {
                           {patient.nextVisitDate ? (
                             <div>
                               <div className="font-medium">{formatDateLocal(patient.nextVisitDate)}</div>
-                              <div className="text-xs text-muted-foreground">{patient.nextVisitType || 'Unknown'}</div>
+                              <div className="text-xs text-muted-foreground">{patient.nextVisitType || 'N/A'}</div>
                             </div>
                           ) : (
                             <span className="text-muted-foreground">N/A</span>
@@ -555,9 +557,9 @@ export default function CareManagerDashboard() {
                         </td>
                         <td className="p-2 text-sm" data-testid={`text-worked-by-${patient.id}`}>
                           {patient.lastActionDate ? (
-                            <div className="font-medium">{patient.lastActionBy || 'Usuario desconocido'}</div>
+                            <div className="font-medium">{patient.lastActionBy || t('careManager.unknownUser')}</div>
                           ) : (
-                            <span className="text-muted-foreground">Sin trabajar</span>
+                            <span className="text-muted-foreground">{t('careManager.notWorked')}</span>
                           )}
                         </td>
                         <td className="p-2 text-sm" data-testid={`text-last-action-${patient.id}`}>
@@ -573,7 +575,7 @@ export default function CareManagerDashboard() {
                         <td className="p-2">
                           <div className="flex items-center gap-2">
                             <Button size="sm" onClick={() => handleOpenActionDialog(patient)} data-testid={`button-ccm-action-${patient.id}`}>
-                              Acción CCM
+                              {t('careManager.ccmAction')}
                             </Button>
                             <DropdownMenu>
                               <DropdownMenuTrigger asChild>
@@ -584,11 +586,11 @@ export default function CareManagerDashboard() {
                               <DropdownMenuContent align="end">
                                 <DropdownMenuItem onClick={() => handlePrintIdCard(patient)} data-testid={`menu-print-id-${patient.id}`}>
                                   <CreditCard className="h-4 w-4 mr-2" />
-                                  Imprimir ID
+                                  {t('careManager.printId')}
                                 </DropdownMenuItem>
                                 <DropdownMenuItem onClick={() => handleOpenDetails(patient)} data-testid={`menu-details-${patient.id}`}>
                                   <FileText className="h-4 w-4 mr-2" />
-                                  Detalles
+                                  {t('careManager.details')}
                                 </DropdownMenuItem>
                               </DropdownMenuContent>
                             </DropdownMenu>
@@ -601,7 +603,7 @@ export default function CareManagerDashboard() {
               </table>
               {sortedPatients.length === 0 && (
                 <div className="text-center py-12 text-muted-foreground">
-                  No se encontraron pacientes
+                  {t('careManager.noPatients')}
                 </div>
               )}
             </div>
@@ -613,9 +615,9 @@ export default function CareManagerDashboard() {
       <Dialog open={isActionDialogOpen} onOpenChange={setIsActionDialogOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Registrar Acción CCM</DialogTitle>
+            <DialogTitle>{t('careManager.recordAction.title')}</DialogTitle>
             <DialogDescription>
-              Registrar acción de Gestión de Cuidados para {actionPatient?.lastName}, {actionPatient?.firstName}
+              {t('careManager.recordAction.description')} {actionPatient?.lastName}, {actionPatient?.firstName}
             </DialogDescription>
           </DialogHeader>
           <Form {...form}>
@@ -649,9 +651,9 @@ export default function CareManagerDashboard() {
                 name="comment"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Comentario</FormLabel>
+                    <FormLabel>{t('careManager.recordAction.comment')}</FormLabel>
                     <FormControl>
-                      <Textarea {...field} placeholder="Ingrese detalles sobre esta acción..." data-testid="textarea-comment" />
+                      <Textarea {...field} placeholder={t('careManager.recordAction.commentPlaceholder')} data-testid="textarea-comment" />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -659,10 +661,10 @@ export default function CareManagerDashboard() {
               />
               <DialogFooter>
                 <Button type="button" variant="outline" onClick={() => setIsActionDialogOpen(false)} data-testid="button-cancel-action">
-                  Cancelar
+                  {t('careManager.recordAction.cancel')}
                 </Button>
                 <Button type="submit" disabled={actionMutation.isPending} data-testid="button-submit-action">
-                  {actionMutation.isPending ? 'Guardando...' : 'Guardar Acción'}
+                  {actionMutation.isPending ? t('careManager.recordAction.saving') : t('careManager.recordAction.save')}
                 </Button>
               </DialogFooter>
             </form>
@@ -674,96 +676,96 @@ export default function CareManagerDashboard() {
       <Dialog open={isDetailsModalOpen} onOpenChange={setIsDetailsModalOpen}>
         <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>Detalles del Paciente</DialogTitle>
+            <DialogTitle>{t('careManager.patientDetails.title')}</DialogTitle>
             <DialogDescription>
-              Información completa de {selectedPatient?.lastName}, {selectedPatient?.firstName}
+              {t('careManager.patientDetails.description')} {selectedPatient?.lastName}, {selectedPatient?.firstName}
             </DialogDescription>
           </DialogHeader>
           {selectedPatient && (
             <div className="space-y-4">
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <Label className="text-muted-foreground">ID del Paciente</Label>
+                  <Label className="text-muted-foreground">{t('careManager.patientDetails.patientId')}</Label>
                   <p className="font-medium">{selectedPatient.id}</p>
                 </div>
                 <div>
-                  <Label className="text-muted-foreground">Nombre</Label>
+                  <Label className="text-muted-foreground">{t('careManager.patientDetails.name')}</Label>
                   <p className="font-medium">{selectedPatient.lastName}, {selectedPatient.firstName}</p>
                 </div>
                 <div>
-                  <Label className="text-muted-foreground">Fecha de Nacimiento</Label>
+                  <Label className="text-muted-foreground">{t('careManager.patientDetails.dob')}</Label>
                   <p className="font-medium">{formatDateLocal(selectedPatient.dob)}</p>
                 </div>
                 <div>
-                  <Label className="text-muted-foreground">Género</Label>
+                  <Label className="text-muted-foreground">{t('careManager.patientDetails.gender')}</Label>
                   <p className="font-medium">{selectedPatient.gender || 'N/A'}</p>
                 </div>
                 <div className="col-span-2">
-                  <Label className="text-muted-foreground">Dirección</Label>
+                  <Label className="text-muted-foreground">{t('careManager.patientDetails.address')}</Label>
                   <p className="font-medium">{selectedPatient.address || 'N/A'}</p>
                 </div>
                 <div>
-                  <Label className="text-muted-foreground">Teléfono Móvil</Label>
+                  <Label className="text-muted-foreground">{t('careManager.patientDetails.mobilePhone')}</Label>
                   <p className="font-medium">{selectedPatient.mobilePhone || 'N/A'}</p>
                 </div>
                 <div>
-                  <Label className="text-muted-foreground">Correo Electrónico</Label>
+                  <Label className="text-muted-foreground">{t('careManager.patientDetails.email')}</Label>
                   <p className="font-medium">{selectedPatient.email || 'N/A'}</p>
                 </div>
                 <div>
-                  <Label className="text-muted-foreground">Tipo de Diagnóstico</Label>
+                  <Label className="text-muted-foreground">{t('careManager.patientDetails.diagnosisType')}</Label>
                   <p className="font-medium"><Badge>{selectedPatient.diagnosisType || 'N/A'}</Badge></p>
                 </div>
                 <div>
-                  <Label className="text-muted-foreground">Seguro Primario</Label>
+                  <Label className="text-muted-foreground">{t('careManager.patientDetails.primaryInsurance')}</Label>
                   <p className="font-medium">{selectedPatient.insurancePrimary || 'N/A'}</p>
                 </div>
                 <div>
-                  <Label className="text-muted-foreground">Seguro Secundario</Label>
+                  <Label className="text-muted-foreground">{t('careManager.patientDetails.secondaryInsurance')}</Label>
                   <p className="font-medium">{selectedPatient.insuranceSecondary || 'N/A'}</p>
                 </div>
                 <div>
-                  <Label className="text-muted-foreground">Fecha Última Visita</Label>
+                  <Label className="text-muted-foreground">{t('careManager.patientDetails.lastVisitDate')}</Label>
                   <p className="font-medium">{formatDateLocal(selectedPatient.lastVisitDate)}</p>
                 </div>
                 <div>
-                  <Label className="text-muted-foreground">Tipo Última Visita</Label>
+                  <Label className="text-muted-foreground">{t('careManager.patientDetails.lastVisitType')}</Label>
                   <p className="font-medium">{selectedPatient.lastVisitType || 'N/A'}</p>
                 </div>
                 <div>
-                  <Label className="text-muted-foreground">Proveedor Última Visita</Label>
+                  <Label className="text-muted-foreground">{t('careManager.patientDetails.lastVisitProvider')}</Label>
                   <p className="font-medium">{selectedPatient.lastVisitProvider || 'N/A'}</p>
                 </div>
                 <div>
-                  <Label className="text-muted-foreground">Fecha Próxima Visita</Label>
+                  <Label className="text-muted-foreground">{t('careManager.patientDetails.nextVisitDate')}</Label>
                   <p className="font-medium">{formatDateLocal(selectedPatient.nextVisitDate)}</p>
                 </div>
                 <div>
-                  <Label className="text-muted-foreground">Tipo Próxima Visita</Label>
+                  <Label className="text-muted-foreground">{t('careManager.patientDetails.nextVisitType')}</Label>
                   <p className="font-medium">{selectedPatient.nextVisitType || 'N/A'}</p>
                 </div>
                 <div>
-                  <Label className="text-muted-foreground">Proveedor Próxima Visita</Label>
+                  <Label className="text-muted-foreground">{t('careManager.patientDetails.nextVisitProvider')}</Label>
                   <p className="font-medium">{selectedPatient.nextVisitProvider || 'N/A'}</p>
                 </div>
                 <div>
-                  <Label className="text-muted-foreground">Meses Entre Visitas</Label>
+                  <Label className="text-muted-foreground">{t('careManager.patientDetails.monthsBetween')}</Label>
                   <p className="font-medium">
                     {selectedPatient.monthsBetweenVisits ? parseFloat(selectedPatient.monthsBetweenVisits).toFixed(1) : 'N/A'}
                     {selectedPatient.monthsBetweenVisits && getPatientAlertFlag(selectedPatient) === 'red' && (
-                      <Badge variant="destructive" className="ml-2">Excede Objetivo</Badge>
+                      <Badge variant="destructive" className="ml-2">{t('careManager.patientDetails.exceedsTarget')}</Badge>
                     )}
                   </p>
                 </div>
                 <div>
-                  <Label className="text-muted-foreground">Fecha Objetivo</Label>
+                  <Label className="text-muted-foreground">{t('careManager.patientDetails.targetDate')}</Label>
                   <p className="font-medium">{formatDateLocal(selectedPatient.targetDateBetweenVisits)}</p>
                 </div>
               </div>
 
               {/* Care Manager Actions History */}
               <div className="mt-6 border-t pt-4">
-                <h3 className="font-semibold mb-3">Historial de Acciones</h3>
+                <h3 className="font-semibold mb-3">{t('careManager.patientDetails.actionHistory')}</h3>
                 {patientActions.length > 0 ? (
                   <div className="space-y-3 max-h-60 overflow-y-auto">
                     {patientActions.map((action: any) => (
@@ -779,13 +781,13 @@ export default function CareManagerDashboard() {
                     ))}
                   </div>
                 ) : (
-                  <p className="text-sm text-muted-foreground">No se han registrado acciones aún.</p>
+                  <p className="text-sm text-muted-foreground">{t('careManager.patientDetails.noActions')}</p>
                 )}
               </div>
             </div>
           )}
           <DialogFooter>
-            <Button onClick={() => setIsDetailsModalOpen(false)} data-testid="button-close-details">Cerrar</Button>
+            <Button onClick={() => setIsDetailsModalOpen(false)} data-testid="button-close-details">{t('careManager.patientDetails.close')}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
