@@ -752,7 +752,7 @@ export class SnowflakeClient {
       
       // Merge lastAdministered into patient records
       const patientsWithLastAdmin = mapped.map(patient => {
-        const lastAdminRecords = lastAdminMap.get(patient.id);
+        const lastAdminRecords = lastAdminMap.get(String(patient.id));
         const mostRecentAdmin = lastAdminRecords && lastAdminRecords.length > 0 
           ? lastAdminRecords[0].adminCreatedDateTime 
           : null;
