@@ -268,6 +268,13 @@ export const translations = {
         workedBy: "Worked By",
         lastAction: "Last Action",
         actions: "Actions",
+        status: "Status",
+      },
+      
+      // Status values
+      status: {
+        urgent: "URGENT",
+        normal: "Normal",
       },
       
       // Buttons and actions
@@ -640,6 +647,13 @@ export const translations = {
         workedBy: "Trabajado Por",
         lastAction: "Última Acción",
         actions: "Acciones",
+        status: "Estado",
+      },
+      
+      // Status values
+      status: {
+        urgent: "URGENTE",
+        normal: "Normal",
       },
       
       // Buttons and actions

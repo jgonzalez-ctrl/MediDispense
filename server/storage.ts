@@ -233,13 +233,12 @@ export interface IStorage {
   syncSnowflakePatients(): Promise<{ patientsUpdated: number; skippedCount: number; lastSyncStatus: string; lastSyncMessage: string }>;
   getSnowflakePatients(filter?: { blisscareOnly?: boolean; insurancePrimary?: string; diagnosisType?: string }): Promise<SnowflakePatient[]>;
   getSnowflakePatient(id: string): Promise<SnowflakePatient | null>;
-  getSnowflakePatientsWithOrders(): Promise<Array<SnowflakePatient & { orders: Order[], lastAdministered?: string | null, lastActionDate?: string | null, lastActionBy?: string | null, lastActionType?: string | null }>>;
+  getSnowflakePatientsWithOrders(): Promise<Array<SnowflakePatient & { orders: Order[], lastAdministered?: string | null, lastActionDate?: string | null, lastActionBy?: string | null, lastActionType?: string | null, isUrgent?: boolean }>>;
   
   // Care Manager Action methods
   createCareManagerAction(action: InsertCareManagerAction): Promise<CareManagerAction>;
   getCareManagerActions(patientId: string): Promise<CareManagerAction[]>;
   getAllCareManagerActions(): Promise<CareManagerAction[]>;
-  getUrgentCareManagerActions(): Promise<Array<CareManagerAction & { patientFirstName: string; patientLastName: string; createdByUsername: string }>>;
   
   // Care Manager Sync State methods
   getSyncState(): Promise<CareManagerSyncState | null>;
@@ -2592,7 +2591,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Get Snowflake patients with their orders (deduplicated, one patient per row)
-  async getSnowflakePatientsWithOrders(): Promise<Array<SnowflakePatient & { orders: Order[], lastAdministered?: string | null, lastActionDate?: string | null, lastActionBy?: string | null, lastActionType?: string | null }>> {
+  async getSnowflakePatientsWithOrders(): Promise<Array<SnowflakePatient & { orders: Order[], lastAdministered?: string | null, lastActionDate?: string | null, lastActionBy?: string | null, lastActionType?: string | null, isUrgent?: boolean }>> {
     // INNER join to only get patients WITH orders (medications) that have NDC assigned
     // ONLY BLISSCARE PROGRAM patients (insurancePrimary = 'BLISS CARES PROGRAM')
     // ONLY orders with NDC assigned (ndc IS NOT NULL AND ndc != '')
@@ -2614,7 +2613,7 @@ export class DatabaseStorage implements IStorage {
 
     // Group orders by patient (deduplicate patients, aggregate orders)
     // lastAdministered is now read directly from the local database (synced from Snowflake hourly)
-    const patientMap = new Map<string, SnowflakePatient & { orders: Order[], lastAdministered?: string | null, lastActionDate?: string | null, lastActionBy?: string | null, lastActionType?: string | null }>();
+    const patientMap = new Map<string, SnowflakePatient & { orders: Order[], lastAdministered?: string | null, lastActionDate?: string | null, lastActionBy?: string | null, lastActionType?: string | null, isUrgent?: boolean }>();
     for (const row of results) {
       const patientId = row.patient.id;
       if (!patientMap.has(patientId)) {
@@ -2624,7 +2623,8 @@ export class DatabaseStorage implements IStorage {
           lastAdministered: row.patient.lastAdministered?.toISOString() || null,
           lastActionDate: null,
           lastActionBy: null,
-          lastActionType: null
+          lastActionType: null,
+          isUrgent: false
         });
       }
       // With INNER JOIN, row.order is always present
@@ -2665,6 +2665,8 @@ export class DatabaseStorage implements IStorage {
           patient.lastActionDate = action.createdAt.toISOString();
           patient.lastActionBy = action.userName;
           patient.lastActionType = action.actionType;
+          // Mark as urgent if last action is appointment_scheduled or follow_up_needed
+          patient.isUrgent = action.actionType === 'appointment_scheduled' || action.actionType === 'follow_up_needed';
         }
       }
     }
@@ -2697,35 +2699,6 @@ export class DatabaseStorage implements IStorage {
       .select()
       .from(careManagerActions)
       .orderBy(desc(careManagerActions.createdAt));
-  }
-
-  // Get urgent Care Manager actions (appointment_scheduled or follow_up_needed)
-  async getUrgentCareManagerActions(): Promise<Array<CareManagerAction & { patientFirstName: string; patientLastName: string; createdByUsername: string }>> {
-    const results = await db
-      .select({
-        action: careManagerActions,
-        patientFirstName: snowflakePatients.firstName,
-        patientLastName: snowflakePatients.lastName,
-        createdByUsername: users.username,
-      })
-      .from(careManagerActions)
-      .innerJoin(snowflakePatients, eq(careManagerActions.patientId, snowflakePatients.id))
-      .leftJoin(users, eq(careManagerActions.createdBy, users.id))
-      .where(
-        or(
-          eq(careManagerActions.actionType, 'appointment_scheduled'),
-          eq(careManagerActions.actionType, 'follow_up_needed')
-        )
-      )
-      .orderBy(desc(careManagerActions.createdAt))
-      .limit(10); // Limit to 10 most recent urgent actions
-
-    return results.map(row => ({
-      ...row.action,
-      patientFirstName: row.patientFirstName || '',
-      patientLastName: row.patientLastName || '',
-      createdByUsername: row.createdByUsername || 'Unknown User',
-    }));
   }
 
   // Get sync state (singleton)

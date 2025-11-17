@@ -2211,24 +2211,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Get urgent Care Manager actions (appointment_scheduled or follow_up_needed)
-  // Accessible by Care Manager, Admin, and Manager
-  app.get("/api/care-manager/urgent-alerts", requireAuth, async (req, res) => {
-    try {
-      // Check if user has permission
-      const user = req.user;
-      if (!user || (user.role !== USER_ROLE.CARE_MANAGER && user.role !== USER_ROLE.ADMIN && user.role !== USER_ROLE.MANAGER)) {
-        return res.status(403).json({ error: "Forbidden: Insufficient permissions" });
-      }
-      
-      const urgentActions = await storage.getUrgentCareManagerActions();
-      res.json(urgentActions);
-    } catch (error) {
-      console.error("Error fetching urgent Care Manager actions:", error);
-      res.status(500).json({ error: "Failed to fetch urgent alerts" });
-    }
-  });
-
   // Get Care Manager sync state (accessible by Care Manager, Admin, and Manager)
   app.get("/api/care-manager/sync-state", requireAuth, async (req, res) => {
     try {
