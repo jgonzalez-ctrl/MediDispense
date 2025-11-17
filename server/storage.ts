@@ -2436,6 +2436,17 @@ export class DatabaseStorage implements IStorage {
       for (let i = 0; i < patients.length; i += CHUNK_SIZE) {
         const chunk = patients.slice(i, i + CHUNK_SIZE);
         
+        // DEBUG: Log sample patient with lastAdministered
+        const sampleWithLastAdmin = chunk.find(p => p.lastAdministered);
+        if (sampleWithLastAdmin) {
+          console.log('DEBUG: Sample patient with lastAdministered:', {
+            id: sampleWithLastAdmin.id,
+            name: `${sampleWithLastAdmin.firstName} ${sampleWithLastAdmin.lastName}`,
+            lastAdministered: sampleWithLastAdmin.lastAdministered,
+            type: typeof sampleWithLastAdmin.lastAdministered
+          });
+        }
+        
         // Perform bulk insert with conflict resolution for entire chunk
         await db.transaction(async (tx) => {
           const result = await tx
