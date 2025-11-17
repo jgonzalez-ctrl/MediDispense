@@ -754,12 +754,12 @@ export class SnowflakeClient {
       const patientsWithLastAdmin = mapped.map(patient => {
         const lastAdminRecords = lastAdminMap.get(patient.id);
         const mostRecentAdmin = lastAdminRecords && lastAdminRecords.length > 0 
-          ? lastAdminRecords[0].ADMIN_CREATEDDATETIME 
+          ? lastAdminRecords[0].adminCreatedDateTime 
           : null;
         
         return {
           ...patient,
-          lastAdministered: mostRecentAdmin ? new Date(mostRecentAdmin) : null
+          lastAdministered: mostRecentAdmin
         };
       });
       
