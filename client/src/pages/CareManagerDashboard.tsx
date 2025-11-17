@@ -13,7 +13,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Users, AlertTriangle, Clock, RefreshCw, MoreVertical, CreditCard, FileText, Search } from "lucide-react";
-import { format } from "date-fns";
+import { format, parseISO } from "date-fns";
 import {
   Dialog,
   DialogContent,
@@ -119,6 +119,22 @@ function getInsuranceExpirationStatus(expirationDate: string | null): 'expired' 
   if (daysUntilExpiration <= 30) return 'expiring_soon';
   
   return null;
+}
+
+// Helper to format dates without timezone issues
+// Parses date string and formats it in local timezone
+function formatDateLocal(dateString: string | null | undefined): string {
+  if (!dateString) return 'N/A';
+  
+  // Parse the date string (assumes ISO format from database)
+  const date = new Date(dateString);
+  
+  // Extract year, month, day in UTC to avoid timezone shifts
+  const year = date.getUTCFullYear();
+  const month = String(date.getUTCMonth() + 1).padStart(2, '0');
+  const day = String(date.getUTCDate()).padStart(2, '0');
+  
+  return `${month}/${day}/${year}`;
 }
 
 const actionFormSchema = insertCareManagerActionSchema.extend({
@@ -472,7 +488,7 @@ export default function CareManagerDashboard() {
                         </td>
                         <td className="p-2 text-sm" data-testid={`text-last-administered-${patient.id}`}>
                           {patient.lastAdministered ? (
-                            <div className="font-medium">{format(new Date(patient.lastAdministered), 'MM/dd/yyyy')}</div>
+                            <div className="font-medium">{formatDateLocal(patient.lastAdministered)}</div>
                           ) : (
                             <span className="text-muted-foreground">Not administered</span>
                           )}
@@ -491,7 +507,7 @@ export default function CareManagerDashboard() {
                                   ? 'text-yellow-600 dark:text-yellow-500 font-semibold'
                                   : 'text-muted-foreground'
                               }`}>
-                                Exp: {format(new Date(patient.insurancePrimaryExpirationdate), 'MM/dd/yyyy')}
+                                Exp: {formatDateLocal(patient.insurancePrimaryExpirationdate)}
                               </div>
                             )}
                           </div>
@@ -499,7 +515,7 @@ export default function CareManagerDashboard() {
                         <td className="p-2 text-sm" data-testid={`text-last-visit-${patient.id}`}>
                           {patient.lastVisitDate ? (
                             <div>
-                              <div className="font-medium">{format(new Date(patient.lastVisitDate), 'MM/dd/yyyy')}</div>
+                              <div className="font-medium">{formatDateLocal(patient.lastVisitDate)}</div>
                               <div className="text-xs text-muted-foreground">{patient.lastVisitType || 'Unknown'}</div>
                             </div>
                           ) : (
@@ -509,7 +525,7 @@ export default function CareManagerDashboard() {
                         <td className="p-2 text-sm" data-testid={`text-next-visit-${patient.id}`}>
                           {patient.nextVisitDate ? (
                             <div>
-                              <div className="font-medium">{format(new Date(patient.nextVisitDate), 'MM/dd/yyyy')}</div>
+                              <div className="font-medium">{formatDateLocal(patient.nextVisitDate)}</div>
                               <div className="text-xs text-muted-foreground">{patient.nextVisitType || 'Unknown'}</div>
                             </div>
                           ) : (
@@ -638,7 +654,7 @@ export default function CareManagerDashboard() {
                 </div>
                 <div>
                   <Label className="text-muted-foreground">Date of Birth</Label>
-                  <p className="font-medium">{selectedPatient.dob ? format(new Date(selectedPatient.dob), 'MM/dd/yyyy') : 'N/A'}</p>
+                  <p className="font-medium">{formatDateLocal(selectedPatient.dob)}</p>
                 </div>
                 <div>
                   <Label className="text-muted-foreground">Gender</Label>
@@ -670,7 +686,7 @@ export default function CareManagerDashboard() {
                 </div>
                 <div>
                   <Label className="text-muted-foreground">Last Visit Date</Label>
-                  <p className="font-medium">{selectedPatient.lastVisitDate ? format(new Date(selectedPatient.lastVisitDate), 'MM/dd/yyyy') : 'N/A'}</p>
+                  <p className="font-medium">{formatDateLocal(selectedPatient.lastVisitDate)}</p>
                 </div>
                 <div>
                   <Label className="text-muted-foreground">Last Visit Type</Label>
@@ -682,7 +698,7 @@ export default function CareManagerDashboard() {
                 </div>
                 <div>
                   <Label className="text-muted-foreground">Next Visit Date</Label>
-                  <p className="font-medium">{selectedPatient.nextVisitDate ? format(new Date(selectedPatient.nextVisitDate), 'MM/dd/yyyy') : 'N/A'}</p>
+                  <p className="font-medium">{formatDateLocal(selectedPatient.nextVisitDate)}</p>
                 </div>
                 <div>
                   <Label className="text-muted-foreground">Next Visit Type</Label>
@@ -703,7 +719,7 @@ export default function CareManagerDashboard() {
                 </div>
                 <div>
                   <Label className="text-muted-foreground">Target Date</Label>
-                  <p className="font-medium">{selectedPatient.targetDateBetweenVisits ? format(new Date(selectedPatient.targetDateBetweenVisits), 'MM/dd/yyyy') : 'N/A'}</p>
+                  <p className="font-medium">{formatDateLocal(selectedPatient.targetDateBetweenVisits)}</p>
                 </div>
               </div>
             </div>

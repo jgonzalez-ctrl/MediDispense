@@ -117,10 +117,16 @@ Your published application URL: `https://medi-dispense-jgonzalez35.replit.app`
      - **Demographic Updates**: Patient names, insurance, and visit history are still updated from Snowflake
      - Implementation: Uses `COALESCE(local_value, snowflake_value)` to prioritize local data for NDC and appointments
      - This prevents the hourly sync from accidentally erasing NDC assignments or scheduled appointments
-   - **Appointment Date Range** (November 14, 2025):
+   - **Appointment Date Range** (November 17, 2025):
      - Care Manager patient sync now retrieves appointments from current year (2025) through end of next year (2026)
      - Changed from `DATEADD('YEAR', 1, ...)` to `DATEADD('YEAR', 2, ...)` to capture future appointments like 01/07/2026
      - Ensures "Next Visit" column displays appointments scheduled into next calendar year
+   - **Timezone Date Fix** (November 17, 2025):
+     - Created `formatDateLocal()` helper function in CareManagerDashboard.tsx to prevent timezone-related date display issues
+     - Dates from Snowflake (in UTC) were displaying one day earlier when converted to local timezone
+     - Solution: Extract UTC year/month/day components directly and format without timezone conversion
+     - Applied to all date fields: Last Visit, Next Visit, Last Administered, Date of Birth, Insurance Expiration, Target Date
+     - Example: 11/07/2025 in database now correctly displays as 11/07/2025 instead of 11/06/2025
 
 5. **Testing the Integration**
    - Test with curl (replace YOUR_API_KEY with your actual key):
