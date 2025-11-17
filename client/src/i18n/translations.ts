@@ -305,6 +305,20 @@ export const translations = {
         actionHistory: "Action History",
         noActions: "No actions recorded yet.",
         close: "Close",
+        
+        // Medication status section
+        medicationStatus: "Medication Status",
+        noMedications: "No medications assigned",
+        status: "Status",
+        appointmentDate: "Appointment",
+        assignedBy: "Assigned by",
+        confirmedBy: "Confirmed by",
+        dispensedDate: "Dispensed",
+        dispensedBy: "Dispensed by",
+        preparedBy: "Prepared by",
+        notScheduled: "Not scheduled",
+        notDispensed: "Not dispensed",
+        notPrepared: "Not prepared",
       },
     },
     
@@ -655,6 +669,20 @@ export const translations = {
         actionHistory: "Historial de Acciones",
         noActions: "No se han registrado acciones aún.",
         close: "Cerrar",
+        
+        // Medication status section
+        medicationStatus: "Estado de Medicamentos",
+        noMedications: "Sin medicamentos asignados",
+        status: "Estado",
+        appointmentDate: "Cita",
+        assignedBy: "Asignado por",
+        confirmedBy: "Confirmado por",
+        dispensedDate: "Dispensado",
+        dispensedBy: "Dispensado por",
+        preparedBy: "Preparado por",
+        notScheduled: "Sin programar",
+        notDispensed: "Sin dispensar",
+        notPrepared: "Sin preparar",
       },
     },
     

@@ -763,6 +763,76 @@ export default function CareManagerDashboard() {
                 </div>
               </div>
 
+              {/* Medication Status Section */}
+              <div className="mt-6 border-t pt-4">
+                <h3 className="font-semibold mb-3">{t('careManager.patientDetails.medicationStatus')}</h3>
+                {(selectedPatient as any).orders && (selectedPatient as any).orders.length > 0 ? (
+                  <div className="space-y-4">
+                    {(selectedPatient as any).orders.map((order: any, idx: number) => (
+                      <div key={idx} className="p-4 bg-muted rounded-md">
+                        <div className="flex items-start justify-between mb-3">
+                          <div className="flex-1">
+                            <h4 className="font-semibold text-sm">{order.vaccineName}</h4>
+                            <p className="text-xs text-muted-foreground">NDC: {order.ndc || 'N/A'}</p>
+                          </div>
+                          <Badge variant={order.status === 'dispensed' ? 'default' : 'secondary'}>
+                            {order.status || 'in_process'}
+                          </Badge>
+                        </div>
+                        
+                        <div className="grid grid-cols-2 gap-3 text-sm">
+                          {/* Appointment Information */}
+                          <div>
+                            <Label className="text-xs text-muted-foreground">{t('careManager.patientDetails.appointmentDate')}</Label>
+                            {order.appointmentDate ? (
+                              <div>
+                                <p className="font-medium">{format(new Date(order.appointmentDate), 'MMM dd, yyyy hh:mm a')}</p>
+                                {order.appointmentAssignedBy && (
+                                  <p className="text-xs text-muted-foreground">
+                                    {t('careManager.patientDetails.assignedBy')}: {order.appointmentAssignedBy}
+                                  </p>
+                                )}
+                                {order.appointmentConfirmedBy && (
+                                  <p className="text-xs text-muted-foreground">
+                                    {t('careManager.patientDetails.confirmedBy')}: {order.appointmentConfirmedBy}
+                                  </p>
+                                )}
+                              </div>
+                            ) : (
+                              <p className="text-muted-foreground italic text-xs">{t('careManager.patientDetails.notScheduled')}</p>
+                            )}
+                          </div>
+
+                          {/* Dispense Information */}
+                          <div>
+                            <Label className="text-xs text-muted-foreground">{t('careManager.patientDetails.dispensedDate')}</Label>
+                            {order.dispenseDate ? (
+                              <div>
+                                <p className="font-medium">{format(new Date(order.dispenseDate), 'MMM dd, yyyy hh:mm a')}</p>
+                                {order.dispensedBy && (
+                                  <p className="text-xs text-muted-foreground">
+                                    {t('careManager.patientDetails.dispensedBy')}: {order.dispensedBy}
+                                  </p>
+                                )}
+                                {order.preparedBy && (
+                                  <p className="text-xs text-muted-foreground">
+                                    {t('careManager.patientDetails.preparedBy')}: {order.preparedBy}
+                                  </p>
+                                )}
+                              </div>
+                            ) : (
+                              <p className="text-muted-foreground italic text-xs">{t('careManager.patientDetails.notDispensed')}</p>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-sm text-muted-foreground">{t('careManager.patientDetails.noMedications')}</p>
+                )}
+              </div>
+
               {/* Care Manager Actions History */}
               <div className="mt-6 border-t pt-4">
                 <h3 className="font-semibold mb-3">{t('careManager.patientDetails.actionHistory')}</h3>
