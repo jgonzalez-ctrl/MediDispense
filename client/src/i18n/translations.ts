@@ -236,6 +236,14 @@ export const translations = {
       searchPlaceholder: "Search by name, ID, medication, NDC, diagnosis, or insurance...",
       noPatients: "No patients found",
       
+      // Urgent Alerts
+      urgentAlerts: "Urgent Alerts",
+      noAlerts: "No urgent alerts at this time",
+      requiresAppointment: "Requires appointment as soon as possible",
+      viewPatient: "View Patient",
+      alertCreatedBy: "Registered by",
+      alertCreatedAt: "on",
+      
       // Action badges
       actionBadge: "ACTION",
       watchBadge: "WATCH",
@@ -599,6 +607,14 @@ export const translations = {
       loadingPatients: "Cargando pacientes...",
       searchPlaceholder: "Buscar por nombre, ID, medicamento, NDC, diagnóstico o seguro...",
       noPatients: "No se encontraron pacientes",
+      
+      // Urgent Alerts
+      urgentAlerts: "Alertas Urgentes",
+      noAlerts: "No hay alertas urgentes en este momento",
+      requiresAppointment: "Requiere cita lo más pronto posible",
+      viewPatient: "Ver Paciente",
+      alertCreatedBy: "Registrado por",
+      alertCreatedAt: "el",
       
       // Action badges
       actionBadge: "ACCIÓN",
