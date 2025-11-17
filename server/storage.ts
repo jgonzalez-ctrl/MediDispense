@@ -233,7 +233,7 @@ export interface IStorage {
   syncSnowflakePatients(): Promise<{ patientsUpdated: number; skippedCount: number; lastSyncStatus: string; lastSyncMessage: string }>;
   getSnowflakePatients(filter?: { blisscareOnly?: boolean; insurancePrimary?: string; diagnosisType?: string }): Promise<SnowflakePatient[]>;
   getSnowflakePatient(id: string): Promise<SnowflakePatient | null>;
-  getSnowflakePatientsWithOrders(): Promise<Array<SnowflakePatient & { orders: Order[], lastAdministered?: string | null }>>;
+  getSnowflakePatientsWithOrders(): Promise<Array<SnowflakePatient & { orders: Order[], lastAdministered?: string | null, lastActionDate?: string | null, lastActionBy?: string | null, lastActionType?: string | null }>>;
   
   // Care Manager Action methods
   createCareManagerAction(action: InsertCareManagerAction): Promise<CareManagerAction>;
@@ -2591,7 +2591,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Get Snowflake patients with their orders (deduplicated, one patient per row)
-  async getSnowflakePatientsWithOrders(): Promise<Array<SnowflakePatient & { orders: Order[], lastAdministered?: string | null }>> {
+  async getSnowflakePatientsWithOrders(): Promise<Array<SnowflakePatient & { orders: Order[], lastAdministered?: string | null, lastActionDate?: string | null, lastActionBy?: string | null, lastActionType?: string | null }>> {
     // INNER join to only get patients WITH orders (medications) that have NDC assigned
     // ONLY BLISSCARE PROGRAM patients (insurancePrimary = 'BLISS CARES PROGRAM')
     // ONLY orders with NDC assigned (ndc IS NOT NULL AND ndc != '')
@@ -2613,18 +2613,59 @@ export class DatabaseStorage implements IStorage {
 
     // Group orders by patient (deduplicate patients, aggregate orders)
     // lastAdministered is now read directly from the local database (synced from Snowflake hourly)
-    const patientMap = new Map<string, SnowflakePatient & { orders: Order[], lastAdministered?: string | null }>();
+    const patientMap = new Map<string, SnowflakePatient & { orders: Order[], lastAdministered?: string | null, lastActionDate?: string | null, lastActionBy?: string | null, lastActionType?: string | null }>();
     for (const row of results) {
       const patientId = row.patient.id;
       if (!patientMap.has(patientId)) {
         patientMap.set(patientId, {
           ...row.patient,
           orders: [],
-          lastAdministered: row.patient.lastAdministered?.toISOString() || null
+          lastAdministered: row.patient.lastAdministered?.toISOString() || null,
+          lastActionDate: null,
+          lastActionBy: null,
+          lastActionType: null
         });
       }
       // With INNER JOIN, row.order is always present
       patientMap.get(patientId)!.orders.push(row.order);
+    }
+
+    // Get last action for each patient with user info
+    const patientIds = Array.from(patientMap.keys());
+    if (patientIds.length > 0) {
+      // Use a subquery with ROW_NUMBER to get only the latest action per patient (more efficient)
+      const lastActionsSubquery = db
+        .select({
+          patientId: careManagerActions.patientId,
+          actionType: careManagerActions.actionType,
+          createdAt: careManagerActions.createdAt,
+          createdBy: careManagerActions.createdBy,
+          rowNum: sql<number>`ROW_NUMBER() OVER (PARTITION BY ${careManagerActions.patientId} ORDER BY ${careManagerActions.createdAt} DESC)`.as('row_num')
+        })
+        .from(careManagerActions)
+        .where(inArray(careManagerActions.patientId, patientIds))
+        .as('latest_actions');
+
+      const lastActions = await db
+        .select({
+          patientId: lastActionsSubquery.patientId,
+          actionType: lastActionsSubquery.actionType,
+          createdAt: lastActionsSubquery.createdAt,
+          userName: users.username
+        })
+        .from(lastActionsSubquery)
+        .leftJoin(users, eq(lastActionsSubquery.createdBy, users.id))
+        .where(eq(lastActionsSubquery.rowNum, 1));
+
+      // Add action info to patients
+      for (const action of lastActions) {
+        const patient = patientMap.get(action.patientId);
+        if (patient) {
+          patient.lastActionDate = action.createdAt.toISOString();
+          patient.lastActionBy = action.userName;
+          patient.lastActionType = action.actionType;
+        }
+      }
     }
 
     return Array.from(patientMap.values());

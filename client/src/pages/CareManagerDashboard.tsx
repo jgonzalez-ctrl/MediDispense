@@ -164,7 +164,13 @@ export default function CareManagerDashboard() {
     },
   });
 
-  const { data: patients = [], isLoading } = useQuery<Array<SnowflakePatient & { orders?: any[] }>>({
+  const { data: patients = [], isLoading } = useQuery<Array<SnowflakePatient & { 
+    orders: any[], 
+    lastAdministered?: string | null, 
+    lastActionDate?: string | null, 
+    lastActionBy?: string | null, 
+    lastActionType?: string | null 
+  }>>({
     queryKey: ['care-manager-patients-with-orders'],
     queryFn: async () => {
       const response = await fetch('/api/care-manager/patients-with-orders');
@@ -202,6 +208,7 @@ export default function CareManagerDashboard() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['care-manager-patients'] });
+      queryClient.invalidateQueries({ queryKey: ['care-manager-patients-with-orders'] });
       queryClient.invalidateQueries({ queryKey: ['care-manager-actions'] });
       toast({
         title: "Action Recorded",
@@ -443,6 +450,8 @@ export default function CareManagerDashboard() {
                     <th className="text-left p-2 font-medium">Insurance</th>
                     <th className="text-left p-2 font-medium">Last Visit</th>
                     <th className="text-left p-2 font-medium">Next Visit</th>
+                    <th className="text-left p-2 font-medium">Trabajado Por</th>
+                    <th className="text-left p-2 font-medium">Última Acción</th>
                     <th className="text-left p-2 font-medium">Actions</th>
                   </tr>
                 </thead>
@@ -539,6 +548,23 @@ export default function CareManagerDashboard() {
                             <div>
                               <div className="font-medium">{formatDateLocal(patient.nextVisitDate)}</div>
                               <div className="text-xs text-muted-foreground">{patient.nextVisitType || 'Unknown'}</div>
+                            </div>
+                          ) : (
+                            <span className="text-muted-foreground">N/A</span>
+                          )}
+                        </td>
+                        <td className="p-2 text-sm" data-testid={`text-worked-by-${patient.id}`}>
+                          {patient.lastActionDate ? (
+                            <div className="font-medium">{patient.lastActionBy || 'Usuario desconocido'}</div>
+                          ) : (
+                            <span className="text-muted-foreground">Sin trabajar</span>
+                          )}
+                        </td>
+                        <td className="p-2 text-sm" data-testid={`text-last-action-${patient.id}`}>
+                          {patient.lastActionDate ? (
+                            <div>
+                              <div className="text-xs text-muted-foreground">{format(new Date(patient.lastActionDate), 'MM/dd/yyyy hh:mm a')}</div>
+                              <Badge variant="outline" className="mt-1">{(patient.lastActionType || '').replace(/_/g, ' ')}</Badge>
                             </div>
                           ) : (
                             <span className="text-muted-foreground">N/A</span>
