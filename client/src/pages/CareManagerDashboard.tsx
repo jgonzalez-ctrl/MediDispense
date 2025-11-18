@@ -415,7 +415,7 @@ export default function CareManagerDashboard() {
                         </div>
                         {patient.lastChartalertNote && (
                           <div className="text-sm">
-                            <strong>{t('careManager.table.note')}:</strong> {patient.lastChartalertNote}
+                            <strong>{t('careManager.table.note')}:</strong> {patient.lastChartalertNote.split(' ').slice(0, 2).join(' ')}
                           </div>
                         )}
                         <div className="flex gap-2 mt-3">
@@ -584,8 +584,8 @@ export default function CareManagerDashboard() {
                         </td>
                         <td className="p-2 text-sm" data-testid={`text-note-${patient.id}`}>
                           {patient.lastChartalertNote ? (
-                            <div className="max-w-xs truncate" title={patient.lastChartalertNote}>
-                              {patient.lastChartalertNote}
+                            <div className="max-w-xs" title={patient.lastChartalertNote}>
+                              {patient.lastChartalertNote.split(' ').slice(0, 2).join(' ')}
                             </div>
                           ) : (
                             <span className="text-muted-foreground">N/A</span>
