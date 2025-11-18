@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -20,7 +20,8 @@ import {
   AlertTriangle,
   CheckCircle,
   Edit,
-  Save
+  Save,
+  MessageSquare
 } from "lucide-react";
 import type { Order } from "@shared/schema";
 
@@ -58,6 +59,12 @@ export default function OrderDetailsModal({
   const { toast } = useToast();
   const [isEditing, setIsEditing] = useState(false);
   const [editedFields, setEditedFields] = useState<Partial<Order>>({});
+
+  // Fetch Care Manager actions for this patient
+  const { data: careManagerActions = [] } = useQuery<any[]>({
+    queryKey: ['/api/care-manager/actions', order?.patientId],
+    enabled: isOpen && !!order?.patientId,
+  });
 
   // Reset edit state when order changes or modal closes
   useEffect(() => {
@@ -462,6 +469,44 @@ export default function OrderDetailsModal({
                 <p className="text-sm bg-muted p-3 rounded-md" data-testid="text-notes">
                   {order.notes}
                 </p>
+              </div>
+            </>
+          )}
+
+          {/* Care Manager History */}
+          {careManagerActions && careManagerActions.length > 0 && (
+            <>
+              <Separator />
+              <div className="space-y-3">
+                <h3 className="text-lg font-semibold flex items-center gap-2">
+                  <MessageSquare className="h-5 w-5" />
+                  Care Manager Notes
+                </h3>
+                <div className="space-y-3 bg-blue-50 dark:bg-blue-950/30 p-4 rounded-md max-h-60 overflow-y-auto">
+                  {careManagerActions.map((action: any, idx: number) => (
+                    <div key={idx} className="flex items-start gap-2 text-sm border-b border-blue-200 dark:border-blue-800 pb-2 last:border-0">
+                      <MessageSquare className="h-4 w-4 text-blue-500 mt-0.5 flex-shrink-0" />
+                      <div className="flex-1">
+                        <div className="flex items-center gap-2 mb-1">
+                          <span className="font-medium text-sm">{(action.actionType || '').replace(/_/g, ' ')}</span>
+                          <Badge variant="outline" className="text-xs">
+                            {action.createdBy || 'Unknown'}
+                          </Badge>
+                        </div>
+                        <p className="text-sm">{action.comment}</p>
+                        <p className="text-xs text-muted-foreground mt-1">
+                          {new Date(action.createdAt).toLocaleDateString('en-US', {
+                            year: 'numeric',
+                            month: 'short',
+                            day: 'numeric',
+                            hour: '2-digit',
+                            minute: '2-digit'
+                          })}
+                        </p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
               </div>
             </>
           )}

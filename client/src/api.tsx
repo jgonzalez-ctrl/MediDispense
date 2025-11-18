@@ -4,6 +4,7 @@ import { ORDER_STATUS, type OrderStatus } from '@shared/schema';
 export type ApiOrder = {
   id: string;
   patientId: string;
+  patientName?: string; // Derived from lastName + firstName
   lastName?: string | null;
   firstName?: string | null;
   dob?: string | null;
@@ -13,6 +14,7 @@ export type ApiOrder = {
   ndc?: string | null;
   quantity: number;
   refills: number;
+  refillsRemaining?: number; // Derived field
   status: OrderStatus;
   prescriber?: string | null;
   medCreatedBy?: string | null;
@@ -29,6 +31,10 @@ export type ApiOrder = {
   lastAppointmentId?: string | null;
   patientPhoto?: string | null;
   idCardIssuedDate?: string | null;
+  careManagerComment?: string | null;
+  careManagerCommentType?: string | null;
+  careManagerCommentDate?: string | null;
+  careManagerCommentBy?: string | null;
 };
 
 // Export shared status values for use in frontend

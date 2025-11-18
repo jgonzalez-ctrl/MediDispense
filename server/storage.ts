@@ -332,9 +332,77 @@ export class DatabaseStorage implements IStorage {
     
     // Combine and sort by order date (local orders take priority)
     const allOrders = [...localOrders, ...filteredExternalOrders];
-    return allOrders.sort((a, b) => 
+    const sorted = allOrders.sort((a, b) => 
       new Date(b.orderDate).getTime() - new Date(a.orderDate).getTime()
     );
+    
+    // Enrich with Care Manager comments
+    return await this.enrichOrdersWithCareManagerComments(sorted);
+  }
+  
+  // Enrich orders with latest Care Manager comments
+  private async enrichOrdersWithCareManagerComments(ordersToEnrich: Order[]): Promise<Order[]> {
+    if (ordersToEnrich.length === 0) return ordersToEnrich;
+    
+    // Get unique patient IDs
+    const patientIds = [...new Set(ordersToEnrich.map(o => o.patientId))];
+    
+    if (patientIds.length === 0) return ordersToEnrich;
+    
+    // Get latest Care Manager comment for each patient
+    const latestCommentsSubquery = db
+      .select({
+        patientId: careManagerActions.patientId,
+        comment: careManagerActions.comment,
+        actionType: careManagerActions.actionType,
+        createdAt: careManagerActions.createdAt,
+        createdBy: careManagerActions.createdBy,
+        rowNum: sql<number>`ROW_NUMBER() OVER (PARTITION BY ${careManagerActions.patientId} ORDER BY ${careManagerActions.createdAt} DESC)`.as('row_num')
+      })
+      .from(careManagerActions)
+      .where(inArray(careManagerActions.patientId, patientIds))
+      .as('latest_comments');
+    
+    const latestComments = await db
+      .select({
+        patientId: latestCommentsSubquery.patientId,
+        comment: latestCommentsSubquery.comment,
+        actionType: latestCommentsSubquery.actionType,
+        createdAt: latestCommentsSubquery.createdAt,
+        userName: users.username
+      })
+      .from(latestCommentsSubquery)
+      .leftJoin(users, eq(latestCommentsSubquery.createdBy, users.id))
+      .where(eq(latestCommentsSubquery.rowNum, 1));
+    
+    // Create a map of patient ID to latest comment
+    const commentsMap = new Map(
+      latestComments.map(c => [
+        c.patientId,
+        {
+          comment: c.comment,
+          actionType: c.actionType,
+          createdAt: c.createdAt,
+          userName: c.userName
+        }
+      ])
+    );
+    
+    // Enrich orders with comments (add as metadata, not modifying the Order schema)
+    return ordersToEnrich.map(order => {
+      const careManagerComment = commentsMap.get(order.patientId);
+      // Derive patientName from lastName + firstName
+      const patientName = [order.lastName, order.firstName].filter(Boolean).join(', ') || null;
+      return {
+        ...order,
+        patientName,
+        refillsRemaining: order.refills, // Alias for frontend compatibility
+        careManagerComment: careManagerComment?.comment || null,
+        careManagerCommentType: careManagerComment?.actionType || null,
+        careManagerCommentDate: careManagerComment?.createdAt ? careManagerComment.createdAt.toISOString() : null,
+        careManagerCommentBy: careManagerComment?.userName || null
+      };
+    });
   }
   
   async getLocalOrders(): Promise<Order[]> {

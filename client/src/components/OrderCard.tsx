@@ -2,10 +2,10 @@ import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Calendar, Clock, Package, User, FileText } from "lucide-react";
-import type { Order } from "@shared/schema";
+import type { ApiOrder } from "@/api";
 
 interface OrderCardProps {
-  order: Order;
+  order: ApiOrder;
   onScan?: (orderId: string) => void;
   onPrepare?: (orderId: string) => void;
   onViewDetails?: (orderId: string) => void;
@@ -106,6 +106,20 @@ export default function OrderCard({ order, onScan, onPrepare, onViewDetails }: O
             <p className="text-sm font-medium" data-testid={`text-prescriber-${order.id}`}>
               {order.prescriber}
             </p>
+          </div>
+        )}
+
+        {order.careManagerComment && (
+          <div className="pt-2 border-t">
+            <span className="text-muted-foreground text-sm">Care Manager:</span>
+            <p className="text-sm font-medium" data-testid={`text-cm-comment-${order.id}`}>
+              {order.careManagerComment}
+            </p>
+            {order.careManagerCommentBy && (
+              <p className="text-xs text-muted-foreground">
+                por {order.careManagerCommentBy} - {order.careManagerCommentType?.replace(/_/g, ' ')}
+              </p>
+            )}
           </div>
         )}
 
