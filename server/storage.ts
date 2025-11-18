@@ -2595,7 +2595,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Get Snowflake patients with their orders (deduplicated, one patient per row)
-  async getSnowflakePatientsWithOrders(): Promise<Array<SnowflakePatient & { orders: Order[], lastAdministered?: string | null, lastActionDate?: string | null, lastActionBy?: string | null, lastActionType?: string | null, isUrgent?: boolean }>> {
+  async getSnowflakePatientsWithOrders(): Promise<Array<SnowflakePatient & { orders: Order[], lastAdministered?: string | null, lastActionDate?: string | null, lastActionBy?: string | null, lastActionType?: string | null, isUrgent?: boolean, lastChartalertNote?: string | null, lastChartalertCreatedDateTime?: Date | null }>> {
     // INNER join to only get patients WITH orders (medications) that have NDC assigned
     // ONLY BLISSCARE PROGRAM patients (insurancePrimary = 'BLISS CARES PROGRAM')
     // ONLY orders with NDC assigned (ndc IS NOT NULL AND ndc != '')
@@ -2617,7 +2617,7 @@ export class DatabaseStorage implements IStorage {
 
     // Group orders by patient (deduplicate patients, aggregate orders)
     // lastAdministered is now read directly from the local database (synced from Snowflake hourly)
-    const patientMap = new Map<string, SnowflakePatient & { orders: Order[], lastAdministered?: string | null, lastActionDate?: string | null, lastActionBy?: string | null, lastActionType?: string | null, isUrgent?: boolean }>();
+    const patientMap = new Map<string, SnowflakePatient & { orders: Order[], lastAdministered?: string | null, lastActionDate?: string | null, lastActionBy?: string | null, lastActionType?: string | null, isUrgent?: boolean, lastChartalertNote?: string | null, lastChartalertCreatedDateTime?: Date | null }>();
     for (const row of results) {
       const patientId = row.patient.id;
       if (!patientMap.has(patientId)) {
