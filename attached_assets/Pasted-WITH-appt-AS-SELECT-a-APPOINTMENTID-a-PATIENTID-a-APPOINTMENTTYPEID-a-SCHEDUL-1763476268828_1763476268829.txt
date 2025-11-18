@@ -1,0 +1,266 @@
+WITH appt AS (
+  SELECT
+    a.APPOINTMENTID,
+    a.PATIENTID,
+    a.APPOINTMENTTYPEID,
+    a.SCHEDULINGPROVIDER,
+    a.SCHEDULINGPROVIDERID,
+    a.APPOINTMENTDATE,
+    a.APPOINTMENTSTARTTIME,
+    a.STARTCHECKINDATETIME
+  FROM APPOINTMENT a
+  WHERE a.SCHEDULINGPROVIDER IN (
+      'efoster24','wnunez1','~LAB','Luz_Acosta','ORTIZ_R','~NURSE_VISITS','Jean_Torres_Davila'
+    )
+    AND a.APPOINTMENTDATE >= DATE_TRUNC('YEAR', CURRENT_DATE)
+    AND a.APPOINTMENTDATE <  DATEADD('YEAR', 1, DATE_TRUNC('YEAR', CURRENT_DATE))
+),
+
+ins_ranked AS (
+  SELECT
+    pi.patientid,
+    pi.insurancepackageid,
+    pi.issuedate,
+    pi.expirationdate,
+    ROW_NUMBER() OVER (
+      PARTITION BY pi.patientid
+      ORDER BY COALESCE(pi.eligibilityservicedate, TO_DATE('1900-01-01')) DESC,
+               pi.insurancepackageid
+    ) AS rn
+  FROM PATIENTINSURANCE pi
+  WHERE pi.cancellationdate IS NULL
+    AND pi.insurancepackageid <> '-100'
+),
+
+ins_named AS (
+  SELECT
+    ir.patientid,
+    ir.rn,
+    ip.NAME AS insurance_name,
+    ir.issuedate,
+    ir.expirationdate
+  FROM ins_ranked ir
+  LEFT JOIN INSURANCEPACKAGE ip
+    ON ip.insurancepackageid = ir.insurancepackageid
+),
+
+/* PRÓXIMA VISITA (solo 1 por paciente) */
+future_appts AS (
+  SELECT *
+  FROM (
+    SELECT
+      ap.PATIENTID,
+      DATE(ap.APPOINTMENTDATE) AS next_visit_date,
+      ap.SCHEDULINGPROVIDER     AS next_visit_provider,
+      atp.APPOINTMENTTYPENAME   AS next_visit_type,
+      ROW_NUMBER() OVER (
+        PARTITION BY ap.PATIENTID
+        ORDER BY ap.APPOINTMENTDATE, ap.APPOINTMENTSTARTTIME
+      ) AS rn
+    FROM appt ap
+    LEFT JOIN APPOINTMENTTYPE atp
+      ON atp.APPOINTMENTTYPEID = ap.APPOINTMENTTYPEID
+    WHERE DATE(ap.APPOINTMENTDATE) >= CURRENT_DATE()
+  )
+  WHERE rn = 1
+),
+
+/* ÚLTIMA VISITA (solo 1 por paciente) */
+past_appts AS (
+  SELECT *
+  FROM (
+    SELECT
+      ap.PATIENTID,
+      DATE(ap.APPOINTMENTDATE) AS last_visit_date,
+      ap.SCHEDULINGPROVIDER    AS last_visit_provider,
+      atp.APPOINTMENTTYPENAME  AS last_visit_type,
+      ROW_NUMBER() OVER (
+        PARTITION BY ap.PATIENTID
+        ORDER BY ap.APPOINTMENTDATE DESC, ap.APPOINTMENTSTARTTIME DESC
+      ) AS rn
+    FROM appt ap
+    LEFT JOIN APPOINTMENTTYPE atp
+      ON atp.APPOINTMENTTYPEID = ap.APPOINTMENTTYPEID
+    WHERE DATE(ap.APPOINTMENTDATE) < CURRENT_DATE()
+  )
+  WHERE rn = 1
+),
+
+patients AS (
+  SELECT
+    p.patientid AS id,
+    p.lastname,
+    p.firstname,
+    p.dob,
+    p.sex,
+    p.address,
+    p.mobilephone,
+    p.email
+  FROM PATIENT p
+),
+
+/* CLASIFICACIÓN DIAGNÓSTICO: B20 / PrEP (Z206) / OTHER */
+patient_diag AS (
+  SELECT
+    p.patientid,
+    CASE
+      WHEN MAX(CASE WHEN y.diagnosiscode = 'B20'  THEN 1 ELSE 0 END) = 1 THEN 'B20'
+      WHEN MAX(CASE WHEN y.diagnosiscode = 'Z206' THEN 1 ELSE 0 END) = 1 THEN 'PrEP'
+      ELSE 'OTHER'
+    END AS diagnosis_type
+  FROM PATIENT p
+  JOIN CLINICALENCOUNTER x
+    ON p.patientid = x.patientid
+  JOIN PATIENTPROBLEM y
+    ON x.chartid = y.chartid
+  WHERE 
+      y.status = 'CHRONIC'
+      AND y.deactivatedby IS NULL
+      AND x.specialty != 'Care Management'
+  GROUP BY
+    p.patientid
+),
+
+/* ÚLTIMO MEDICAMENTO (Apretude/Cabenuva/Yeztugo/Sunlenca) POR PACIENTE EN LOS ÚLTIMOS 6 MESES */
+meds AS (
+  SELECT
+    pm.patientid,
+    pm.createdby                  AS created_by,
+    pm.prescriber                 AS prescriber,
+    pm.medicationname             AS medication_name,
+    pm.administeredexpirationdate AS administered_expiration_date,
+    pm.createddatetime            AS created_datetime,
+    ROW_NUMBER() OVER (
+      PARTITION BY pm.patientid
+      ORDER BY pm.createddatetime DESC
+    ) AS rn
+  FROM patientmedication pm
+  WHERE (
+      pm.medicationname ILIKE '%Apretude%' OR
+      pm.medicationname ILIKE '%Cabenuva%' OR
+      pm.medicationname ILIKE '%Yeztugo%'  OR
+      pm.medicationname ILIKE '%Sunlenca%'
+    )
+    AND pm.createddatetime >= DATEADD(month, -6, CURRENT_TIMESTAMP())
+),
+
+meds_one AS (
+  SELECT *
+  FROM meds
+  WHERE rn = 1
+),
+
+/* ÚLTIMO CHART ALERT POR PACIENTE (vía CLINICALENCOUNTER → CHARTALERT) */
+patient_chartalert AS (
+  SELECT
+    patientid,
+    note,
+    createddatetime
+  FROM (
+    SELECT
+      p.patientid,
+      ca.note,
+      ca.createddatetime,
+      ROW_NUMBER() OVER (
+        PARTITION BY p.patientid
+        ORDER BY ca.createddatetime DESC
+      ) AS rn
+    FROM PATIENT p
+    JOIN CLINICALENCOUNTER ce
+      ON ce.patientid = p.patientid
+    JOIN CHARTALERT ca
+      ON ca.chartid = ce.chartid
+  )
+  WHERE rn = 1
+)
+
+SELECT
+  pts.id,
+  pts.lastname,
+  pts.firstname,
+  pts.dob,
+  pts.sex AS gender,
+  pts.address,
+  pts.mobilephone,
+  pts.email,
+
+  -- Tipo de diagnóstico (B20 / PrEP / OTHER)
+  COALESCE(pd.diagnosis_type, 'OTHER') AS diagnosis_type,
+
+  -- Insurance Primary
+  MAX(CASE WHEN in1.rn = 1 THEN in1.insurance_name END)       AS insurance_primary,
+  MAX(CASE WHEN in1.rn = 1 THEN in1.issuedate END)            AS insurance_primary_issuedate,
+  MAX(CASE WHEN in1.rn = 1 THEN in1.expirationdate END)       AS insurance_primary_expirationdate,
+
+  -- Insurance Secondary
+  MAX(CASE WHEN in2.rn = 2 THEN in2.insurance_name END)       AS insurance_secondary,
+  MAX(CASE WHEN in2.rn = 2 THEN in2.issuedate END)            AS insurance_secondary_issuedate,
+  MAX(CASE WHEN in2.rn = 2 THEN in2.expirationdate END)       AS insurance_secondary_expirationdate,
+
+  -- Última visita
+  pa.last_visit_date,
+  pa.last_visit_type,
+  pa.last_visit_provider,
+
+  -- Próxima visita
+  fa.next_visit_date,
+  fa.next_visit_type,
+  fa.next_visit_provider,
+
+  -- Diferencia en meses (con decimales)
+  CASE
+    WHEN pa.last_visit_date IS NOT NULL AND fa.next_visit_date IS NOT NULL
+      THEN ROUND(
+             DATEDIFF('day', pa.last_visit_date, fa.next_visit_date) / 30.4375,
+             2
+           )
+  END AS months_between_visits,
+
+  -- Target Date (punto medio entre visitas)
+  CASE
+    WHEN pa.last_visit_date IS NOT NULL AND fa.next_visit_date IS NOT NULL
+      THEN DATEADD(
+             'day',
+             DATEDIFF('day', pa.last_visit_date, fa.next_visit_date) / 2,
+             pa.last_visit_date
+           )
+  END AS target_date_between_visits,
+
+  -- ÚLTIMO MEDICAMENTO (CREATED_DATETIME + DETALLES)
+  m.created_datetime             AS last_med_created_datetime,
+  m.medication_name              AS last_med_name,
+  m.prescriber                   AS last_med_prescriber,
+  m.created_by                   AS last_med_created_by,
+  m.administered_expiration_date AS last_med_administered_expiration_date,
+
+  -- ÚLTIMO CHART ALERT
+  pca.note                       AS last_chartalert_note,
+  pca.createddatetime            AS last_chartalert_created_datetime
+
+FROM patients pts
+LEFT JOIN ins_named in1
+  ON in1.patientid = pts.id AND in1.rn = 1
+LEFT JOIN ins_named in2
+  ON in2.patientid = pts.id AND in2.rn = 2
+LEFT JOIN future_appts fa
+  ON fa.PATIENTID = pts.id
+LEFT JOIN past_appts pa
+  ON pa.PATIENTID = pts.id
+LEFT JOIN patient_diag pd
+  ON pd.patientid = pts.id
+LEFT JOIN meds_one m
+  ON m.patientid = pts.id
+LEFT JOIN patient_chartalert pca
+  ON pca.patientid = pts.id
+GROUP BY
+  pts.id, pts.lastname, pts.firstname, pts.dob, pts.sex, pts.address,
+  pts.mobilephone, pts.email,
+  pd.diagnosis_type,
+  pa.last_visit_date, pa.last_visit_type, pa.last_visit_provider,
+  fa.next_visit_date, fa.next_visit_type, fa.next_visit_provider,
+  m.created_datetime, m.medication_name, m.prescriber, m.created_by, m.administered_expiration_date,
+  pca.note, pca.createddatetime
+ORDER BY
+  fa.next_visit_date NULLS LAST,
+  pts.lastname,
+  pts.firstname;

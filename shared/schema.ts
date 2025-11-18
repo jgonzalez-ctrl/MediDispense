@@ -448,6 +448,8 @@ export const snowflakePatients = pgTable("snowflake_patients", {
   lastMedPrescriber: text("last_med_prescriber"),
   lastMedCreatedBy: text("last_med_created_by"),
   lastMedAdministeredExpirationDate: timestamp("last_med_administered_expiration_date"),
+  lastChartalertNote: text("last_chartalert_note"),
+  lastChartalertCreatedDateTime: timestamp("last_chartalert_created_datetime"),
   syncedAt: timestamp("synced_at").notNull().defaultNow(),
 });
 

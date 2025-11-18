@@ -468,6 +468,29 @@ meds_one AS (
   SELECT *
   FROM meds
   WHERE rn = 1
+),
+
+patient_chartalert AS (
+  SELECT
+    patientid,
+    note,
+    createddatetime
+  FROM (
+    SELECT
+      p.patientid,
+      ca.note,
+      ca.createddatetime,
+      ROW_NUMBER() OVER (
+        PARTITION BY p.patientid
+        ORDER BY ca.createddatetime DESC
+      ) AS rn
+    FROM PATIENT p
+    JOIN CLINICALENCOUNTER ce
+      ON ce.patientid = p.patientid
+    JOIN CHARTALERT ca
+      ON ca.chartid = ce.chartid
+  )
+  WHERE rn = 1
 )
 
 SELECT
@@ -519,7 +542,10 @@ SELECT
   m.medication_name              AS last_med_name,
   m.prescriber                   AS last_med_prescriber,
   m.created_by                   AS last_med_created_by,
-  m.administered_expiration_date AS last_med_administered_expiration_date
+  m.administered_expiration_date AS last_med_administered_expiration_date,
+
+  pca.note                       AS last_chartalert_note,
+  pca.createddatetime            AS last_chartalert_created_datetime
 
 FROM patients pts
 LEFT JOIN ins_named in1
@@ -534,13 +560,16 @@ LEFT JOIN patient_diag pd
   ON pd.patientid = pts.id
 LEFT JOIN meds_one m
   ON m.patientid = pts.id
+LEFT JOIN patient_chartalert pca
+  ON pca.patientid = pts.id
 GROUP BY
   pts.id, pts.lastname, pts.firstname, pts.dob, pts.sex, pts.address,
   pts.mobilephone, pts.email,
   pd.diagnosis_type,
   pa.last_visit_date, pa.last_visit_type, pa.last_visit_provider,
   fa.next_visit_date, fa.next_visit_type, fa.next_visit_provider,
-  m.created_datetime, m.medication_name, m.prescriber, m.created_by, m.administered_expiration_date
+  m.created_datetime, m.medication_name, m.prescriber, m.created_by, m.administered_expiration_date,
+  pca.note, pca.createddatetime
 ORDER BY
   fa.next_visit_date NULLS LAST,
   pts.lastname,
@@ -772,6 +801,8 @@ export class SnowflakeClient {
       lastMedPrescriber: this.getField(row, 'last_med_prescriber', 'LAST_MED_PRESCRIBER', 'lastMedPrescriber') || null,
       lastMedCreatedBy: this.getField(row, 'last_med_created_by', 'LAST_MED_CREATED_BY', 'lastMedCreatedBy') || null,
       lastMedAdministeredExpirationDate: safeDate(this.getField(row, 'last_med_administered_expiration_date', 'LAST_MED_ADMINISTERED_EXPIRATION_DATE', 'lastMedAdministeredExpirationDate')),
+      lastChartalertNote: this.getField(row, 'last_chartalert_note', 'LAST_CHARTALERT_NOTE', 'lastChartalertNote') || null,
+      lastChartalertCreatedDateTime: safeDate(this.getField(row, 'last_chartalert_created_datetime', 'LAST_CHARTALERT_CREATED_DATETIME', 'lastChartalertCreatedDateTime')),
     };
   }
 

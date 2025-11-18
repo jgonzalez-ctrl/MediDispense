@@ -233,7 +233,7 @@ export interface IStorage {
   syncSnowflakePatients(): Promise<{ patientsUpdated: number; skippedCount: number; lastSyncStatus: string; lastSyncMessage: string }>;
   getSnowflakePatients(filter?: { blisscareOnly?: boolean; insurancePrimary?: string; diagnosisType?: string }): Promise<SnowflakePatient[]>;
   getSnowflakePatient(id: string): Promise<SnowflakePatient | null>;
-  getSnowflakePatientsWithOrders(): Promise<Array<SnowflakePatient & { orders: Order[], lastAdministered?: string | null, lastActionDate?: string | null, lastActionBy?: string | null, lastActionType?: string | null, isUrgent?: boolean }>>;
+  getSnowflakePatientsWithOrders(): Promise<Array<SnowflakePatient & { orders: Order[], lastAdministered?: string | null, lastActionDate?: string | null, lastActionBy?: string | null, lastActionType?: string | null, isUrgent?: boolean, lastChartalertNote?: string | null, lastChartalertCreatedDateTime?: Date | null }>>;
   
   // Care Manager Action methods
   createCareManagerAction(action: InsertCareManagerAction): Promise<CareManagerAction>;
@@ -2485,6 +2485,8 @@ export class DatabaseStorage implements IStorage {
                 lastMedPrescriber: sql`excluded.last_med_prescriber`,
                 lastMedCreatedBy: sql`excluded.last_med_created_by`,
                 lastMedAdministeredExpirationDate: sql`excluded.last_med_administered_expiration_date`,
+                lastChartalertNote: sql`excluded.last_chartalert_note`,
+                lastChartalertCreatedDateTime: sql`excluded.last_chartalert_created_datetime`,
                 syncedAt: sql`CURRENT_TIMESTAMP`,
               },
             })
@@ -2575,6 +2577,8 @@ export class DatabaseStorage implements IStorage {
       lastMedPrescriber: row.last_med_prescriber,
       lastMedCreatedBy: row.last_med_created_by,
       lastMedAdministeredExpirationDate: row.last_med_administered_expiration_date,
+      lastChartalertNote: row.last_chartalert_note,
+      lastChartalertCreatedDateTime: row.last_chartalert_created_datetime,
       syncedAt: row.synced_at,
     }));
   }

@@ -75,6 +75,8 @@ interface SnowflakePatient {
   syncedAt: string;
   lastAdministered?: string | null;
   isUrgent?: boolean;
+  lastChartalertNote?: string | null;
+  lastChartalertCreatedDateTime?: string | null;
 }
 
 const ACTION_TYPES = [
@@ -411,6 +413,11 @@ export default function CareManagerDashboard() {
                             <span className="text-muted-foreground">{t('careManager.noMedications')}</span>
                           )}
                         </div>
+                        {patient.lastChartalertNote && (
+                          <div className="text-sm">
+                            <strong>{t('careManager.table.note')}:</strong> {patient.lastChartalertNote}
+                          </div>
+                        )}
                         <div className="flex gap-2 mt-3">
                           <Button size="sm" onClick={() => handleOpenActionDialog(patient)} data-testid={`button-ccm-action-${patient.id}`}>
                             {t('careManager.ccmAction')}
@@ -456,6 +463,7 @@ export default function CareManagerDashboard() {
                     <th className="text-left p-2 font-medium">{t('careManager.table.nextVisit')}</th>
                     <th className="text-left p-2 font-medium">{t('careManager.table.workedBy')}</th>
                     <th className="text-left p-2 font-medium">{t('careManager.table.lastAction')}</th>
+                    <th className="text-left p-2 font-medium">{t('careManager.table.note')}</th>
                     <th className="text-left p-2 font-medium">{t('careManager.table.actions')}</th>
                   </tr>
                 </thead>
@@ -569,6 +577,15 @@ export default function CareManagerDashboard() {
                             <div>
                               <div className="text-xs text-muted-foreground">{format(new Date(patient.lastActionDate), 'MM/dd/yyyy hh:mm a')}</div>
                               <Badge variant="outline" className="mt-1">{(patient.lastActionType || '').replace(/_/g, ' ')}</Badge>
+                            </div>
+                          ) : (
+                            <span className="text-muted-foreground">N/A</span>
+                          )}
+                        </td>
+                        <td className="p-2 text-sm" data-testid={`text-note-${patient.id}`}>
+                          {patient.lastChartalertNote ? (
+                            <div className="max-w-xs truncate" title={patient.lastChartalertNote}>
+                              {patient.lastChartalertNote}
                             </div>
                           ) : (
                             <span className="text-muted-foreground">N/A</span>
