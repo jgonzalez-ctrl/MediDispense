@@ -230,6 +230,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const allOrders = await storage.getOrders();
       const user = (req as any).user;
       const filteredOrders = filterOrdersByRole(allOrders, user);
+      
+      // DEBUG: Log patient 13699 data
+      const patient13699 = filteredOrders.find((o: any) => o.patientId === '13699');
+      if (patient13699) {
+        console.log('🔍 DEBUG - Patient 13699 in response:', {
+          careManagerComment: patient13699.careManagerComment,
+          careManagerCommentType: patient13699.careManagerCommentType,
+          careManagerCommentBy: patient13699.careManagerCommentBy,
+          isUrgent: patient13699.isUrgent
+        });
+      } else {
+        console.log('⚠️  Patient 13699 NOT found in filtered orders. User role:', user.role);
+      }
+      
       res.json(filteredOrders);
     } catch (error) {
       console.error("Error fetching orders:", error);
