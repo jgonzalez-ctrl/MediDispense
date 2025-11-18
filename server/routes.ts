@@ -230,23 +230,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const allOrders = await storage.getOrders();
       const user = (req as any).user;
       const filteredOrders = filterOrdersByRole(allOrders, user);
-      
-      // Debug: Check if patient 13699 has care manager comments
-      const patient13699 = filteredOrders.find((o: any) => o.patientId === '13699');
-      if (patient13699) {
-        console.log('Patient 13699 ORDER DATA:', JSON.stringify({
-          id: patient13699.id,
-          patientId: patient13699.patientId,
-          patientName: patient13699.patientName,
-          careManagerComment: patient13699.careManagerComment,
-          careManagerCommentType: patient13699.careManagerCommentType,
-          careManagerCommentBy: patient13699.careManagerCommentBy,
-          careManagerCommentDate: patient13699.careManagerCommentDate
-        }, null, 2));
-      }
-      
-      // Force no-cache to debug
-      res.setHeader('Cache-Control', 'no-store');
       res.json(filteredOrders);
     } catch (error) {
       console.error("Error fetching orders:", error);

@@ -35,6 +35,7 @@ export type ApiOrder = {
   careManagerCommentType?: string | null;
   careManagerCommentDate?: string | null;
   careManagerCommentBy?: string | null;
+  isUrgent?: boolean; // Derived: true when careManagerCommentType is 'appointment_scheduled'
 };
 
 // Export shared status values for use in frontend

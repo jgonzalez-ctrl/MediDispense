@@ -43,18 +43,29 @@ export default function OrderCard({ order, onScan, onPrepare, onViewDetails }: O
   return (
     <Card className="w-full hover-elevate" data-testid={`card-order-${order.id}`}>
       <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0 pb-2">
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-1">
           <User className="h-4 w-4 text-muted-foreground" />
           <h3 className="font-semibold text-base" data-testid={`text-patient-${order.id}`}>
             {order.patientName}
           </h3>
         </div>
-        <Badge 
-          className={statusColors[order.status as keyof typeof statusColors]} 
-          data-testid={`status-order-${order.id}`}
-        >
-          {order.status.charAt(0).toUpperCase() + order.status.slice(1)}
-        </Badge>
+        <div className="flex items-center gap-2">
+          {order.isUrgent && (
+            <Badge 
+              variant="destructive"
+              className="bg-red-600 text-white dark:bg-red-700 font-semibold"
+              data-testid={`badge-urgent-${order.id}`}
+            >
+              URGENT
+            </Badge>
+          )}
+          <Badge 
+            className={statusColors[order.status as keyof typeof statusColors]} 
+            data-testid={`status-order-${order.id}`}
+          >
+            {order.status.charAt(0).toUpperCase() + order.status.slice(1)}
+          </Badge>
+        </div>
       </CardHeader>
       
       <CardContent className="space-y-4">

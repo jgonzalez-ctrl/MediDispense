@@ -393,6 +393,9 @@ export class DatabaseStorage implements IStorage {
       const careManagerComment = commentsMap.get(order.patientId);
       // Derive patientName from lastName + firstName
       const patientName = [order.lastName, order.firstName].filter(Boolean).join(', ') || null;
+      // Mark as urgent if Care Manager scheduled an appointment
+      const isUrgent = careManagerComment?.actionType === 'appointment_scheduled';
+      
       return {
         ...order,
         patientName,
@@ -400,7 +403,8 @@ export class DatabaseStorage implements IStorage {
         careManagerComment: careManagerComment?.comment || null,
         careManagerCommentType: careManagerComment?.actionType || null,
         careManagerCommentDate: careManagerComment?.createdAt ? careManagerComment.createdAt.toISOString() : null,
-        careManagerCommentBy: careManagerComment?.userName || null
+        careManagerCommentBy: careManagerComment?.userName || null,
+        isUrgent
       };
     });
   }
