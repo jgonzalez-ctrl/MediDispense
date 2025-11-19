@@ -492,72 +492,89 @@ export default function BillingPage() {
         <Card>
           <CardContent className="p-0">
             <div className="overflow-x-auto max-h-[600px] overflow-y-auto">
-              <table className="w-full">
-                <thead className="border-b bg-muted/50">
+              <table className="w-full text-xs border-collapse">
+                <thead className="sticky top-0 bg-muted border-b-2 border-border z-10">
                   <tr>
-                    <th className="text-left p-4 font-medium">{t("billing.table.date")}</th>
-                    <th className="text-left p-4 font-medium">{t("billing.table.patient")}</th>
-                    <th className="text-left p-4 font-medium">{t("billing.table.insurance")}</th>
-                    <th className="text-right p-4 font-medium">{t("billing.table.copay")}</th>
-                    <th className="text-right p-4 font-medium">{t("billing.table.deductible")}</th>
-                    <th className="text-right p-4 font-medium">{t("billing.table.coinsurance")}</th>
-                    <th className="text-right p-4 font-medium">{t("billing.table.allowance")}</th>
-                    <th className="text-right p-4 font-medium">{t("billing.table.balance")}</th>
-                    <th className="text-center p-4 font-medium">{t("billing.table.status")}</th>
-                    <th className="text-center p-4 font-medium">{t("billing.table.initials")}</th>
+                    <th className="text-left px-2 py-2 font-semibold border-r border-border uppercase">{t("billing.table.date")}</th>
+                    <th className="text-left px-2 py-2 font-semibold border-r border-border uppercase">{t("billing.table.patientId")}</th>
+                    <th className="text-left px-2 py-2 font-semibold border-r border-border uppercase">{t("billing.table.apptType")}</th>
+                    <th className="text-left px-2 py-2 font-semibold border-r border-border uppercase">{t("billing.table.provider")}</th>
+                    <th className="text-left px-2 py-2 font-semibold border-r border-border uppercase">{t("billing.table.insurance")}</th>
+                    <th className="text-right px-2 py-2 font-semibold border-r border-border uppercase">{t("billing.table.copay")}</th>
+                    <th className="text-right px-2 py-2 font-semibold border-r border-border uppercase">{t("billing.table.deductible")}</th>
+                    <th className="text-right px-2 py-2 font-semibold border-r border-border uppercase">{t("billing.table.coinsurance")}</th>
+                    <th className="text-right px-2 py-2 font-semibold border-r border-border uppercase">{t("billing.table.allowance")}</th>
+                    <th className="text-right px-2 py-2 font-semibold border-r border-border uppercase">{t("billing.table.balance")}</th>
+                    <th className="text-center px-2 py-2 font-semibold border-r border-border uppercase">{t("billing.table.initials")}</th>
+                    <th className="text-left px-2 py-2 font-semibold border-r border-border uppercase">{t("billing.table.notes")}</th>
+                    <th className="text-center px-2 py-2 font-semibold uppercase">{t("billing.table.status")}</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {records.map((record) => {
+                  {records.map((record, index) => {
                     const balance = parseFloat(record.balance || "0");
                     const hasBalance = balance > 0;
+                    const copayValue = parseFloat(record.copay || "0");
+                    const deductibleValue = parseFloat(record.deductible || "0");
+                    const coinsuranceValue = parseFloat(record.coinsurance || "0");
 
                     return (
                       <tr
                         key={record.id}
                         onClick={() => handleRecordClick(record)}
-                        className="border-b hover-elevate cursor-pointer"
+                        className={`border-b hover:bg-muted/50 cursor-pointer ${
+                          index % 2 === 0 ? "bg-background" : "bg-muted/20"
+                        }`}
                         data-testid={`row-patient-${record.id}`}
                       >
-                        <td className="p-4 text-sm">
-                          <div className="flex items-center gap-2">
-                            <Calendar className="w-4 h-4 text-muted-foreground" />
-                            {format(new Date(record.appointmentDate), "MMM dd")}
-                          </div>
+                        <td className="px-2 py-1.5 border-r border-border whitespace-nowrap">
+                          {format(new Date(record.appointmentDate), "M/d/yy")}
                         </td>
-                        <td className="p-4">
-                          <div className="font-medium">
-                            {record.patientFirstName} {record.patientLastName}
-                          </div>
-                          <div className="text-sm text-muted-foreground">
-                            ID: {record.patientId}
-                          </div>
+                        <td className="px-2 py-1.5 border-r border-border font-medium text-blue-600">
+                          {record.patientId}
                         </td>
-                        <td className="p-4 text-sm">{record.insurance}</td>
-                        <td className="p-4 text-right text-sm">
-                          ${parseFloat(record.copay || "0").toFixed(2)}
+                        <td className="px-2 py-1.5 border-r border-border">
+                          {record.appointmentType || "-"}
                         </td>
-                        <td className="p-4 text-right text-sm">
-                          ${parseFloat(record.deductible || "0").toFixed(2)}
+                        <td className="px-2 py-1.5 border-r border-border">
+                          {record.provider || "-"}
                         </td>
-                        <td className="p-4 text-right text-sm">
-                          ${parseFloat(record.coinsurance || "0").toFixed(2)}
+                        <td className="px-2 py-1.5 border-r border-border">
+                          {record.insurance}
                         </td>
-                        <td className="p-4 text-right text-sm text-green-600">
+                        <td className={`px-2 py-1.5 text-right border-r border-border ${
+                          copayValue > 0 ? "bg-yellow-100 dark:bg-yellow-900/30 font-semibold" : ""
+                        }`}>
+                          ${copayValue.toFixed(2)}
+                        </td>
+                        <td className={`px-2 py-1.5 text-right border-r border-border ${
+                          deductibleValue > 0 ? "bg-yellow-100 dark:bg-yellow-900/30 font-semibold" : ""
+                        }`}>
+                          ${deductibleValue.toFixed(2)}
+                        </td>
+                        <td className={`px-2 py-1.5 text-right border-r border-border ${
+                          coinsuranceValue > 0 ? "bg-yellow-100 dark:bg-yellow-900/30 font-semibold" : ""
+                        }`}>
+                          ${coinsuranceValue.toFixed(2)}
+                        </td>
+                        <td className="px-2 py-1.5 text-right border-r border-border text-green-600 dark:text-green-400">
                           ${parseFloat(record.allowance || "0").toFixed(2)}
                         </td>
-                        <td className="p-4 text-right font-medium">
-                          <span className={hasBalance ? "text-red-600" : "text-green-600"}>
+                        <td className="px-2 py-1.5 text-right border-r border-border font-semibold">
+                          <span className={hasBalance ? "text-red-600 dark:text-red-400" : "text-green-600 dark:text-green-400"}>
                             ${balance.toFixed(2)}
                           </span>
                         </td>
-                        <td className="p-4 text-center">
-                          <Badge variant={getStatusBadgeVariant(record.status)}>
-                            {record.status || "pending"}
-                          </Badge>
-                        </td>
-                        <td className="p-4 text-center text-sm font-medium">
+                        <td className="px-2 py-1.5 text-center border-r border-border font-semibold">
                           {record.initials || "-"}
+                        </td>
+                        <td className="px-2 py-1.5 border-r border-border text-muted-foreground truncate max-w-[200px]">
+                          {record.notes || "-"}
+                        </td>
+                        <td className="px-2 py-1.5 text-center">
+                          <span className="text-xs font-medium uppercase">
+                            {record.status || "pending"}
+                          </span>
                         </td>
                       </tr>
                     );

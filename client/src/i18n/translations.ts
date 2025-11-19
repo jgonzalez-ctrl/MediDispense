@@ -353,15 +353,19 @@ export const translations = {
       // Table headers
       table: {
         date: "Date",
+        patientId: "Patient ID",
         patient: "Patient",
+        apptType: "Appt Type",
+        provider: "Provider",
         insurance: "Insurance",
         copay: "Copay",
         deductible: "Deductible",
         coinsurance: "Coinsurance",
         allowance: "Allowance",
         balance: "Balance",
-        status: "Status",
         initials: "Initials",
+        notes: "Notes",
+        status: "Status",
       },
       
       // Detail Modal
@@ -818,15 +822,19 @@ export const translations = {
       // Table headers
       table: {
         date: "Fecha",
+        patientId: "ID Paciente",
         patient: "Paciente",
+        apptType: "Tipo Cita",
+        provider: "Proveedor",
         insurance: "Seguro",
         copay: "Copago",
         deductible: "Deducible",
         coinsurance: "Coaseguro",
         allowance: "Asignación",
         balance: "Balance",
-        status: "Estado",
         initials: "Iniciales",
+        notes: "Notas",
+        status: "Estado",
       },
       
       // Detail Modal
