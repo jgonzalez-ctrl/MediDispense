@@ -340,8 +340,8 @@ export default function BillingPage() {
   const { toast } = useToast();
   const t = useT();
   const [selectedMonth, setSelectedMonth] = useState(() => {
-    // Default to September 2025 where we have billing data
-    return "2025-09";
+    // Default to October 2025 where we have billing data
+    return "2025-10";
   });
   const [selectedRecord, setSelectedRecord] = useState<CashPay | null>(null);
   const [detailsOpen, setDetailsOpen] = useState(false);
@@ -402,12 +402,12 @@ export default function BillingPage() {
 
   const getStatusBadgeVariant = (status: string | null) => {
     switch (status) {
-      case "completed":
-        return "default";
       case "collected":
         return "secondary";
-      case "pending_to_billing":
+      case "pending_to_billing_process":
         return "destructive";
+      case "pending":
+        return "outline";
       default:
         return "outline";
     }

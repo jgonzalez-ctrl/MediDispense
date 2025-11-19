@@ -24,6 +24,10 @@ function mapStatus(status: string): 'pending' | 'collected' | 'pending_to_billin
   const statusLower = status.toLowerCase().trim();
   if (statusLower === 'collected') return 'collected';
   if (statusLower === 'to collect') return 'pending';
+  if (statusLower === 'pending to billing process' || statusLower === 'pending_to_billing_process') {
+    return 'pending_to_billing_process';
+  }
+  console.log(`⚠️  Unknown status "${status}", defaulting to pending`);
   return 'pending';
 }
 
@@ -31,10 +35,17 @@ async function importBillingData() {
   console.log('📊 Starting billing data import...\n');
 
   // Read CSV file
-  const csvContent = readFileSync('attached_assets/listado_1763586713083.csv', 'utf-8');
+  const csvFilePath = process.argv[2] || 'attached_assets/listado_1763586713083.csv';
+  console.log(`Reading CSV from: ${csvFilePath}\n`);
+  const csvContent = readFileSync(csvFilePath, 'utf-8');
+  
+  // Parse CSV - skip first line if it's a header like "BLISS CARES PROGRAM LOG"
+  const lines = csvContent.split('\n');
+  const actualStart = lines.findIndex(line => line.includes('DATE,PATIENT ID'));
+  const csvData = lines.slice(actualStart).join('\n');
   
   // Parse CSV
-  const records = parse(csvContent, {
+  const records = parse(csvData, {
     columns: true,
     skip_empty_lines: true,
     trim: true,
@@ -43,7 +54,7 @@ async function importBillingData() {
   console.log(`Found ${records.length} records in CSV\n`);
 
   let updated = 0;
-  let notFound = 0;
+  let created = 0;
   let errors = 0;
 
   for (const row of records) {
@@ -110,7 +121,7 @@ async function importBillingData() {
           .where(eq(cashPay.id, exactMatch.id));
 
         updated++;
-        console.log(`✅ Updated patient ${patientId} (${dateStr})`);
+        if (updated % 50 === 0) console.log(`✅ Updated ${updated} records so far...`);
       } else {
         // Create new record
         await db.insert(cashPay).values({
@@ -135,8 +146,8 @@ async function importBillingData() {
           updatedAt: new Date(),
         });
         
-        updated++;
-        console.log(`✅ Created patient ${patientId} (${dateStr}) for ${monthYear}`);
+        created++;
+        if (created % 50 === 0) console.log(`✅ Created ${created} records so far...`);
       }
     } catch (error) {
       errors++;
@@ -146,7 +157,7 @@ async function importBillingData() {
 
   console.log(`\n📊 Import Summary:`);
   console.log(`   ✅ Updated: ${updated}`);
-  console.log(`   ❌ Not found: ${notFound}`);
+  console.log(`   ✅ Created: ${created}`);
   console.log(`   ⚠️  Errors: ${errors}`);
   console.log(`   📝 Total processed: ${records.length}`);
 }
