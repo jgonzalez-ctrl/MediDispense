@@ -44,9 +44,17 @@ async function importBillingData() {
   const actualStart = lines.findIndex(line => line.includes('DATE,PATIENT ID'));
   const csvData = lines.slice(actualStart).join('\n');
   
-  // Parse CSV
+  // Parse CSV with custom header handling for duplicate column names
   const records = parse(csvData, {
-    columns: true,
+    columns: (header) => {
+      // Rename duplicate columns to unique names
+      return header.map((col: string, index: number) => {
+        if (index === 17) return 'PaymentType'; // Column 18 (0-indexed)
+        if (col === 'STATUS' && index === 14) return 'STATUS2';
+        if (col === 'INITIALS' && index === 15) return 'INITIALS2';
+        return col || `Column${index}`;
+      });
+    },
     skip_empty_lines: true,
     trim: true,
   });
@@ -75,6 +83,16 @@ async function importBillingData() {
       const initials = row['INITIALS']?.trim() || null;
       const notes = row['NOTES']?.trim() || null;
       const status = mapStatus(row['STATUS'] || 'pending');
+      
+      // Claim and payment type fields (only for collected records)
+      const claimNumber = row['Fee Schedule Claim #']?.trim() || null;
+      const typeDuplicated = row['PaymentType']?.trim() || null; // Column 18 has payment type
+      
+      // Amount field - use the payment amount based on type
+      let amount = null;
+      if (copay && parseFloat(copay) > 0) amount = copay;
+      else if (deductible && parseFloat(deductible) > 0) amount = deductible;
+      else if (coinsurance && parseFloat(coinsurance) > 0) amount = coinsurance;
 
       // Calculate balance
       const totalDebt = 
@@ -116,6 +134,9 @@ async function importBillingData() {
             initials,
             notes,
             status: status as any,
+            claimNumber,
+            typeDuplicated,
+            amount,
             updatedAt: new Date(),
           })
           .where(eq(cashPay.id, exactMatch.id));
@@ -142,6 +163,9 @@ async function importBillingData() {
           initials,
           notes,
           status: status as any,
+          claimNumber,
+          typeDuplicated,
+          amount,
           createdAt: new Date(),
           updatedAt: new Date(),
         });
