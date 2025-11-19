@@ -491,7 +491,7 @@ export default function BillingPage() {
       ) : (
         <Card>
           <CardContent className="p-0">
-            <div className="overflow-x-auto">
+            <div className="overflow-x-auto max-h-[600px] overflow-y-auto">
               <table className="w-full">
                 <thead className="border-b bg-muted/50">
                   <tr>

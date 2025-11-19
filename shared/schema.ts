@@ -537,9 +537,9 @@ export const cashPay = pgTable("cash_pay", {
   deductible: decimal("deductible", { precision: 10, scale: 2 }),
   coinsurance: decimal("coinsurance", { precision: 10, scale: 2 }),
   
-  // Allowance and balance
-  allowance: decimal("allowance", { precision: 10, scale: 2 }).notNull().default('0.00'),
-  balance: decimal("balance", { precision: 10, scale: 2 }).notNull().default('0.00'),
+  // Allowance and balance (allowance defaults to $150 monthly)
+  allowance: decimal("allowance", { precision: 10, scale: 2 }).notNull().default('150.00'),
+  balance: decimal("balance", { precision: 10, scale: 2 }).notNull().default('-150.00'),
   
   // Visit tracking for allowance calculation
   visitCount: integer("visit_count").notNull().default(1),
