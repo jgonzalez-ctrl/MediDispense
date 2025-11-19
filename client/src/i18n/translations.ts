@@ -340,7 +340,7 @@ export const translations = {
     
     // Billing
     billing: {
-      title: "Billing - Cash Pay Patients",
+      title: "BLISS CARES Copay",
       subtitle: "Manage monthly patient billing and payments",
       syncFromSnowflake: "Sync from Snowflake",
       updateAllowances: "Update Allowances",
@@ -812,7 +812,7 @@ export const translations = {
     
     // Billing
     billing: {
-      title: "Facturación - Pacientes Cash Pay",
+      title: "BLISS CARES Copay",
       subtitle: "Gestionar facturación mensual y pagos de pacientes",
       syncFromSnowflake: "Sincronizar desde Snowflake",
       updateAllowances: "Actualizar Asignaciones",
