@@ -61,8 +61,8 @@ export function AppSidebar() {
   const { user } = useAuth();
   const canViewAudit = hasCapability(user?.role, 'viewAudit');
   
-  // Check if user is jgonzalez (admin with full access)
-  const isFullAccessUser = user?.username === 'jgonzalez';
+  // Check if user is admin (full access to all modules)
+  const isAdmin = user?.role === 'admin';
   
   // Check if user can manage settings (admin or manager)
   const canManageSettings = user && (user.role === 'admin' || user.role === 'manager');
@@ -228,8 +228,8 @@ export function AppSidebar() {
                 </SidebarMenuButton>
               </SidebarMenuItem>
               
-              {/* Only visible to jgonzalez: Inventory */}
-              {isFullAccessUser && (
+              {/* Visible to Admin: Inventory */}
+              {isAdmin && (
                 <SidebarMenuItem>
                   <SidebarMenuButton 
                     asChild 
@@ -244,8 +244,8 @@ export function AppSidebar() {
                 </SidebarMenuItem>
               )}
               
-              {/* Only visible to jgonzalez: Reports */}
-              {isFullAccessUser && (
+              {/* Visible to Admin: Reports */}
+              {isAdmin && (
                 <SidebarMenuItem>
                   <SidebarMenuButton 
                     asChild 
@@ -276,8 +276,8 @@ export function AppSidebar() {
                 </SidebarMenuItem>
               )}
               
-              {/* Only visible to jgonzalez: Audit Logs */}
-              {isFullAccessUser && (
+              {/* Visible to Admin: Audit Logs */}
+              {isAdmin && (
                 <SidebarMenuItem>
                   <SidebarMenuButton 
                     asChild 
