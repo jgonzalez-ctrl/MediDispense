@@ -342,14 +342,19 @@ export default function BillingPage() {
   const { toast } = useToast();
   const t = useT();
   const [selectedMonth, setSelectedMonth] = useState(() => {
-    const now = new Date();
-    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+    // Default to October 2025 where we have data
+    return "2025-10";
   });
   const [selectedRecord, setSelectedRecord] = useState<CashPay | null>(null);
   const [detailsOpen, setDetailsOpen] = useState(false);
 
   const { data: records = [], isLoading } = useQuery<CashPay[]>({
-    queryKey: ["/api/billing/cash-pay", { monthYear: selectedMonth }],
+    queryKey: ["/api/billing/cash-pay", selectedMonth],
+    queryFn: async () => {
+      const response = await fetch(`/api/billing/cash-pay?monthYear=${selectedMonth}`);
+      if (!response.ok) throw new Error('Failed to fetch billing records');
+      return response.json();
+    },
   });
 
   const syncMutation = useMutation({
