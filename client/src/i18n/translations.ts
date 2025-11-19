@@ -366,6 +366,9 @@ export const translations = {
         initials: "Initials",
         notes: "Notes",
         status: "Status",
+        claimNumber: "Claim #",
+        paymentType: "Payment Type",
+        amount: "Amount",
       },
       
       // Detail Modal
@@ -835,6 +838,9 @@ export const translations = {
         initials: "Iniciales",
         notes: "Notas",
         status: "Estado",
+        claimNumber: "# Reclamo",
+        paymentType: "Tipo de Pago",
+        amount: "Monto",
       },
       
       // Detail Modal

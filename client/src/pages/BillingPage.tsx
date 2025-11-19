@@ -505,7 +505,10 @@ export default function BillingPage() {
                     <th className="text-right px-2 py-2 font-semibold border-r border-border uppercase">{t("billing.table.balance")}</th>
                     <th className="text-center px-2 py-2 font-semibold border-r border-border uppercase">{t("billing.table.initials")}</th>
                     <th className="text-left px-2 py-2 font-semibold border-r border-border uppercase">{t("billing.table.notes")}</th>
-                    <th className="text-center px-2 py-2 font-semibold uppercase">{t("billing.table.status")}</th>
+                    <th className="text-center px-2 py-2 font-semibold border-r border-border uppercase">{t("billing.table.status")}</th>
+                    <th className="text-left px-2 py-2 font-semibold border-r border-border uppercase">{t("billing.table.claimNumber")}</th>
+                    <th className="text-left px-2 py-2 font-semibold border-r border-border uppercase">{t("billing.table.paymentType")}</th>
+                    <th className="text-right px-2 py-2 font-semibold uppercase">{t("billing.table.amount")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -569,10 +572,29 @@ export default function BillingPage() {
                         <td className="px-2 py-1.5 border-r border-border text-muted-foreground truncate max-w-[200px]">
                           {record.notes || "-"}
                         </td>
-                        <td className="px-2 py-1.5 text-center">
+                        <td className="px-2 py-1.5 text-center border-r border-border">
                           <span className="text-xs font-medium uppercase">
                             {record.status || "pending"}
                           </span>
+                        </td>
+                        <td className={`px-2 py-1.5 border-r border-border ${
+                          record.status === "collected" ? "font-medium" : "text-muted-foreground"
+                        }`}>
+                          {record.status === "collected" && record.claimNumber ? record.claimNumber : "-"}
+                        </td>
+                        <td className={`px-2 py-1.5 border-r border-border ${
+                          record.status === "collected" ? "font-medium" : "text-muted-foreground"
+                        }`}>
+                          {record.status === "collected" && record.typeDuplicated ? record.typeDuplicated : "-"}
+                        </td>
+                        <td className={`px-2 py-1.5 text-right ${
+                          record.status === "collected" && parseFloat(record.amount || "0") > 0 
+                            ? "bg-green-100 dark:bg-green-900/30 font-semibold" 
+                            : "text-muted-foreground"
+                        }`}>
+                          {record.status === "collected" && record.amount 
+                            ? `$${parseFloat(record.amount).toFixed(2)}` 
+                            : "-"}
                         </td>
                       </tr>
                     );
