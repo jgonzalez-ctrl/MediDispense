@@ -14,12 +14,15 @@ import {
   snowflakePatients,
   careManagerActions,
   careManagerSyncState,
+  cashPay,
+  cashPayHistory,
   ENTRY_METHOD,
   INJECTION_STATUS,
   NOTIFICATION_TYPE,
   TRAINING_STATUS,
   SYSTEM_NOTIFICATION_TYPE,
   CM_ACTION_TYPE,
+  BILLING_STATUS,
   type User, 
   type InsertUser,
   type Order,
@@ -48,7 +51,11 @@ import {
   type CareManagerAction,
   type InsertCareManagerAction,
   type CareManagerSyncState,
-  type InsertCareManagerSyncState
+  type InsertCareManagerSyncState,
+  type CashPay,
+  type InsertCashPay,
+  type CashPayHistory,
+  type InsertCashPayHistory
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, like, ilike, and, desc, asc, or, sql, gte, lte, lt, count, sum, max, countDistinct, isNull, isNotNull, ne, inArray } from "drizzle-orm";
@@ -243,6 +250,15 @@ export interface IStorage {
   // Care Manager Sync State methods
   getSyncState(): Promise<CareManagerSyncState | null>;
   updateSyncState(updates: InsertCareManagerSyncState): Promise<CareManagerSyncState>;
+  
+  // Cash Pay Billing methods
+  syncBillingCashPayData(): Promise<{ recordsProcessed: number; newRecordsCreated: number; existingRecordsUpdated: number }>;
+  getCashPayRecords(monthYear?: string): Promise<CashPay[]>;
+  getCashPayRecord(id: string): Promise<CashPay | undefined>;
+  updateCashPayRecord(id: string, updates: Partial<InsertCashPay>, userId?: string): Promise<CashPay | undefined>;
+  createCashPayHistoryEntry(history: InsertCashPayHistory): Promise<CashPayHistory>;
+  getCashPayHistory(cashPayId: string): Promise<CashPayHistory[]>;
+  updateMonthlyAllowances(monthYear: string): Promise<{ recordsUpdated: number }>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -2811,6 +2827,186 @@ export class DatabaseStorage implements IStorage {
 
       return result[0];
     });
+  }
+
+  // Cash Pay Billing methods
+  async syncBillingCashPayData(): Promise<{ recordsProcessed: number; newRecordsCreated: number; existingRecordsUpdated: number }> {
+    try {
+      const billingData = await snowflakeClient.fetchBillingCashPayData();
+      let newRecordsCreated = 0;
+      let existingRecordsUpdated = 0;
+
+      for (const record of billingData) {
+        const monthYear = `${record.appointmentDate.getFullYear()}-${String(record.appointmentDate.getMonth() + 1).padStart(2, '0')}`;
+        
+        // Check if record already exists (by patientId + appointmentDate)
+        const existing = await db
+          .select()
+          .from(cashPay)
+          .where(
+            and(
+              eq(cashPay.patientId, record.patientId),
+              sql`DATE(${cashPay.appointmentDate}) = DATE(${record.appointmentDate.toISOString()})`
+            )
+          )
+          .limit(1);
+
+        if (existing.length === 0) {
+          // Create new record
+          await db.insert(cashPay).values({
+            appointmentDate: record.appointmentDate,
+            patientId: record.patientId,
+            patientFirstName: record.firstName,
+            patientLastName: record.lastName,
+            appointmentType: record.appointmentType,
+            provider: record.provider,
+            insurance: record.insurance,
+            notes: record.notes,
+            claimNumber: record.claimNumber,
+            amount: record.amount?.toString(),
+            transactionType: record.transactionType,
+            typeDuplicated: record.typeDuplicated,
+            amountDuplicated: record.amountDuplicated?.toString(),
+            monthYear,
+            snowflakeSyncedAt: new Date(),
+          });
+          newRecordsCreated++;
+        } else {
+          // Update existing record with Snowflake data (preserve local edits)
+          await db
+            .update(cashPay)
+            .set({
+              appointmentType: record.appointmentType,
+              provider: record.provider,
+              insurance: record.insurance,
+              notes: record.notes,
+              claimNumber: record.claimNumber,
+              amount: record.amount?.toString(),
+              transactionType: record.transactionType,
+              typeDuplicated: record.typeDuplicated,
+              amountDuplicated: record.amountDuplicated?.toString(),
+              snowflakeSyncedAt: new Date(),
+              updatedAt: new Date(),
+            })
+            .where(eq(cashPay.id, existing[0].id));
+          existingRecordsUpdated++;
+        }
+      }
+
+      return {
+        recordsProcessed: billingData.length,
+        newRecordsCreated,
+        existingRecordsUpdated,
+      };
+    } catch (error) {
+      console.error('Error syncing billing cash-pay data:', error);
+      throw error;
+    }
+  }
+
+  async getCashPayRecords(monthYear?: string): Promise<CashPay[]> {
+    if (monthYear) {
+      return await db
+        .select()
+        .from(cashPay)
+        .where(eq(cashPay.monthYear, monthYear))
+        .orderBy(desc(cashPay.appointmentDate));
+    }
+    return await db
+      .select()
+      .from(cashPay)
+      .orderBy(desc(cashPay.appointmentDate));
+  }
+
+  async getCashPayRecord(id: string): Promise<CashPay | undefined> {
+    const [record] = await db
+      .select()
+      .from(cashPay)
+      .where(eq(cashPay.id, id))
+      .limit(1);
+    return record || undefined;
+  }
+
+  async updateCashPayRecord(id: string, updates: Partial<InsertCashPay>, userId?: string): Promise<CashPay | undefined> {
+    const [record] = await db
+      .update(cashPay)
+      .set({
+        ...updates,
+        updatedAt: new Date(),
+        processedBy: userId,
+      })
+      .where(eq(cashPay.id, id))
+      .returning();
+    
+    return record || undefined;
+  }
+
+  async createCashPayHistoryEntry(history: InsertCashPayHistory): Promise<CashPayHistory> {
+    const [entry] = await db
+      .insert(cashPayHistory)
+      .values(history)
+      .returning();
+    return entry;
+  }
+
+  async getCashPayHistory(cashPayId: string): Promise<CashPayHistory[]> {
+    return await db
+      .select()
+      .from(cashPayHistory)
+      .where(eq(cashPayHistory.cashPayId, cashPayId))
+      .orderBy(desc(cashPayHistory.createdAt));
+  }
+
+  async updateMonthlyAllowances(monthYear: string): Promise<{ recordsUpdated: number }> {
+    // Get all records for the month
+    const records = await this.getCashPayRecords(monthYear);
+    let recordsUpdated = 0;
+
+    for (const record of records) {
+      // Count visits for this patient in this month
+      const visitCount = await db
+        .select({ count: count() })
+        .from(cashPay)
+        .where(
+          and(
+            eq(cashPay.patientId, record.patientId),
+            eq(cashPay.monthYear, monthYear)
+          )
+        );
+
+      const visits = visitCount[0]?.count || 1;
+
+      // Calculate allowance: $150 for 1-2 visits, increases for 3+ visits
+      let newAllowance = 150;
+      if (visits >= 2) {
+        // For 2+ visits, adjust allowance based on balance
+        const totalDebt = parseFloat(record.copay || '0') + 
+                         parseFloat(record.deductible || '0') + 
+                         parseFloat(record.coinsurance || '0');
+        newAllowance = Math.min(totalDebt, 150 * Math.ceil(visits / 2));
+      }
+
+      // Calculate new balance
+      const totalDebt = parseFloat(record.copay || '0') + 
+                       parseFloat(record.deductible || '0') + 
+                       parseFloat(record.coinsurance || '0');
+      const newBalance = totalDebt - newAllowance;
+
+      // Update record
+      await db
+        .update(cashPay)
+        .set({
+          allowance: newAllowance.toString(),
+          balance: newBalance.toString(),
+          visitCount: visits,
+          updatedAt: new Date(),
+        })
+        .where(eq(cashPay.id, record.id));
+
+      recordsUpdated++;
+    }
+
+    return { recordsUpdated };
   }
 }
 

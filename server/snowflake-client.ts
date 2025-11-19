@@ -320,6 +320,157 @@ ORDER BY
     last_appointment ASC
 `;
 
+// SQL query for Billing Module - Cash Pay Patients
+const SQL_BILLING_CASH_PAY = `
+WITH appt AS (
+  SELECT
+    *
+  FROM (
+    SELECT
+      a.APPOINTMENTID,
+      a.PATIENTID,
+      a.APPOINTMENTTYPEID,
+      a.SCHEDULINGPROVIDER,
+      a.SCHEDULINGPROVIDERID,
+      a.APPOINTMENTDATE,
+      a.APPOINTMENTSTARTTIME,
+      a.STARTCHECKINDATETIME,
+      ROW_NUMBER() OVER (
+        PARTITION BY a.PATIENTID, DATE(a.APPOINTMENTDATE)
+        ORDER BY a.APPOINTMENTSTARTTIME
+      ) AS rn
+    FROM APPOINTMENT a
+    WHERE a.SCHEDULINGPROVIDER IN (
+        'efoster24','wnunez1','~LAB','Luz_Acosta','ORTIZ_R','~NURSE_VISITS','Jean_Torres_Davila'
+      )
+      AND a.APPOINTMENTDATE >= DATE_FROM_PARTS(YEAR(CURRENT_DATE), 9, 1)
+      AND a.APPOINTMENTDATE <  DATE_FROM_PARTS(YEAR(CURRENT_DATE), 11, 1)
+      AND a.PATIENTID IS NOT NULL
+  )
+  WHERE rn = 1
+),
+
+ins_ranked AS (
+  SELECT
+    pi.patientid,
+    pi.insurancepackageid,
+    pi.issuedate,
+    pi.expirationdate,
+    ROW_NUMBER() OVER (
+      PARTITION BY pi.patientid
+      ORDER BY COALESCE(pi.eligibilityservicedate, TO_DATE('1900-01-01')) DESC,
+               pi.insurancepackageid
+    ) AS rn
+  FROM PATIENTINSURANCE pi
+  WHERE pi.cancellationdate IS NULL
+    AND pi.insurancepackageid <> '-100'
+),
+
+ins_named AS (
+  SELECT
+    ir.patientid,
+    ir.rn,
+    ip.NAME AS insurance_name,
+    ir.issuedate,
+    ir.expirationdate
+  FROM ins_ranked ir
+  LEFT JOIN INSURANCEPACKAGE ip
+    ON ip.insurancepackageid = ir.insurancepackageid
+),
+
+patient_chartalert AS (
+  SELECT
+    patientid,
+    note,
+    createddatetime
+  FROM (
+    SELECT
+      p.patientid,
+      ca.note,
+      ca.createddatetime,
+      ROW_NUMBER() OVER (
+        PARTITION BY p.patientid
+        ORDER BY ca.createddatetime DESC
+      ) AS rn
+    FROM PATIENT p
+    JOIN CLINICALENCOUNTER ce
+      ON ce.patientid = p.patientid
+    JOIN CHARTALERT ca
+      ON ca.chartid = ce.chartid
+  )
+  WHERE rn = 1
+),
+
+transfers_by_appt AS (
+  SELECT
+    c.patientid,
+    c.claimservicedate,
+    MIN(c.claimid) AS claimid_representative,
+    MAX(CASE WHEN t.amount >= 0 THEN t.amount END) AS amount_positive,
+    MIN(CASE WHEN t.amount <  0 THEN t.amount END) AS amount_negative,
+    MAX(CASE WHEN t.amount >= 0 THEN t.transactiontype   END) AS type_positive,
+    MAX(CASE WHEN t.amount >= 0 THEN t.transactionreason END) AS reason_positive,
+    MAX(CASE WHEN t.amount <  0 THEN t.transactiontype   END) AS type_negative,
+    MAX(CASE WHEN t.amount <  0 THEN t.transactionreason END) AS reason_negative
+  FROM claim c
+  JOIN transaction t
+    ON t.claimid = c.claimid
+  WHERE t.transactiontype = 'TRANSFEROUT'
+  GROUP BY
+    c.patientid,
+    c.claimservicedate
+)
+
+SELECT
+  ap.APPOINTMENTDATE                      AS "DATE",
+  ap.PATIENTID                            AS "PATIENT_ID",
+  atp.APPOINTMENTTYPENAME                 AS "APPT_TYPE",
+  COALESCE(pr.schedulingname,
+           ap.SCHEDULINGPROVIDER)         AS "PROVIDER",
+  in1.insurance_name                      AS "INSURANCE",
+
+  pca.note                                AS "NOTES",
+
+  ta.claimid_representative               AS "CLAIM_NUMBER",
+
+  CASE
+    WHEN ta.amount_positive IS NOT NULL THEN ta.amount_positive
+    ELSE ta.amount_negative
+  END                                     AS "AMOUNT",
+
+  COALESCE(ta.type_positive, ta.type_negative)       AS "TRANSACTION_TYPE",
+  COALESCE(ta.reason_positive, ta.reason_negative)   AS "TYPE_DUPLICATED",
+
+  CASE
+    WHEN ta.amount_positive IS NOT NULL
+     AND ta.amount_negative IS NOT NULL
+    THEN ta.amount_negative
+    ELSE NULL
+  END                                     AS "AMOUNT_DUPLICATED",
+
+  p.FIRSTNAME                             AS "FIRST_NAME",
+  p.LASTNAME                              AS "LAST_NAME"
+
+FROM appt ap
+LEFT JOIN PATIENT p
+  ON p.PATIENTID = ap.PATIENTID
+LEFT JOIN APPOINTMENTTYPE atp
+  ON atp.APPOINTMENTTYPEID = ap.APPOINTMENTTYPEID
+LEFT JOIN provider pr
+  ON pr.providerid = ap.SCHEDULINGPROVIDERID
+LEFT JOIN ins_named in1
+  ON in1.patientid = ap.PATIENTID
+ AND in1.rn = 1
+LEFT JOIN patient_chartalert pca
+  ON pca.patientid = ap.PATIENTID
+LEFT JOIN transfers_by_appt ta
+  ON ta.patientid        = ap.PATIENTID
+ AND ta.claimservicedate = DATE(ap.APPOINTMENTDATE)
+ORDER BY
+  ap.APPOINTMENTDATE DESC,
+  ap.PATIENTID
+`;
+
 // SQL query for Care Manager - Patient Data with appointments, insurance, and medication
 const SQL_PATIENTS = `
 WITH appt AS (
@@ -1148,6 +1299,48 @@ export class SnowflakeClient {
     } catch (error) {
       console.error('Error in getLastAdministeredOrders:', error);
       throw error; // Propagate error instead of silently returning empty Map
+    }
+  }
+
+  // Fetch billing cash-pay patient data
+  async fetchBillingCashPayData(): Promise<Array<{
+    appointmentDate: Date;
+    patientId: string;
+    firstName: string;
+    lastName: string;
+    appointmentType: string | null;
+    provider: string | null;
+    insurance: string | null;
+    notes: string | null;
+    claimNumber: string | null;
+    amount: number | null;
+    transactionType: string | null;
+    typeDuplicated: string | null;
+    amountDuplicated: number | null;
+  }>> {
+    try {
+      console.log('Fetching billing cash-pay patient data from Snowflake');
+      const rows = await this.executeQuery(SQL_BILLING_CASH_PAY);
+      console.log(`Fetched ${rows.length} billing records from Snowflake`);
+      
+      return rows.map((row: any) => ({
+        appointmentDate: new Date(row.DATE),
+        patientId: String(row.PATIENT_ID || ''),
+        firstName: String(row.FIRST_NAME || ''),
+        lastName: String(row.LAST_NAME || ''),
+        appointmentType: row.APPT_TYPE ? String(row.APPT_TYPE) : null,
+        provider: row.PROVIDER ? String(row.PROVIDER) : null,
+        insurance: row.INSURANCE ? String(row.INSURANCE) : null,
+        notes: row.NOTES ? String(row.NOTES) : null,
+        claimNumber: row.CLAIM_NUMBER ? String(row.CLAIM_NUMBER) : null,
+        amount: row.AMOUNT ? Number(row.AMOUNT) : null,
+        transactionType: row.TRANSACTION_TYPE ? String(row.TRANSACTION_TYPE) : null,
+        typeDuplicated: row.TYPE_DUPLICATED ? String(row.TYPE_DUPLICATED) : null,
+        amountDuplicated: row.AMOUNT_DUPLICATED ? Number(row.AMOUNT_DUPLICATED) : null,
+      }));
+    } catch (error) {
+      console.error('Error fetching billing cash-pay data:', error);
+      throw error;
     }
   }
 
