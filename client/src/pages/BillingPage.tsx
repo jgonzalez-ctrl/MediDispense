@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -43,7 +43,7 @@ function BillingDetailModal({ record, isOpen, onClose }: BillingDetailModalProps
   const [note, setNote] = useState("");
 
   // Reset form when record changes
-  useState(() => {
+  useEffect(() => {
     if (record) {
       setCopay(record.copay || "");
       setDeductible(record.deductible || "");
@@ -51,8 +51,9 @@ function BillingDetailModal({ record, isOpen, onClose }: BillingDetailModalProps
       setInitials(record.initials || "");
       setStatus(record.status || "");
       setClaimStatus(record.claimStatus || "");
+      setNote("");
     }
-  });
+  }, [record]);
 
   const { data: history = [] } = useQuery<CashPayHistory[]>({
     queryKey: ["/api/billing/cash-pay", record?.id, "history"],
