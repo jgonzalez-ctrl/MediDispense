@@ -505,3 +505,105 @@ export type CareManagerAction = typeof careManagerActions.$inferSelect;
 export type InsertCareManagerAction = z.infer<typeof insertCareManagerActionSchema>;
 export type CareManagerSyncState = typeof careManagerSyncState.$inferSelect;
 export type InsertCareManagerSyncState = z.infer<typeof insertCareManagerSyncStateSchema>;
+
+// Billing Module - Cash Pay Management
+export const BILLING_STATUS = {
+  PENDING: 'pending',
+  COLLECTED: 'collected',
+  PENDING_TO_BILLING_PROCESS: 'pending_to_billing_process',
+} as const;
+
+export type BillingStatus = typeof BILLING_STATUS[keyof typeof BILLING_STATUS];
+
+export const billingStatusEnum = pgEnum('billing_status', [
+  'pending',
+  'collected',
+  'pending_to_billing_process'
+]);
+
+// Cash Pay table - stores billing information for cash-pay patients
+export const cashPay = pgTable("cash_pay", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  appointmentDate: timestamp("appointment_date").notNull(),
+  patientId: text("patient_id").notNull(),
+  patientFirstName: text("patient_first_name"),
+  patientLastName: text("patient_last_name"),
+  appointmentType: text("appointment_type"),
+  provider: text("provider"),
+  insurance: text("insurance"),
+  
+  // Payment amounts - only one should be filled
+  copay: decimal("copay", { precision: 10, scale: 2 }),
+  deductible: decimal("deductible", { precision: 10, scale: 2 }),
+  coinsurance: decimal("coinsurance", { precision: 10, scale: 2 }),
+  
+  // Allowance and balance
+  allowance: decimal("allowance", { precision: 10, scale: 2 }).notNull().default('0.00'),
+  balance: decimal("balance", { precision: 10, scale: 2 }).notNull().default('0.00'),
+  
+  // Visit tracking for allowance calculation
+  visitCount: integer("visit_count").notNull().default(1),
+  monthYear: text("month_year").notNull(), // Format: "YYYY-MM" for grouping
+  
+  // Processing info
+  initials: text("initials"), // Initials of who's working on it
+  notes: text("notes"), // Chart alert notes from Snowflake
+  status: billingStatusEnum("status").notNull().default('pending'),
+  
+  // Claim information
+  claimNumber: text("claim_number"), // Fee Schedule Claim #
+  claimStatus: text("claim_status"),
+  
+  // Transaction details from Snowflake (TRANSFEROUT)
+  amount: decimal("amount", { precision: 10, scale: 2 }),
+  transactionType: text("transaction_type"), // Type
+  typeDuplicated: text("type_duplicated"), // Type duplicated (reason)
+  amountDuplicated: decimal("amount_duplicated", { precision: 10, scale: 2 }),
+  
+  // Audit fields
+  processedBy: varchar("processed_by").references(() => users.id),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  
+  // Snowflake sync tracking
+  snowflakeSyncedAt: timestamp("snowflake_synced_at"),
+});
+
+// Cash Pay History - audit trail for all actions
+export const cashPayHistory = pgTable("cash_pay_history", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  cashPayId: varchar("cash_pay_id").references(() => cashPay.id).notNull(),
+  action: text("action").notNull(), // 'created', 'payment_added', 'allowance_updated', 'status_changed', 'note_added'
+  
+  // Snapshot of changed fields
+  fieldName: text("field_name"), // Which field was changed
+  oldValue: text("old_value"),
+  newValue: text("new_value"),
+  
+  // Who made the change
+  initials: text("initials"),
+  processedBy: varchar("processed_by").references(() => users.id),
+  userName: text("user_name"),
+  
+  // Note if any
+  note: text("note"),
+  
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const insertCashPaySchema = createInsertSchema(cashPay).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+  snowflakeSyncedAt: true,
+});
+
+export const insertCashPayHistorySchema = createInsertSchema(cashPayHistory).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type CashPay = typeof cashPay.$inferSelect;
+export type InsertCashPay = z.infer<typeof insertCashPaySchema>;
+export type CashPayHistory = typeof cashPayHistory.$inferSelect;
+export type InsertCashPayHistory = z.infer<typeof insertCashPayHistorySchema>;
