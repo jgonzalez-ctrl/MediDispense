@@ -578,21 +578,23 @@ export default function BillingPage() {
                           </span>
                         </td>
                         <td className={`px-2 py-1.5 border-r border-border ${
-                          record.status === "collected" ? "font-medium" : "text-muted-foreground"
+                          record.claimNumber ? "font-medium" : "text-muted-foreground"
                         }`}>
-                          {record.status === "collected" && record.claimNumber ? record.claimNumber : "-"}
+                          {record.claimNumber || "-"}
                         </td>
                         <td className={`px-2 py-1.5 border-r border-border ${
-                          record.status === "collected" ? "font-medium" : "text-muted-foreground"
+                          record.typeDuplicated ? "font-medium" : "text-muted-foreground"
                         }`}>
-                          {record.status === "collected" && record.typeDuplicated ? record.typeDuplicated : "-"}
+                          {record.typeDuplicated || "-"}
                         </td>
                         <td className={`px-2 py-1.5 text-right ${
-                          record.status === "collected" && parseFloat(record.amount || "0") > 0 
+                          record.amount && parseFloat(record.amount) > 0 
                             ? "bg-green-100 dark:bg-green-900/30 font-semibold" 
+                            : record.amount && parseFloat(record.amount) < 0
+                            ? "text-red-600 dark:text-red-400 font-semibold"
                             : "text-muted-foreground"
                         }`}>
-                          {record.status === "collected" && record.amount 
+                          {record.amount 
                             ? `$${parseFloat(record.amount).toFixed(2)}` 
                             : "-"}
                         </td>
