@@ -345,6 +345,7 @@ export default function BillingPage() {
   });
   const [selectedRecord, setSelectedRecord] = useState<CashPay | null>(null);
   const [detailsOpen, setDetailsOpen] = useState(false);
+  const [searchTerm, setSearchTerm] = useState("");
 
   const { data: records = [], isLoading } = useQuery<CashPay[]>({
     queryKey: ["/api/billing/cash-pay", selectedMonth],
@@ -445,31 +446,53 @@ export default function BillingPage() {
         </div>
       </div>
 
-      {/* Month Selector */}
+      {/* Month Selector and Search */}
       <Card>
         <CardContent className="pt-6">
-          <div className="flex items-center gap-4">
-            <Label htmlFor="month-select">{t("billing.selectMonth")}</Label>
-            <Select value={selectedMonth} onValueChange={setSelectedMonth}>
-              <SelectTrigger className="w-48" data-testid="select-month">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {Array.from({ length: 12 }, (_, i) => {
-                  const date = new Date();
-                  date.setMonth(date.getMonth() - i);
-                  const value = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
-                  const label = format(date, "MMMM yyyy");
-                  return (
-                    <SelectItem key={value} value={value}>
-                      {label}
-                    </SelectItem>
-                  );
-                })}
-              </SelectContent>
-            </Select>
+          <div className="flex items-center gap-4 flex-wrap">
+            <div className="flex items-center gap-4">
+              <Label htmlFor="month-select">{t("billing.selectMonth")}</Label>
+              <Select value={selectedMonth} onValueChange={setSelectedMonth}>
+                <SelectTrigger className="w-48" data-testid="select-month">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {Array.from({ length: 12 }, (_, i) => {
+                    const date = new Date();
+                    date.setMonth(date.getMonth() - i);
+                    const value = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
+                    const label = format(date, "MMMM yyyy");
+                    return (
+                      <SelectItem key={value} value={value}>
+                        {label}
+                      </SelectItem>
+                    );
+                  })}
+                </SelectContent>
+              </Select>
+            </div>
+            
+            <div className="flex items-center gap-2 flex-1 max-w-md">
+              <Label htmlFor="search-patient">{t("common.search")}:</Label>
+              <Input
+                id="search-patient"
+                type="text"
+                placeholder={t("billing.searchPlaceholder")}
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                className="flex-1"
+                data-testid="input-search-patient"
+              />
+            </div>
+            
             <div className="text-sm text-muted-foreground">
-              {t("billing.showing")} {records.length} {records.length === 1 ? t("billing.patient") : t("billing.patients")}
+              {t("billing.showing")} {records.filter(r => {
+                if (!searchTerm) return true;
+                const search = searchTerm.toLowerCase();
+                return r.patientId.toLowerCase().includes(search) ||
+                  r.patientFirstName?.toLowerCase().includes(search) ||
+                  r.patientLastName?.toLowerCase().includes(search);
+              }).length} {records.length === 1 ? t("billing.patient") : t("billing.patients")}
             </div>
           </div>
         </CardContent>
@@ -512,7 +535,13 @@ export default function BillingPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {records.map((record, index) => {
+                  {records.filter(record => {
+                    if (!searchTerm) return true;
+                    const search = searchTerm.toLowerCase();
+                    return record.patientId.toLowerCase().includes(search) ||
+                      record.patientFirstName?.toLowerCase().includes(search) ||
+                      record.patientLastName?.toLowerCase().includes(search);
+                  }).map((record, index) => {
                     const balance = parseFloat(record.balance || "0");
                     const hasBalance = balance > 0;
                     const copayValue = parseFloat(record.copay || "0");
