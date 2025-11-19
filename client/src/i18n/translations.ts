@@ -338,6 +338,91 @@ export const translations = {
       },
     },
     
+    // Billing
+    billing: {
+      title: "Billing - Cash Pay Patients",
+      subtitle: "Manage monthly patient billing and payments",
+      syncFromSnowflake: "Sync from Snowflake",
+      updateAllowances: "Update Allowances",
+      selectMonth: "Select Month:",
+      showing: "Showing",
+      patients: "patients",
+      patient: "patient",
+      noRecordsFound: "No billing records found for",
+      
+      // Table headers
+      table: {
+        date: "Date",
+        patient: "Patient",
+        insurance: "Insurance",
+        copay: "Copay",
+        deductible: "Deductible",
+        coinsurance: "Coinsurance",
+        allowance: "Allowance",
+        balance: "Balance",
+        status: "Status",
+        initials: "Initials",
+      },
+      
+      // Detail Modal
+      modal: {
+        title: "Billing Details",
+        patientInfo: "Patient Information",
+        appointment: "Appointment:",
+        provider: "Provider:",
+        insurance: "Insurance:",
+        type: "Type:",
+        claimNumber: "Claim #:",
+        
+        paymentAmounts: "Payment Amounts",
+        copay: "Copay",
+        deductible: "Deductible",
+        coinsurance: "Coinsurance",
+        totalDebt: "Total Debt:",
+        monthlyAllowance: "Monthly Allowance:",
+        balance: "Balance:",
+        
+        statusProcessing: "Status & Processing",
+        status: "Status",
+        claimStatus: "Claim Status",
+        yourInitials: "Your Initials (Required)",
+        initialsPlaceholder: "e.g., JD",
+        notes: "Notes (Optional)",
+        notesPlaceholder: "Add any notes about this transaction...",
+        
+        history: "History",
+        by: "By:",
+      },
+      
+      // Status values
+      statuses: {
+        pending: "Pending",
+        in_progress: "In Progress",
+        pending_to_billing: "Pending to Billing Process",
+        collected: "Collected",
+        completed: "Completed",
+      },
+      
+      // Claim status values
+      claimStatuses: {
+        no_claim: "No Claim",
+        with_claim: "With Claim",
+        submitted: "Submitted",
+        processed: "Processed",
+      },
+      
+      // Messages
+      messages: {
+        syncComplete: "Billing data synchronized successfully",
+        syncFailed: "Failed to sync billing data",
+        allowancesUpdated: "Monthly allowances updated successfully",
+        allowancesFailed: "Failed to update allowances",
+        recordUpdated: "Billing record updated successfully",
+        recordUpdateFailed: "Failed to update billing record",
+        initialsRequired: "Please enter your initials",
+      },
+    },
+    
     // Common
     common: {
       loading: "Loading...",
@@ -715,6 +800,91 @@ export const translations = {
         notScheduled: "Sin programar",
         notDispensed: "Sin dispensar",
         notPrepared: "Sin preparar",
+      },
+    },
+    
+    // Billing
+    billing: {
+      title: "Facturación - Pacientes Cash Pay",
+      subtitle: "Gestionar facturación mensual y pagos de pacientes",
+      syncFromSnowflake: "Sincronizar desde Snowflake",
+      updateAllowances: "Actualizar Asignaciones",
+      selectMonth: "Seleccionar Mes:",
+      showing: "Mostrando",
+      patients: "pacientes",
+      patient: "paciente",
+      noRecordsFound: "No se encontraron registros de facturación para",
+      
+      // Table headers
+      table: {
+        date: "Fecha",
+        patient: "Paciente",
+        insurance: "Seguro",
+        copay: "Copago",
+        deductible: "Deducible",
+        coinsurance: "Coaseguro",
+        allowance: "Asignación",
+        balance: "Balance",
+        status: "Estado",
+        initials: "Iniciales",
+      },
+      
+      // Detail Modal
+      modal: {
+        title: "Detalles de Facturación",
+        patientInfo: "Información del Paciente",
+        appointment: "Cita:",
+        provider: "Proveedor:",
+        insurance: "Seguro:",
+        type: "Tipo:",
+        claimNumber: "# de Reclamo:",
+        
+        paymentAmounts: "Montos de Pago",
+        copay: "Copago",
+        deductible: "Deducible",
+        coinsurance: "Coaseguro",
+        totalDebt: "Deuda Total:",
+        monthlyAllowance: "Asignación Mensual:",
+        balance: "Balance:",
+        
+        statusProcessing: "Estado y Procesamiento",
+        status: "Estado",
+        claimStatus: "Estado del Reclamo",
+        yourInitials: "Sus Iniciales (Requerido)",
+        initialsPlaceholder: "ej., JD",
+        notes: "Notas (Opcional)",
+        notesPlaceholder: "Agregue notas sobre esta transacción...",
+        
+        history: "Historial",
+        by: "Por:",
+      },
+      
+      // Status values
+      statuses: {
+        pending: "Pendiente",
+        in_progress: "En Progreso",
+        pending_to_billing: "Pendiente a Proceso de Facturación",
+        collected: "Cobrado",
+        completed: "Completado",
+      },
+      
+      // Claim status values
+      claimStatuses: {
+        no_claim: "Sin Reclamo",
+        with_claim: "Con Reclamo",
+        submitted: "Enviado",
+        processed: "Procesado",
+      },
+      
+      // Messages
+      messages: {
+        syncComplete: "Datos de facturación sincronizados exitosamente",
+        syncFailed: "Error al sincronizar datos de facturación",
+        allowancesUpdated: "Asignaciones mensuales actualizadas exitosamente",
+        allowancesFailed: "Error al actualizar asignaciones",
+        recordUpdated: "Registro de facturación actualizado exitosamente",
+        recordUpdateFailed: "Error al actualizar registro de facturación",
+        initialsRequired: "Por favor ingrese sus iniciales",
       },
     },
     
