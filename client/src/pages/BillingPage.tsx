@@ -233,10 +233,8 @@ function BillingDetailModal({ record, isOpen, onClose }: BillingDetailModalProps
                     </SelectTrigger>
                     <SelectContent>
                       <SelectItem value="pending">{t("billing.statuses.pending")}</SelectItem>
-                      <SelectItem value="in_progress">{t("billing.statuses.in_progress")}</SelectItem>
-                      <SelectItem value="pending_to_billing">{t("billing.statuses.pending_to_billing")}</SelectItem>
                       <SelectItem value="collected">{t("billing.statuses.collected")}</SelectItem>
-                      <SelectItem value="completed">{t("billing.statuses.completed")}</SelectItem>
+                      <SelectItem value="pending_to_billing_process">{t("billing.statuses.pending_to_billing")}</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
@@ -342,8 +340,8 @@ export default function BillingPage() {
   const { toast } = useToast();
   const t = useT();
   const [selectedMonth, setSelectedMonth] = useState(() => {
-    // Default to October 2025 where we have data
-    return "2025-10";
+    // Default to September 2025 where we have billing data
+    return "2025-09";
   });
   const [selectedRecord, setSelectedRecord] = useState<CashPay | null>(null);
   const [detailsOpen, setDetailsOpen] = useState(false);
