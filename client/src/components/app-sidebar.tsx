@@ -12,7 +12,8 @@ import {
   Shield,
   Calendar,
   BookOpen,
-  HeartHandshake
+  HeartHandshake,
+  DollarSign
 } from "lucide-react";
 import {
   Sidebar,
@@ -192,6 +193,22 @@ export function AppSidebar() {
                     <Link href="/care-manager">
                       <HeartHandshake className="h-4 w-4" />
                       <span>Care Manager</span>
+                    </Link>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              )}
+              
+              {/* Visible to Front Desk, Manager, and Admin: Billing */}
+              {user && (user.role === 'front_desk' || user.role === 'manager' || user.role === 'admin') && (
+                <SidebarMenuItem>
+                  <SidebarMenuButton 
+                    asChild 
+                    className={location === "/billing" ? "bg-sidebar-accent" : ""}
+                    data-testid="nav-billing"
+                  >
+                    <Link href="/billing">
+                      <DollarSign className="h-4 w-4" />
+                      <span>Billing</span>
                     </Link>
                   </SidebarMenuButton>
                 </SidebarMenuItem>
