@@ -24,6 +24,7 @@ import { useToast } from "@/hooks/use-toast";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { Loader2, RefreshCw, DollarSign, Calendar } from "lucide-react";
 import { format } from "date-fns";
+import { useT } from "@/i18n/I18nContext";
 import type { CashPay, CashPayHistory } from "@/../../shared/schema";
 
 interface BillingDetailModalProps {
@@ -34,6 +35,7 @@ interface BillingDetailModalProps {
 
 function BillingDetailModal({ record, isOpen, onClose }: BillingDetailModalProps) {
   const { toast } = useToast();
+  const t = useT();
   const [copay, setCopay] = useState("");
   const [deductible, setDeductible] = useState("");
   const [coinsurance, setCoinsurance] = useState("");
@@ -68,15 +70,15 @@ function BillingDetailModal({ record, isOpen, onClose }: BillingDetailModalProps
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/billing/cash-pay"] });
       toast({
-        title: "Success",
-        description: "Billing record updated successfully",
+        title: t("common.success"),
+        description: t("billing.messages.recordUpdated"),
       });
       onClose();
     },
     onError: (error: Error) => {
       toast({
-        title: "Error",
-        description: error.message || "Failed to update billing record",
+        title: t("common.error"),
+        description: error.message || t("billing.messages.recordUpdateFailed"),
         variant: "destructive",
       });
     },
@@ -85,8 +87,8 @@ function BillingDetailModal({ record, isOpen, onClose }: BillingDetailModalProps
   const handleSubmit = () => {
     if (!initials.trim()) {
       toast({
-        title: "Required Field",
-        description: "Please enter your initials",
+        title: t("common.error"),
+        description: t("billing.messages.initialsRequired"),
         variant: "destructive",
       });
       return;
@@ -117,7 +119,7 @@ function BillingDetailModal({ record, isOpen, onClose }: BillingDetailModalProps
       <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>
-            Billing Details - {record.patientFirstName} {record.patientLastName}
+            {t("billing.modal.title")} - {record.patientFirstName} {record.patientLastName}
           </DialogTitle>
         </DialogHeader>
 
@@ -125,25 +127,25 @@ function BillingDetailModal({ record, isOpen, onClose }: BillingDetailModalProps
           {/* Patient Info */}
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">Patient Information</CardTitle>
+              <CardTitle className="text-base">{t("billing.modal.patientInfo")}</CardTitle>
             </CardHeader>
             <CardContent className="grid grid-cols-2 gap-4 text-sm">
               <div>
-                <span className="text-muted-foreground">Appointment:</span>{" "}
+                <span className="text-muted-foreground">{t("billing.modal.appointment")}</span>{" "}
                 {format(new Date(record.appointmentDate), "MMM dd, yyyy")}
               </div>
               <div>
-                <span className="text-muted-foreground">Provider:</span> {record.provider}
+                <span className="text-muted-foreground">{t("billing.modal.provider")}</span> {record.provider}
               </div>
               <div>
-                <span className="text-muted-foreground">Insurance:</span> {record.insurance}
+                <span className="text-muted-foreground">{t("billing.modal.insurance")}</span> {record.insurance}
               </div>
               <div>
-                <span className="text-muted-foreground">Type:</span> {record.appointmentType}
+                <span className="text-muted-foreground">{t("billing.modal.type")}</span> {record.appointmentType}
               </div>
               {record.claimNumber && (
                 <div>
-                  <span className="text-muted-foreground">Claim #:</span> {record.claimNumber}
+                  <span className="text-muted-foreground">{t("billing.modal.claimNumber")}</span> {record.claimNumber}
                 </div>
               )}
             </CardContent>
@@ -152,12 +154,12 @@ function BillingDetailModal({ record, isOpen, onClose }: BillingDetailModalProps
           {/* Payment Entry */}
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">Payment Amounts</CardTitle>
+              <CardTitle className="text-base">{t("billing.modal.paymentAmounts")}</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="grid grid-cols-3 gap-4">
                 <div>
-                  <Label htmlFor="copay">Copay</Label>
+                  <Label htmlFor="copay">{t("billing.modal.copay")}</Label>
                   <Input
                     id="copay"
                     type="number"
@@ -169,7 +171,7 @@ function BillingDetailModal({ record, isOpen, onClose }: BillingDetailModalProps
                   />
                 </div>
                 <div>
-                  <Label htmlFor="deductible">Deductible</Label>
+                  <Label htmlFor="deductible">{t("billing.modal.deductible")}</Label>
                   <Input
                     id="deductible"
                     type="number"
@@ -181,7 +183,7 @@ function BillingDetailModal({ record, isOpen, onClose }: BillingDetailModalProps
                   />
                 </div>
                 <div>
-                  <Label htmlFor="coinsurance">Coinsurance</Label>
+                  <Label htmlFor="coinsurance">{t("billing.modal.coinsurance")}</Label>
                   <Input
                     id="coinsurance"
                     type="number"
@@ -197,17 +199,17 @@ function BillingDetailModal({ record, isOpen, onClose }: BillingDetailModalProps
               {/* Balance Summary */}
               <div className="border-t pt-4 space-y-2">
                 <div className="flex justify-between text-sm">
-                  <span className="text-muted-foreground">Total Debt:</span>
+                  <span className="text-muted-foreground">{t("billing.modal.totalDebt")}</span>
                   <span className="font-medium">${totalDebt.toFixed(2)}</span>
                 </div>
                 <div className="flex justify-between text-sm">
-                  <span className="text-muted-foreground">Monthly Allowance:</span>
+                  <span className="text-muted-foreground">{t("billing.modal.monthlyAllowance")}</span>
                   <span className="font-medium text-green-600">
                     -${allowance.toFixed(2)}
                   </span>
                 </div>
                 <div className="flex justify-between text-base font-bold border-t pt-2">
-                  <span>Balance:</span>
+                  <span>{t("billing.modal.balance")}</span>
                   <span className={balance > 0 ? "text-red-600" : "text-green-600"}>
                     ${balance.toFixed(2)}
                   </span>
@@ -219,46 +221,46 @@ function BillingDetailModal({ record, isOpen, onClose }: BillingDetailModalProps
           {/* Status and Processing */}
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">Status & Processing</CardTitle>
+              <CardTitle className="text-base">{t("billing.modal.statusProcessing")}</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <Label htmlFor="status">Status</Label>
+                  <Label htmlFor="status">{t("billing.modal.status")}</Label>
                   <Select value={status} onValueChange={setStatus}>
                     <SelectTrigger data-testid="select-status">
-                      <SelectValue placeholder="Select status" />
+                      <SelectValue placeholder={t("billing.modal.status")} />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="pending">Pending</SelectItem>
-                      <SelectItem value="in_progress">In Progress</SelectItem>
-                      <SelectItem value="pending_to_billing">Pending to Billing Process</SelectItem>
-                      <SelectItem value="collected">Collected</SelectItem>
-                      <SelectItem value="completed">Completed</SelectItem>
+                      <SelectItem value="pending">{t("billing.statuses.pending")}</SelectItem>
+                      <SelectItem value="in_progress">{t("billing.statuses.in_progress")}</SelectItem>
+                      <SelectItem value="pending_to_billing">{t("billing.statuses.pending_to_billing")}</SelectItem>
+                      <SelectItem value="collected">{t("billing.statuses.collected")}</SelectItem>
+                      <SelectItem value="completed">{t("billing.statuses.completed")}</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
                 <div>
-                  <Label htmlFor="claimStatus">Claim Status</Label>
+                  <Label htmlFor="claimStatus">{t("billing.modal.claimStatus")}</Label>
                   <Select value={claimStatus} onValueChange={setClaimStatus}>
                     <SelectTrigger data-testid="select-claim-status">
-                      <SelectValue placeholder="Select claim status" />
+                      <SelectValue placeholder={t("billing.modal.claimStatus")} />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="no_claim">No Claim</SelectItem>
-                      <SelectItem value="with_claim">With Claim</SelectItem>
-                      <SelectItem value="submitted">Submitted</SelectItem>
-                      <SelectItem value="processed">Processed</SelectItem>
+                      <SelectItem value="no_claim">{t("billing.claimStatuses.no_claim")}</SelectItem>
+                      <SelectItem value="with_claim">{t("billing.claimStatuses.with_claim")}</SelectItem>
+                      <SelectItem value="submitted">{t("billing.claimStatuses.submitted")}</SelectItem>
+                      <SelectItem value="processed">{t("billing.claimStatuses.processed")}</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
               </div>
 
               <div>
-                <Label htmlFor="initials">Your Initials (Required)</Label>
+                <Label htmlFor="initials">{t("billing.modal.yourInitials")}</Label>
                 <Input
                   id="initials"
-                  placeholder="e.g., JD"
+                  placeholder={t("billing.modal.initialsPlaceholder")}
                   value={initials}
                   onChange={(e) => setInitials(e.target.value.toUpperCase())}
                   maxLength={4}
@@ -267,10 +269,10 @@ function BillingDetailModal({ record, isOpen, onClose }: BillingDetailModalProps
               </div>
 
               <div>
-                <Label htmlFor="note">Notes (Optional)</Label>
+                <Label htmlFor="note">{t("billing.modal.notes")}</Label>
                 <Textarea
                   id="note"
-                  placeholder="Add any notes about this transaction..."
+                  placeholder={t("billing.modal.notesPlaceholder")}
                   value={note}
                   onChange={(e) => setNote(e.target.value)}
                   rows={3}
@@ -284,7 +286,7 @@ function BillingDetailModal({ record, isOpen, onClose }: BillingDetailModalProps
           {history.length > 0 && (
             <Card>
               <CardHeader>
-                <CardTitle className="text-base">History</CardTitle>
+                <CardTitle className="text-base">{t("billing.modal.history")}</CardTitle>
               </CardHeader>
               <CardContent>
                 <div className="space-y-2 max-h-48 overflow-y-auto">
@@ -308,7 +310,7 @@ function BillingDetailModal({ record, isOpen, onClose }: BillingDetailModalProps
                         </p>
                       )}
                       <p className="text-xs text-muted-foreground">
-                        By: {entry.userName || "Unknown"} ({entry.initials})
+                        {t("billing.modal.by")} {entry.userName || "Unknown"} ({entry.initials})
                       </p>
                     </div>
                   ))}
@@ -320,7 +322,7 @@ function BillingDetailModal({ record, isOpen, onClose }: BillingDetailModalProps
 
         <DialogFooter>
           <Button variant="outline" onClick={onClose} disabled={updateMutation.isPending}>
-            Cancel
+            {t("common.cancel")}
           </Button>
           <Button
             onClick={handleSubmit}
@@ -328,7 +330,7 @@ function BillingDetailModal({ record, isOpen, onClose }: BillingDetailModalProps
             data-testid="button-save-billing"
           >
             {updateMutation.isPending && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
-            Save Changes
+            {t("common.save")}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -338,6 +340,7 @@ function BillingDetailModal({ record, isOpen, onClose }: BillingDetailModalProps
 
 export default function BillingPage() {
   const { toast } = useToast();
+  const t = useT();
   const [selectedMonth, setSelectedMonth] = useState(() => {
     const now = new Date();
     return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
@@ -356,14 +359,14 @@ export default function BillingPage() {
     onSuccess: (data: any) => {
       queryClient.invalidateQueries({ queryKey: ["/api/billing/cash-pay"] });
       toast({
-        title: "Sync Complete",
-        description: data.message || "Billing data synchronized successfully",
+        title: t("common.success"),
+        description: data.message || t("billing.messages.syncComplete"),
       });
     },
     onError: (error: Error) => {
       toast({
-        title: "Sync Failed",
-        description: error.message || "Failed to sync billing data",
+        title: t("common.error"),
+        description: error.message || t("billing.messages.syncFailed"),
         variant: "destructive",
       });
     },
@@ -376,14 +379,14 @@ export default function BillingPage() {
     onSuccess: (data: any) => {
       queryClient.invalidateQueries({ queryKey: ["/api/billing/cash-pay"] });
       toast({
-        title: "Allowances Updated",
-        description: data.message || "Monthly allowances updated successfully",
+        title: t("common.success"),
+        description: data.message || t("billing.messages.allowancesUpdated"),
       });
     },
     onError: (error: Error) => {
       toast({
-        title: "Update Failed",
-        description: error.message || "Failed to update allowances",
+        title: t("common.error"),
+        description: error.message || t("billing.messages.allowancesFailed"),
         variant: "destructive",
       });
     },
@@ -411,8 +414,8 @@ export default function BillingPage() {
     <div className="container mx-auto p-6 space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-3xl font-bold">Billing - Cash Pay Patients</h1>
-          <p className="text-muted-foreground">Manage monthly patient billing and payments</p>
+          <h1 className="text-3xl font-bold">{t("billing.title")}</h1>
+          <p className="text-muted-foreground">{t("billing.subtitle")}</p>
         </div>
         <div className="flex gap-2">
           <Button
@@ -425,7 +428,7 @@ export default function BillingPage() {
               <Loader2 className="w-4 h-4 mr-2 animate-spin" />
             )}
             <DollarSign className="w-4 h-4 mr-2" />
-            Update Allowances
+            {t("billing.updateAllowances")}
           </Button>
           <Button
             onClick={() => syncMutation.mutate()}
@@ -434,7 +437,7 @@ export default function BillingPage() {
           >
             {syncMutation.isPending && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
             <RefreshCw className="w-4 h-4 mr-2" />
-            Sync from Snowflake
+            {t("billing.syncFromSnowflake")}
           </Button>
         </div>
       </div>
@@ -443,7 +446,7 @@ export default function BillingPage() {
       <Card>
         <CardContent className="pt-6">
           <div className="flex items-center gap-4">
-            <Label htmlFor="month-select">Select Month:</Label>
+            <Label htmlFor="month-select">{t("billing.selectMonth")}</Label>
             <Select value={selectedMonth} onValueChange={setSelectedMonth}>
               <SelectTrigger className="w-48" data-testid="select-month">
                 <SelectValue />
@@ -463,7 +466,7 @@ export default function BillingPage() {
               </SelectContent>
             </Select>
             <div className="text-sm text-muted-foreground">
-              Showing {records.length} patient{records.length !== 1 ? "s" : ""}
+              {t("billing.showing")} {records.length} {records.length === 1 ? t("billing.patient") : t("billing.patients")}
             </div>
           </div>
         </CardContent>
@@ -477,7 +480,7 @@ export default function BillingPage() {
       ) : records.length === 0 ? (
         <Card>
           <CardContent className="py-12 text-center text-muted-foreground">
-            No billing records found for {format(new Date(selectedMonth + "-01"), "MMMM yyyy")}
+            {t("billing.noRecordsFound")} {format(new Date(selectedMonth + "-01"), "MMMM yyyy")}
           </CardContent>
         </Card>
       ) : (
@@ -487,16 +490,16 @@ export default function BillingPage() {
               <table className="w-full">
                 <thead className="border-b bg-muted/50">
                   <tr>
-                    <th className="text-left p-4 font-medium">Date</th>
-                    <th className="text-left p-4 font-medium">Patient</th>
-                    <th className="text-left p-4 font-medium">Insurance</th>
-                    <th className="text-right p-4 font-medium">Copay</th>
-                    <th className="text-right p-4 font-medium">Deductible</th>
-                    <th className="text-right p-4 font-medium">Coinsurance</th>
-                    <th className="text-right p-4 font-medium">Allowance</th>
-                    <th className="text-right p-4 font-medium">Balance</th>
-                    <th className="text-center p-4 font-medium">Status</th>
-                    <th className="text-center p-4 font-medium">Initials</th>
+                    <th className="text-left p-4 font-medium">{t("billing.table.date")}</th>
+                    <th className="text-left p-4 font-medium">{t("billing.table.patient")}</th>
+                    <th className="text-left p-4 font-medium">{t("billing.table.insurance")}</th>
+                    <th className="text-right p-4 font-medium">{t("billing.table.copay")}</th>
+                    <th className="text-right p-4 font-medium">{t("billing.table.deductible")}</th>
+                    <th className="text-right p-4 font-medium">{t("billing.table.coinsurance")}</th>
+                    <th className="text-right p-4 font-medium">{t("billing.table.allowance")}</th>
+                    <th className="text-right p-4 font-medium">{t("billing.table.balance")}</th>
+                    <th className="text-center p-4 font-medium">{t("billing.table.status")}</th>
+                    <th className="text-center p-4 font-medium">{t("billing.table.initials")}</th>
                   </tr>
                 </thead>
                 <tbody>
