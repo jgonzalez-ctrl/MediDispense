@@ -2289,6 +2289,224 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // ==================== Billing Module Routes ====================
+  
+  // Get all cash-pay records (accessible by Front Desk, Manager, Admin)
+  app.get("/api/billing/cash-pay", requireAuth, async (req, res) => {
+    try {
+      const user = req.user;
+      if (!user || (user.role !== USER_ROLE.FRONT_DESK && user.role !== USER_ROLE.ADMIN && user.role !== USER_ROLE.MANAGER)) {
+        return res.status(403).json({ error: "Forbidden: Insufficient permissions" });
+      }
+      
+      const monthYear = req.query.monthYear as string | undefined;
+      const records = await storage.getCashPayRecords(monthYear);
+      res.json(records);
+    } catch (error) {
+      console.error("Error fetching cash-pay records:", error);
+      res.status(500).json({ error: "Failed to fetch cash-pay records" });
+    }
+  });
+
+  // Get a specific cash-pay record
+  app.get("/api/billing/cash-pay/:id", requireAuth, async (req, res) => {
+    try {
+      const user = req.user;
+      if (!user || (user.role !== USER_ROLE.FRONT_DESK && user.role !== USER_ROLE.ADMIN && user.role !== USER_ROLE.MANAGER)) {
+        return res.status(403).json({ error: "Forbidden: Insufficient permissions" });
+      }
+      
+      const record = await storage.getCashPayRecord(req.params.id);
+      if (!record) {
+        return res.status(404).json({ error: "Record not found" });
+      }
+      res.json(record);
+    } catch (error) {
+      console.error("Error fetching cash-pay record:", error);
+      res.status(500).json({ error: "Failed to fetch cash-pay record" });
+    }
+  });
+
+  // Update a cash-pay record
+  app.put("/api/billing/cash-pay/:id", requireAuth, async (req, res) => {
+    try {
+      const user = req.user;
+      if (!user || (user.role !== USER_ROLE.FRONT_DESK && user.role !== USER_ROLE.ADMIN && user.role !== USER_ROLE.MANAGER)) {
+        return res.status(403).json({ error: "Forbidden: Insufficient permissions" });
+      }
+      
+      const { copay, deductible, coinsurance, initials, status, claimStatus, note } = req.body;
+      
+      // Get current record for history tracking
+      const currentRecord = await storage.getCashPayRecord(req.params.id);
+      if (!currentRecord) {
+        return res.status(404).json({ error: "Record not found" });
+      }
+      
+      // Calculate new totals and balance
+      const newCopay = copay !== undefined ? copay : currentRecord.copay;
+      const newDeductible = deductible !== undefined ? deductible : currentRecord.deductible;
+      const newCoinsurance = coinsurance !== undefined ? coinsurance : currentRecord.coinsurance;
+      
+      const totalDebt = parseFloat(newCopay || '0') + 
+                       parseFloat(newDeductible || '0') + 
+                       parseFloat(newCoinsurance || '0');
+      const currentAllowance = parseFloat(currentRecord.allowance || '0');
+      const newBalance = totalDebt - currentAllowance;
+      
+      // Update the record
+      const updates: Partial<InsertCashPay> = {
+        copay: newCopay,
+        deductible: newDeductible,
+        coinsurance: newCoinsurance,
+        balance: newBalance.toString(),
+        initials,
+        status,
+        claimStatus,
+      };
+      
+      const updatedRecord = await storage.updateCashPayRecord(req.params.id, updates, user.id);
+      
+      // Create history entry for each changed field
+      if (note) {
+        await storage.createCashPayHistoryEntry({
+          cashPayId: req.params.id,
+          action: 'note_added',
+          initials,
+          processedBy: user.id,
+          userName: user.fullName || user.username,
+          note,
+        });
+      }
+      
+      // Track payment changes
+      if (copay !== undefined && copay !== currentRecord.copay) {
+        await storage.createCashPayHistoryEntry({
+          cashPayId: req.params.id,
+          action: 'payment_added',
+          fieldName: 'copay',
+          oldValue: currentRecord.copay || '0',
+          newValue: copay,
+          initials,
+          processedBy: user.id,
+          userName: user.fullName || user.username,
+        });
+      }
+      
+      if (deductible !== undefined && deductible !== currentRecord.deductible) {
+        await storage.createCashPayHistoryEntry({
+          cashPayId: req.params.id,
+          action: 'payment_added',
+          fieldName: 'deductible',
+          oldValue: currentRecord.deductible || '0',
+          newValue: deductible,
+          initials,
+          processedBy: user.id,
+          userName: user.fullName || user.username,
+        });
+      }
+      
+      if (coinsurance !== undefined && coinsurance !== currentRecord.coinsurance) {
+        await storage.createCashPayHistoryEntry({
+          cashPayId: req.params.id,
+          action: 'payment_added',
+          fieldName: 'coinsurance',
+          oldValue: currentRecord.coinsurance || '0',
+          newValue: coinsurance,
+          initials,
+          processedBy: user.id,
+          userName: user.fullName || user.username,
+        });
+      }
+      
+      // Track status changes
+      if (status !== undefined && status !== currentRecord.status) {
+        await storage.createCashPayHistoryEntry({
+          cashPayId: req.params.id,
+          action: 'status_changed',
+          fieldName: 'status',
+          oldValue: currentRecord.status || '',
+          newValue: status,
+          initials,
+          processedBy: user.id,
+          userName: user.fullName || user.username,
+        });
+      }
+      
+      res.json(updatedRecord);
+    } catch (error) {
+      console.error("Error updating cash-pay record:", error);
+      res.status(500).json({ error: "Failed to update cash-pay record" });
+    }
+  });
+
+  // Get history for a cash-pay record
+  app.get("/api/billing/cash-pay/:id/history", requireAuth, async (req, res) => {
+    try {
+      const user = req.user;
+      if (!user || (user.role !== USER_ROLE.FRONT_DESK && user.role !== USER_ROLE.ADMIN && user.role !== USER_ROLE.MANAGER)) {
+        return res.status(403).json({ error: "Forbidden: Insufficient permissions" });
+      }
+      
+      const history = await storage.getCashPayHistory(req.params.id);
+      res.json(history);
+    } catch (error) {
+      console.error("Error fetching cash-pay history:", error);
+      res.status(500).json({ error: "Failed to fetch cash-pay history" });
+    }
+  });
+
+  // Sync billing data from Snowflake
+  app.post("/api/billing/cash-pay/sync", requireAuth, async (req, res) => {
+    try {
+      const user = req.user;
+      if (!user || (user.role !== USER_ROLE.FRONT_DESK && user.role !== USER_ROLE.ADMIN && user.role !== USER_ROLE.MANAGER)) {
+        return res.status(403).json({ error: "Forbidden: Insufficient permissions" });
+      }
+      
+      console.log(`Billing cash-pay sync initiated by user ${user.username} (${user.role})`);
+      
+      const result = await storage.syncBillingCashPayData();
+      
+      res.json({
+        success: true,
+        ...result,
+        message: `Synced ${result.recordsProcessed} records (${result.newRecordsCreated} new, ${result.existingRecordsUpdated} updated)`
+      });
+    } catch (error) {
+      console.error("Error syncing billing cash-pay data:", error);
+      res.status(500).json({ 
+        success: false,
+        error: error instanceof Error ? error.message : "Failed to sync billing data"
+      });
+    }
+  });
+
+  // Update monthly allowances
+  app.post("/api/billing/cash-pay/allowances/:monthYear", requireAuth, async (req, res) => {
+    try {
+      const user = req.user;
+      if (!user || (user.role !== USER_ROLE.FRONT_DESK && user.role !== USER_ROLE.ADMIN && user.role !== USER_ROLE.MANAGER)) {
+        return res.status(403).json({ error: "Forbidden: Insufficient permissions" });
+      }
+      
+      const { monthYear } = req.params;
+      const result = await storage.updateMonthlyAllowances(monthYear);
+      
+      res.json({
+        success: true,
+        ...result,
+        message: `Updated allowances for ${result.recordsUpdated} records`
+      });
+    } catch (error) {
+      console.error("Error updating monthly allowances:", error);
+      res.status(500).json({ 
+        success: false,
+        error: error instanceof Error ? error.message : "Failed to update allowances"
+      });
+    }
+  });
+
   const httpServer = createServer(app);
 
   return httpServer;
