@@ -12,6 +12,7 @@ import {
   insertInjectionScheduleSchema,
   insertInjectionNotificationSchema,
   insertCareManagerActionSchema,
+  insertCashPaySchema,
   USER_ROLE,
   type UserRole,
   type User
@@ -2355,7 +2356,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const newBalance = totalDebt - currentAllowance;
       
       // Update the record
-      const updates: Partial<InsertCashPay> = {
+      const updates: Partial<z.infer<typeof insertCashPaySchema>> = {
         copay: newCopay,
         deductible: newDeductible,
         coinsurance: newCoinsurance,
