@@ -1,0 +1,235 @@
+WITH appt AS (
+  SELECT
+    a.APPOINTMENTID,
+    a.PATIENTID,
+    a.APPOINTMENTTYPEID,
+    a.SCHEDULINGPROVIDER,
+    a.SCHEDULINGPROVIDERID,
+    a.APPOINTMENTDATE,
+    a.APPOINTMENTSTARTTIME,
+    a.STARTCHECKINDATETIME
+  FROM APPOINTMENT a
+  WHERE a.SCHEDULINGPROVIDER IN (
+      'efoster24','wnunez1','~LAB','Luz_Acosta','ORTIZ_R','~NURSE_VISITS','Jean_Torres_Davila'
+    )
+    -- SOLO SEPTIEMBRE Y OCTUBRE DEL AÑO ACTUAL
+    AND a.APPOINTMENTDATE >= DATE_FROM_PARTS(YEAR(CURRENT_DATE), 9, 1)
+    AND a.APPOINTMENTDATE <  DATE_FROM_PARTS(YEAR(CURRENT_DATE), 11, 1)
+),
+
+ins_ranked AS (
+  SELECT
+    pi.patientid,
+    pi.insurancepackageid,
+    pi.issuedate,
+    pi.expirationdate,
+    ROW_NUMBER() OVER (
+      PARTITION BY pi.patientid
+      ORDER BY COALESCE(pi.eligibilityservicedate, TO_DATE('1900-01-01')) DESC,
+               pi.insurancepackageid
+    ) AS rn
+  FROM PATIENTINSURANCE pi
+  WHERE pi.cancellationdate IS NULL
+    AND pi.insurancepackageid <> '-100'
+),
+
+ins_named AS (
+  SELECT
+    ir.patientid,
+    ir.rn,
+    ip.NAME AS insurance_name,
+    ir.issuedate,
+    ir.expirationdate
+  FROM ins_ranked ir
+  LEFT JOIN INSURANCEPACKAGE ip
+    ON ip.insurancepackageid = ir.insurancepackageid
+),
+
+/* PRÓXIMA VISITA (solo 1 por paciente) */
+future_appts AS (
+  SELECT *
+  FROM (
+    SELECT
+      ap.PATIENTID,
+      DATE(ap.APPOINTMENTDATE) AS next_visit_date,
+      ap.SCHEDULINGPROVIDER     AS next_visit_provider,
+      atp.APPOINTMENTTYPENAME   AS next_visit_type,
+      ROW_NUMBER() OVER (
+        PARTITION BY ap.PATIENTID
+        ORDER BY ap.APPOINTMENTDATE, ap.APPOINTMENTSTARTTIME
+      ) AS rn
+    FROM appt ap
+    LEFT JOIN APPOINTMENTTYPE atp
+      ON atp.APPOINTMENTTYPEID = ap.APPOINTMENTTYPEID
+    WHERE DATE(ap.APPOINTMENTDATE) >= CURRENT_DATE()
+  )
+  WHERE rn = 1
+),
+
+/* ÚLTIMA VISITA (solo 1 por paciente) */
+past_appts AS (
+  SELECT *
+  FROM (
+    SELECT
+      ap.PATIENTID,
+      DATE(ap.APPOINTMENTDATE) AS last_visit_date,
+      ap.SCHEDULINGPROVIDER    AS last_visit_provider,
+      atp.APPOINTMENTTYPENAME  AS last_visit_type,
+      ROW_NUMBER() OVER (
+        PARTITION BY ap.PATIENTID
+        ORDER BY ap.APPOINTMENTDATE DESC, ap.APPOINTMENTSTARTTIME DESC
+      ) AS rn
+    FROM appt ap
+    LEFT JOIN APPOINTMENTTYPE atp
+      ON atp.APPOINTMENTTYPEID = ap.APPOINTMENTTYPEID
+    WHERE DATE(ap.APPOINTMENTDATE) < CURRENT_DATE()
+  )
+  WHERE rn = 1
+),
+
+patients AS (
+  SELECT
+    p.patientid AS id,
+    p.lastname,
+    p.firstname,
+    p.dob,
+    p.sex,
+    p.address,
+    p.mobilephone,
+    p.email
+  FROM PATIENT p
+),
+
+/* CLASIFICACIÓN DIAGNÓSTICO: B20 / PrEP (Z206) / OTHER */
+patient_diag AS (
+  SELECT
+    p.patientid,
+    CASE
+      WHEN MAX(CASE WHEN y.diagnosiscode = 'B20'  THEN 1 ELSE 0 END) = 1 THEN 'B20'
+      WHEN MAX(CASE WHEN y.diagnosiscode = 'Z206' THEN 1 ELSE 0 END) = 1 THEN 'PrEP'
+      ELSE 'OTHER'
+    END AS diagnosis_type
+  FROM PATIENT p
+  JOIN CLINICALENCOUNTER x
+    ON p.patientid = x.patientid
+  JOIN PATIENTPROBLEM y
+    ON x.chartid = y.chartid
+  WHERE 
+      y.status = 'CHRONIC'
+      AND y.deactivatedby IS NULL
+      AND x.specialty != 'Care Management'
+  GROUP BY
+    p.patientid
+),
+
+/* ÚLTIMO MEDICAMENTO RELEVANTE POR PACIENTE EN LOS ÚLTIMOS 6 MESES */
+meds AS (
+  SELECT
+    pm.patientid,
+    pm.createdby                  AS created_by,
+    pm.prescriber                 AS prescriber,
+    pm.medicationname             AS medication_name,
+    pm.administeredexpirationdate AS administered_expiration_date,
+    pm.createddatetime            AS created_datetime,
+    ROW_NUMBER() OVER (
+      PARTITION BY pm.patientid
+      ORDER BY pm.createddatetime DESC
+    ) AS rn
+  FROM patientmedication pm
+  WHERE (
+      pm.medicationname ILIKE '%Apretude%' OR
+      pm.medicationname ILIKE '%Cabenuva%' OR
+      pm.medicationname ILIKE '%Yeztugo%'  OR
+      pm.medicationname ILIKE '%Sunlenca%'
+    )
+    AND pm.createddatetime >= DATEADD(month, -6, CURRENT_TIMESTAMP())
+),
+
+meds_one AS (
+  SELECT *
+  FROM meds
+  WHERE rn = 1
+),
+
+/* ÚLTIMO CHART ALERT POR PACIENTE */
+patient_chartalert AS (
+  SELECT
+    patientid,
+    note,
+    createddatetime
+  FROM (
+    SELECT
+      p.patientid,
+      ca.note,
+      ca.createddatetime,
+      ROW_NUMBER() OVER (
+        PARTITION BY p.patientid
+        ORDER BY ca.createddatetime DESC
+      ) AS rn
+    FROM PATIENT p
+    JOIN CLINICALENCOUNTER ce
+      ON ce.patientid = p.patientid
+    JOIN CHARTALERT ca
+      ON ca.chartid = ce.chartid
+  )
+  WHERE rn = 1
+),
+
+/* SOLO TRANSFEROUT POR CLAIM */
+claim_transfers AS (
+  SELECT 
+    t.chargefromdate,
+    t.transactionreason,
+    t.transactiontype,
+    t.amount,
+    t.payments,
+    t.transfers,
+    c.claimid,
+    c.patientid,
+    c.claimservicedate,
+    c.claimschedulingproviderid,
+    p.schedulingname AS provider_name
+  FROM claim c
+  JOIN transaction t 
+    ON c.claimid = t.claimid
+  LEFT JOIN provider p
+    ON c.claimschedulingproviderid = p.providerid
+  WHERE t.transactiontype = 'TRANSFEROUT'
+    AND c.claimservicedate >= DATE_TRUNC('month', DATE_FROM_PARTS(YEAR(CURRENT_DATE), 5, 1))
+    AND c.claimservicedate <= CURRENT_DATE
+)
+
+/* RESULTADO FINAL: 1 FILA POR TRANSFEROUT, CON FECHA DE APPOINTMENT */
+SELECT
+  pa.last_visit_date              AS "DATE",            -- APPOINTMENTDATE (última visita Sep/Oct)
+  ct.patientid                    AS "PATIENT ID",
+  pa.last_visit_type              AS "APPT TYPE",
+  ct.provider_name                AS "PROVIDER",
+  in1.insurance_name              AS "INSURANCE",
+  NULL                            AS "COPAY",
+  NULL                            AS "DEDUCTIBLE",
+  NULL                            AS "COINSURANCE",
+  NULL                            AS "ALLOWANCE",
+  NULL                            AS "BALANCE",
+  NULL                            AS "INITIALS",
+  pca.note                        AS "NOTES",
+  NULL                            AS "STATUS",
+  ct.claimid                      AS "Fee Schedule Claim #",
+  NULL                            AS "STATUS CLAIM",
+  ct.amount                       AS "Amount",
+  ct.transactiontype              AS "Type",
+  ct.transactionreason            AS "Type duplicated",
+  ct.amount                       AS "Amount duplicated"
+FROM claim_transfers ct
+LEFT JOIN past_appts pa
+  ON pa.PATIENTID = ct.patientid
+LEFT JOIN ins_named in1
+  ON in1.patientid = ct.patientid
+ AND in1.rn = 1
+LEFT JOIN patient_chartalert pca
+  ON pca.patientid = ct.patientid
+WHERE
+  pa.last_visit_date IS NOT NULL   -- solo mostrar citas (appointments) de Sep/Oct
+ORDER BY
+  pa.last_visit_date DESC,
+  ct.patientid;
