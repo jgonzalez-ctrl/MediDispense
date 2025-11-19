@@ -406,7 +406,7 @@ export const translations = {
         pending: "Pending",
         in_progress: "In Progress",
         pending_to_billing: "Pending to Billing Process",
-        collected: "Collected",
+        collected: "Received",
         completed: "Completed",
       },
       
@@ -878,7 +878,7 @@ export const translations = {
         pending: "Pendiente",
         in_progress: "En Progreso",
         pending_to_billing: "Pendiente a Proceso de Facturación",
-        collected: "Cobrado",
+        collected: "Recibido",
         completed: "Completado",
       },
       
