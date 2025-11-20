@@ -10,10 +10,18 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
-import { UserPlus, Key, Edit, Settings as SettingsIcon, Shield, RefreshCw } from "lucide-react";
+import { UserPlus, Key, Edit, Settings as SettingsIcon, Shield, RefreshCw, CheckCircle2, XCircle, Loader2, Circle } from "lucide-react";
 import type { User } from "@shared/schema";
 import { useAuth } from "@/hooks/useAuth";
 import { hasCapability } from "@/lib/capabilities";
+
+type SyncStatus = 'pending' | 'running' | 'success' | 'error';
+
+interface SyncProgress {
+  name: string;
+  status: SyncStatus;
+  message?: string;
+}
 
 export default function Settings() {
   const { toast } = useToast();
@@ -22,6 +30,13 @@ export default function Settings() {
   const [editDialogOpen, setEditDialogOpen] = useState(false);
   const [passwordDialogOpen, setPasswordDialogOpen] = useState(false);
   const [selectedUser, setSelectedUser] = useState<User | null>(null);
+  const [syncProgressOpen, setSyncProgressOpen] = useState(false);
+  const [syncProgress, setSyncProgress] = useState<SyncProgress[]>([
+    { name: 'External Orders', status: 'pending' },
+    { name: 'B20 Diagnosis', status: 'pending' },
+    { name: 'Care Manager Patients', status: 'pending' },
+    { name: 'Billing Cash Pay', status: 'pending' },
+  ]);
   
   // Check if user has permission to manage users
   const canManageUsers = currentUser && (currentUser.role === 'admin' || currentUser.role === 'manager');
@@ -221,63 +236,120 @@ export default function Settings() {
     },
   });
 
-  // Sync ALL data from Snowflake
-  const syncAllMutation = useMutation({
-    mutationFn: async () => {
-      const res = await apiRequest('POST', '/api/sync/all', {});
+  // Handle sync all data with progress tracking
+  const handleSyncAll = async () => {
+    // Reset and open progress dialog
+    setSyncProgress([
+      { name: 'External Orders', status: 'pending' },
+      { name: 'B20 Diagnosis', status: 'pending' },
+      { name: 'Care Manager Patients', status: 'pending' },
+      { name: 'Billing Cash Pay', status: 'pending' },
+    ]);
+    setSyncProgressOpen(true);
+
+    const results: any[] = [];
+    let hasErrors = false;
+
+    // 1. Sync External Orders
+    try {
+      setSyncProgress(prev => prev.map((item, idx) => 
+        idx === 0 ? { ...item, status: 'running' } : item
+      ));
+      
+      const res = await apiRequest('POST', '/api/sync/external', {});
+      const data = await res.json();
+      results.push({ name: 'External Orders', data });
+      
+      setSyncProgress(prev => prev.map((item, idx) => 
+        idx === 0 ? { ...item, status: 'success', message: `${data.newOrdersCreated} new orders` } : item
+      ));
+    } catch (error: any) {
+      hasErrors = true;
+      setSyncProgress(prev => prev.map((item, idx) => 
+        idx === 0 ? { ...item, status: 'error', message: error.message } : item
+      ));
+    }
+
+    // 2. Sync B20 Diagnosis
+    try {
+      setSyncProgress(prev => prev.map((item, idx) => 
+        idx === 1 ? { ...item, status: 'running' } : item
+      ));
+      
+      const res = await apiRequest('POST', '/api/sync/b20-diagnosis', {});
+      const data = await res.json();
+      results.push({ name: 'B20 Diagnosis', data });
+      
+      setSyncProgress(prev => prev.map((item, idx) => 
+        idx === 1 ? { ...item, status: 'success', message: `${data.ordersUpdated} orders updated` } : item
+      ));
+    } catch (error: any) {
+      hasErrors = true;
+      setSyncProgress(prev => prev.map((item, idx) => 
+        idx === 1 ? { ...item, status: 'error', message: error.message } : item
+      ));
+    }
+
+    // 3. Sync Care Manager Patients
+    try {
+      setSyncProgress(prev => prev.map((item, idx) => 
+        idx === 2 ? { ...item, status: 'running' } : item
+      ));
+      
+      const res = await apiRequest('POST', '/api/care-manager/sync', {});
       const data = await res.json();
       
-      if (!data.success && data.errors && data.errors.length > 0) {
-        // Partial success - some syncs failed
-        return data;
-      }
-      
       if (!data.success) {
-        throw new Error(data.error || data.message || 'Sync failed');
+        throw new Error(data.error || 'Sync failed');
       }
       
-      return data;
-    },
-    onSuccess: (data) => {
-      const successParts: string[] = [];
+      results.push({ name: 'Care Manager Patients', data });
       
-      if (data.externalOrders) {
-        successParts.push(`Orders: ${data.externalOrders.newOrdersCreated} new`);
-      }
-      if (data.b20Diagnosis) {
-        successParts.push(`B20: ${data.b20Diagnosis.ordersUpdated} updated`);
-      }
-      if (data.careManagerPatients) {
-        successParts.push(`Patients: ${data.careManagerPatients.patientsUpdated} updated`);
-      }
-      if (data.cashPayRecords) {
-        successParts.push(`Billing: ${data.cashPayRecords.recordsUpdated} updated`);
-      }
+      setSyncProgress(prev => prev.map((item, idx) => 
+        idx === 2 ? { ...item, status: 'success', message: `${data.patientsUpdated} patients updated` } : item
+      ));
+    } catch (error: any) {
+      hasErrors = true;
+      setSyncProgress(prev => prev.map((item, idx) => 
+        idx === 2 ? { ...item, status: 'error', message: error.message } : item
+      ));
+    }
 
-      const hasErrors = data.errors && data.errors.length > 0;
+    // 4. Sync Billing Cash Pay
+    try {
+      setSyncProgress(prev => prev.map((item, idx) => 
+        idx === 3 ? { ...item, status: 'running' } : item
+      ));
       
-      toast({
-        title: hasErrors ? "Sync Completed with Errors" : "All Data Synchronized",
-        description: hasErrors 
-          ? `${successParts.join(' | ')}. Errors: ${data.errors.join('; ')}`
-          : successParts.join(' | '),
-        variant: hasErrors ? "destructive" : "default",
-      });
+      const res = await apiRequest('POST', '/api/billing/cash-pay/sync', {});
+      const data = await res.json();
+      results.push({ name: 'Billing Cash Pay', data });
       
-      // Invalidate all relevant queries
-      queryClient.invalidateQueries({ queryKey: ['/api/orders'] });
-      queryClient.invalidateQueries({ queryKey: ['care-manager-patients'] });
-      queryClient.invalidateQueries({ queryKey: ['care-manager-sync-state'] });
-      queryClient.invalidateQueries({ queryKey: ['/api/billing/cash-pay'] });
-    },
-    onError: (error: any) => {
-      toast({
-        title: "Error",
-        description: error.message || "Failed to sync all data",
-        variant: "destructive",
-      });
-    },
-  });
+      setSyncProgress(prev => prev.map((item, idx) => 
+        idx === 3 ? { ...item, status: 'success', message: `${data.recordsUpdated || 0} records updated` } : item
+      ));
+    } catch (error: any) {
+      hasErrors = true;
+      setSyncProgress(prev => prev.map((item, idx) => 
+        idx === 3 ? { ...item, status: 'error', message: error.message } : item
+      ));
+    }
+
+    // Invalidate all relevant queries
+    queryClient.invalidateQueries({ queryKey: ['/api/orders'] });
+    queryClient.invalidateQueries({ queryKey: ['care-manager-patients'] });
+    queryClient.invalidateQueries({ queryKey: ['care-manager-sync-state'] });
+    queryClient.invalidateQueries({ queryKey: ['/api/billing/cash-pay'] });
+
+    // Show summary toast
+    toast({
+      title: hasErrors ? "Sync Completed with Errors" : "All Data Synchronized",
+      description: hasErrors 
+        ? "Check the sync progress dialog for details"
+        : "All Snowflake data has been synchronized successfully",
+      variant: hasErrors ? "destructive" : "default",
+    });
+  };
 
   const handleCreateUser = (e: React.FormEvent) => {
     e.preventDefault();
@@ -489,11 +561,11 @@ export default function Settings() {
               </p>
             </div>
             <Button 
-              onClick={() => syncAllMutation.mutate()}
-              disabled={syncAllMutation.isPending}
+              onClick={handleSyncAll}
+              disabled={syncProgressOpen}
               data-testid="button-sync-all"
             >
-              {syncAllMutation.isPending ? "Syncing All..." : "Sync All Data"}
+              {syncProgressOpen ? "Syncing All..." : "Sync All Data"}
             </Button>
           </div>
           
@@ -805,6 +877,51 @@ export default function Settings() {
               </Button>
             </DialogFooter>
           </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Sync Progress Dialog */}
+      <Dialog open={syncProgressOpen} onOpenChange={setSyncProgressOpen}>
+        <DialogContent data-testid="dialog-sync-progress">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <RefreshCw className="h-5 w-5" />
+              Synchronizing All Data from Snowflake
+            </DialogTitle>
+            <DialogDescription>
+              Progress of each synchronization operation
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3 py-4">
+            {syncProgress.map((item, idx) => (
+              <div key={idx} className="flex items-center gap-3 p-3 border rounded-lg" data-testid={`sync-progress-item-${idx}`}>
+                <div className="flex-shrink-0">
+                  {item.status === 'pending' && <Circle className="h-5 w-5 text-muted-foreground" />}
+                  {item.status === 'running' && <Loader2 className="h-5 w-5 animate-spin text-primary" />}
+                  {item.status === 'success' && <CheckCircle2 className="h-5 w-5 text-green-600" />}
+                  {item.status === 'error' && <XCircle className="h-5 w-5 text-destructive" />}
+                </div>
+                <div className="flex-1">
+                  <div className="font-medium">{item.name}</div>
+                  {item.message && (
+                    <div className={`text-sm ${item.status === 'error' ? 'text-destructive' : 'text-muted-foreground'}`}>
+                      {item.message}
+                    </div>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => setSyncProgressOpen(false)}
+              disabled={syncProgress.some(item => item.status === 'running')}
+              data-testid="button-close-sync-progress"
+            >
+              {syncProgress.some(item => item.status === 'running') ? "Syncing..." : "Close"}
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </div>
