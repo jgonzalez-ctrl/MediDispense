@@ -2837,8 +2837,15 @@ export class DatabaseStorage implements IStorage {
       let existingRecordsUpdated = 0;
 
       for (const record of billingData) {
-        const monthYear = `${record.appointmentDate.getFullYear()}-${String(record.appointmentDate.getMonth() + 1).padStart(2, '0')}`;
-        
+        // Skip records with excluded providers or insurance
+        if (
+          record.provider === '~LAB' || 
+          record.provider === '~NURSE_VISITS' ||
+          record.insurance === 'BLISS CARES PROGRAM'
+        ) {
+          continue; // Skip this record
+        }
+
         // Check if record already exists (by patientId + appointmentDate)
         const existing = await db
           .select()
@@ -2851,38 +2858,14 @@ export class DatabaseStorage implements IStorage {
           )
           .limit(1);
 
-        if (existing.length === 0) {
-          // Create new record
-          await db.insert(cashPay).values({
-            appointmentDate: record.appointmentDate,
-            patientId: record.patientId,
-            patientFirstName: record.firstName,
-            patientLastName: record.lastName,
-            appointmentType: record.appointmentType,
-            provider: record.provider,
-            insurance: record.insurance,
-            notes: record.notes,
-            claimNumber: record.claimNumber,
-            amount: record.amount?.toString(),
-            transactionType: record.transactionType,
-            typeDuplicated: record.typeDuplicated,
-            amountDuplicated: record.amountDuplicated?.toString(),
-            monthYear,
-            snowflakeSyncedAt: new Date(),
-          });
-          newRecordsCreated++;
-        } else {
-          // Update existing record with Snowflake data (preserve local edits)
+        // ONLY update existing records, do NOT create new ones
+        if (existing.length > 0) {
+          // Update ONLY claim-related fields from Snowflake
           await db
             .update(cashPay)
             .set({
-              appointmentType: record.appointmentType,
-              provider: record.provider,
-              insurance: record.insurance,
-              notes: record.notes,
               claimNumber: record.claimNumber,
               amount: record.amount?.toString(),
-              transactionType: record.transactionType,
               typeDuplicated: record.typeDuplicated,
               amountDuplicated: record.amountDuplicated?.toString(),
               snowflakeSyncedAt: new Date(),
@@ -2891,6 +2874,7 @@ export class DatabaseStorage implements IStorage {
             .where(eq(cashPay.id, existing[0].id));
           existingRecordsUpdated++;
         }
+        // If record doesn't exist, we skip it (no new records created)
       }
 
       return {

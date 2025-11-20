@@ -21,6 +21,7 @@ The client-side manages server state with React Query and local state with React
 - **Care Manager Patient Sync**: Manual and scheduled synchronization of BLISSCARE PROGRAM patient data from Snowflake, including visit history, diagnosis, and demographics.
 - **Care Manager Dashboard Filtering**: Displays only BLISS CARES PROGRAM patients with at least one medication order with an assigned NDC code. Includes insurance expiration indicators (red for expired, yellow for expiring within 30 days). Last Administered data is cached locally to optimize dashboard load times.
 - **Care Manager Action Tracking** (November 17, 2025): Dashboard now displays which patients have been worked and by whom. Two new columns show: (1) "Trabajado Por" - username of the last Care Manager who created an action for that patient, (2) "Última Acción" - timestamp and type of the last action (call made, email sent, etc.). Patient details modal includes complete action history with all comments, action types, and timestamps. Backend query performs LEFT JOIN with care_manager_actions and users tables to efficiently retrieve last action per patient.
+- **Billing Module - BLISS CARES Copay** (November 20, 2025): Monthly cash-pay patient management with $150 non-cumulative monthly allowance tracking. Features Clover payment integration for processing collections and refunds, payment type categorization (copay/deductible/coinsurance), balance calculations, claim status workflow management with notes and initials tracking, and full bilingual support (EN/ES). Snowflake synchronization updates existing records only with claim data (claim #, payment type, amount) without creating new patient records. Excludes providers ~LAB and ~NURSE_VISITS, and insurance BLISS CARES PROGRAM from sync operations.
 - **Dispensing Workflow**: Requires NDC assignment before dispensing to ensure data integrity.
 - **Role-Based Dashboard Filtering**: Tailors displayed orders based on user roles (e.g., Front Desk, Nurse) for optimized workflow.
 - **PWA and Mobile Responsiveness**: Offers offline capabilities and adaptive layouts, including a card-based dashboard for smaller screens.
@@ -38,6 +39,10 @@ The system utilizes a component-based frontend and a layered backend architectur
 ### External Data Sources
 - **Snowflake**: Enterprise data warehouse
 - **snowflake-sdk**: Official Node.js connector for Snowflake
+
+### Payment Processing
+- **Clover**: Payment processing API for cash/check collections and refunds
+- Manual payment recording without card processing for billing module
 
 ### Frontend Libraries
 - **React Query (@tanstack/react-query)**: Server state management

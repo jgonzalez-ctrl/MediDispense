@@ -341,7 +341,7 @@ WITH appt AS (
       ) AS rn
     FROM APPOINTMENT a
     WHERE a.SCHEDULINGPROVIDER IN (
-        'efoster24','wnunez1','~LAB','Luz_Acosta','ORTIZ_R','~NURSE_VISITS','Jean_Torres_Davila'
+        'efoster24','wnunez1','Luz_Acosta','ORTIZ_R','Jean_Torres_Davila'
       )
       AND a.APPOINTMENTDATE >= DATEADD('MONTH', -12, CURRENT_DATE)
       AND a.APPOINTMENTDATE <= CURRENT_DATE
@@ -466,6 +466,7 @@ LEFT JOIN patient_chartalert pca
 LEFT JOIN transfers_by_appt ta
   ON ta.patientid        = ap.PATIENTID
  AND ta.claimservicedate = DATE(ap.APPOINTMENTDATE)
+WHERE in1.insurance_name != 'BLISS CARES PROGRAM' OR in1.insurance_name IS NULL
 ORDER BY
   ap.APPOINTMENTDATE DESC,
   ap.PATIENTID
