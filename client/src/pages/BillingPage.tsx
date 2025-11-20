@@ -738,9 +738,9 @@ export default function BillingPage() {
                           </span>
                         </td>
                         <td className={`px-2 py-1.5 border-r border-border ${
-                          record.claimNumber ? "font-medium" : "text-muted-foreground"
+                          record.claimNumber && !isNaN(Number(record.claimNumber)) ? "font-medium" : "text-muted-foreground"
                         }`}>
-                          {record.claimNumber || "-"}
+                          {record.claimNumber && !isNaN(Number(record.claimNumber)) ? record.claimNumber : "-"}
                         </td>
                         <td className={`px-2 py-1.5 border-r border-border ${
                           record.typeDuplicated && ['COPAY', 'DEDUCTIBLE', 'COINSURANCE'].includes(record.typeDuplicated.toUpperCase()) 
