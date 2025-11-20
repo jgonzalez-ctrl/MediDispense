@@ -823,6 +823,7 @@ export default function BillingPage() {
                       {t("billing.table.coinsurance")}
                       {getSortIcon("coinsurance")}
                     </th>
+                    <th className="text-right px-2 py-2 font-semibold border-r border-border uppercase">{t("billing.table.received")}</th>
                     <th className="text-right px-2 py-2 font-semibold border-r border-border uppercase">{t("billing.table.allowance")}</th>
                     <th 
                       className="text-right px-2 py-2 font-semibold border-r border-border uppercase cursor-pointer hover:bg-muted/80"
@@ -831,6 +832,7 @@ export default function BillingPage() {
                       {t("billing.table.balance")}
                       {getSortIcon("balance")}
                     </th>
+                    <th className="text-right px-2 py-2 font-semibold border-r border-border uppercase">{t("billing.table.patientDue")}</th>
                     <th 
                       className="text-center px-2 py-2 font-semibold border-r border-border uppercase cursor-pointer hover:bg-muted/80"
                       onClick={() => handleSort("status")}
@@ -839,9 +841,9 @@ export default function BillingPage() {
                       {getSortIcon("status")}
                     </th>
                     <th className="text-left px-2 py-2 font-semibold border-r border-border uppercase">{t("billing.table.claimNumber")}</th>
-                    <th className="text-left px-2 py-2 font-semibold border-r border-border uppercase">{t("billing.table.paymentType")}</th>
-                    <th className="text-right px-2 py-2 font-semibold border-r border-border uppercase">{t("billing.table.amount")}</th>
-                    <th className="text-center px-2 py-2 font-semibold uppercase">Flags</th>
+                    <th className="text-left px-2 py-2 font-semibold border-r border-border uppercase">{t("billing.table.eobReceived")}</th>
+                    <th className="text-right px-2 py-2 font-semibold border-r border-border uppercase">{t("billing.table.eobBalance")}</th>
+                    <th className="text-center px-2 py-2 font-semibold uppercase">{t("billing.table.flags")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -910,6 +912,9 @@ export default function BillingPage() {
                         }`}>
                           ${coinsuranceValue.toFixed(2)}
                         </td>
+                        <td className="px-2 py-1.5 text-right border-r border-border bg-blue-100 dark:bg-blue-900/30 font-semibold">
+                          ${(copayValue + deductibleValue + coinsuranceValue).toFixed(2)}
+                        </td>
                         <td className="px-2 py-1.5 text-right border-r border-border text-green-600 dark:text-green-400">
                           ${parseFloat(record.allowance || "0").toFixed(2)}
                         </td>
@@ -917,6 +922,15 @@ export default function BillingPage() {
                           <span className={balance < 0 ? "text-red-600 dark:text-red-400" : "text-green-600 dark:text-green-400"}>
                             ${balance.toFixed(2)}
                           </span>
+                        </td>
+                        <td className="px-2 py-1.5 text-right border-r border-border">
+                          {balance < 0 ? (
+                            <span className="font-semibold text-red-600 dark:text-red-400">
+                              ${Math.abs(balance).toFixed(2)}
+                            </span>
+                          ) : (
+                            <span className="text-muted-foreground">-</span>
+                          )}
                         </td>
                         <td className="px-2 py-1.5 text-center border-r border-border">
                           <span className="text-xs font-medium uppercase">
@@ -928,14 +942,27 @@ export default function BillingPage() {
                         }`}>
                           {record.claimNumber && !isNaN(Number(record.claimNumber)) ? record.claimNumber : "-"}
                         </td>
-                        <td className={`px-2 py-1.5 border-r border-border ${
+                        <td className={`px-2 py-1.5 border-r border-border text-xs ${
                           record.typeDuplicated && record.typeDuplicated.trim() !== '' && record.typeDuplicated !== '#N/A'
                             ? "font-medium" 
                             : "text-muted-foreground"
                         }`}>
-                          {record.typeDuplicated && record.typeDuplicated.trim() !== '' && record.typeDuplicated !== '#N/A'
-                            ? record.typeDuplicated
-                            : "-"}
+                          {(() => {
+                            const type = record.typeDuplicated && record.typeDuplicated.trim() !== '' && record.typeDuplicated !== '#N/A'
+                              ? record.typeDuplicated
+                              : null;
+                            const amount = record.amount && parseFloat(record.amount) !== 0
+                              ? parseFloat(record.amount)
+                              : null;
+                            
+                            if (type && amount !== null) {
+                              return `${type}: $${amount.toFixed(2)}`;
+                            } else if (type) {
+                              return type;
+                            } else {
+                              return "-";
+                            }
+                          })()}
                         </td>
                         <td className={`px-2 py-1.5 text-right border-r border-border ${
                           record.amount && parseFloat(record.amount) > 0 
