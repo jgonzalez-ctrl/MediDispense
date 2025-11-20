@@ -2431,6 +2431,50 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       await storage.setSelectedClaim(req.params.id, req.params.claimId);
       
+      // Verify the record was updated with the selected claim's data
+      const updatedRecord = await storage.getCashPayRecord(req.params.id);
+      if (!updatedRecord) {
+        return res.status(404).json({ error: "Record not found after claim selection" });
+      }
+      
+      // Get the selected claim to verify all fields were updated correctly
+      const selectedClaim = await storage.getCashPayClaimsByRecordId(req.params.id)
+        .then(claims => claims.find(c => c.isSelected));
+      
+      if (!selectedClaim) {
+        console.error(`No selected claim found for record ${req.params.id}`);
+        return res.status(500).json({ error: "Selected claim not found after update" });
+      }
+      
+      // Verify the claimNumber matches the selected claim
+      if (updatedRecord.claimNumber !== selectedClaim.claimId) {
+        console.error(`Claim selection mismatch: expected ${selectedClaim.claimId}, got ${updatedRecord.claimNumber}`);
+        return res.status(409).json({ 
+          error: "Claim selection failed - claimNumber mismatch",
+          expected: selectedClaim.claimId,
+          actual: updatedRecord.claimNumber
+        });
+      }
+      
+      // Verify financial fields match the selected claim
+      if (updatedRecord.amount !== selectedClaim.eobBalance) {
+        console.error(`Amount mismatch: expected ${selectedClaim.eobBalance}, got ${updatedRecord.amount}`);
+        return res.status(409).json({ 
+          error: "Claim selection failed - amount mismatch",
+          expected: selectedClaim.eobBalance,
+          actual: updatedRecord.amount
+        });
+      }
+      
+      if (updatedRecord.paymentTotal !== selectedClaim.paymentTotal) {
+        console.error(`PaymentTotal mismatch: expected ${selectedClaim.paymentTotal}, got ${updatedRecord.paymentTotal}`);
+        return res.status(409).json({ 
+          error: "Claim selection failed - paymentTotal mismatch",
+          expected: selectedClaim.paymentTotal,
+          actual: updatedRecord.paymentTotal
+        });
+      }
+      
       // Recalculate flags after claim selection change
       await recalculateCashPayFlags(req.params.id, user.id);
       
