@@ -51,7 +51,6 @@ async function importBillingData() {
     columns: (header) => {
       // Rename duplicate columns to unique names
       return header.map((col: string, index: number) => {
-        if (index === 17) return 'PaymentType'; // Column 18 (0-indexed)
         if (col === 'STATUS' && index === 14) return 'STATUS2';
         if (col === 'INITIALS' && index === 15) return 'INITIALS2';
         return col || `Column${index}`;
