@@ -115,12 +115,12 @@ async function importBillingData() {
         amount = Math.abs(parseFloat(amountDuplicated)).toFixed(2);
       }
 
-      // Calculate balance
+      // Calculate balance (crédito restante = allowance - gastos)
       const totalDebt = 
         parseFloat(copay || '0') + 
         parseFloat(deductible || '0') + 
         parseFloat(coinsurance || '0');
-      const balance = (totalDebt - parseFloat(allowance)).toFixed(2);
+      const balance = (parseFloat(allowance) - totalDebt).toFixed(2);
 
       // Get appointment details from CSV
       const appointmentType = row['APPT TYPE']?.trim() || null;

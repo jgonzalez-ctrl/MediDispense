@@ -197,7 +197,7 @@ function BillingDetailModal({ record, isOpen, onClose }: BillingDetailModalProps
     parseFloat(deductible || "0") +
     parseFloat(coinsurance || "0");
   const allowance = parseFloat(record.allowance || "0");
-  const balance = totalDebt - allowance;
+  const balance = allowance - totalDebt;
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
@@ -858,7 +858,7 @@ export default function BillingPage() {
                           ${parseFloat(record.allowance || "0").toFixed(2)}
                         </td>
                         <td className="px-2 py-1.5 text-right border-r border-border font-semibold">
-                          <span className={hasBalance ? "text-red-600 dark:text-red-400" : "text-green-600 dark:text-green-400"}>
+                          <span className={balance < 0 ? "text-red-600 dark:text-red-400" : "text-green-600 dark:text-green-400"}>
                             ${balance.toFixed(2)}
                           </span>
                         </td>
