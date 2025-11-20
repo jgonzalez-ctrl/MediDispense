@@ -405,9 +405,9 @@ transfers_by_appt AS (
   SELECT
     c.patientid,
     c.claimservicedate,
-    MIN(c.claimid) AS claimid_representative,
-    MAX(CASE WHEN t.amount >= 0 THEN t.amount END) AS amount_positive,
-    MIN(CASE WHEN t.amount <  0 THEN t.amount END) AS amount_negative,
+    c.claimid AS claimid_representative,
+    SUM(CASE WHEN t.amount >= 0 THEN t.amount ELSE 0 END) AS amount_positive,
+    SUM(CASE WHEN t.amount <  0 THEN t.amount ELSE 0 END) AS amount_negative,
     MAX(CASE WHEN t.amount >= 0 THEN t.transactiontype   END) AS type_positive,
     MAX(CASE WHEN t.amount >= 0 THEN t.transactionreason END) AS reason_positive,
     MAX(CASE WHEN t.amount <  0 THEN t.transactiontype   END) AS type_negative,
@@ -417,6 +417,7 @@ transfers_by_appt AS (
     ON t.claimid = c.claimid
   WHERE t.transactiontype = 'TRANSFEROUT'
   GROUP BY
+    c.claimid,
     c.patientid,
     c.claimservicedate
 )
