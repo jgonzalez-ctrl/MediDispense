@@ -645,16 +645,13 @@ export default function BillingPage() {
                   <tr>
                     <th className="text-left px-2 py-2 font-semibold border-r border-border uppercase">{t("billing.table.date")}</th>
                     <th className="text-left px-2 py-2 font-semibold border-r border-border uppercase">{t("billing.table.patientId")}</th>
-                    <th className="text-left px-2 py-2 font-semibold border-r border-border uppercase">{t("billing.table.apptType")}</th>
-                    <th className="text-left px-2 py-2 font-semibold border-r border-border uppercase">{t("billing.table.provider")}</th>
+                    <th className="text-left px-2 py-2 font-semibold border-r border-border uppercase">APPT / PROVIDER</th>
                     <th className="text-left px-2 py-2 font-semibold border-r border-border uppercase">{t("billing.table.insurance")}</th>
                     <th className="text-right px-2 py-2 font-semibold border-r border-border uppercase">{t("billing.table.copay")}</th>
                     <th className="text-right px-2 py-2 font-semibold border-r border-border uppercase">{t("billing.table.deductible")}</th>
                     <th className="text-right px-2 py-2 font-semibold border-r border-border uppercase">{t("billing.table.coinsurance")}</th>
                     <th className="text-right px-2 py-2 font-semibold border-r border-border uppercase">{t("billing.table.allowance")}</th>
                     <th className="text-right px-2 py-2 font-semibold border-r border-border uppercase">{t("billing.table.balance")}</th>
-                    <th className="text-center px-2 py-2 font-semibold border-r border-border uppercase">{t("billing.table.initials")}</th>
-                    <th className="text-left px-2 py-2 font-semibold border-r border-border uppercase">{t("billing.table.notes")}</th>
                     <th className="text-center px-2 py-2 font-semibold border-r border-border uppercase">{t("billing.table.status")}</th>
                     <th className="text-left px-2 py-2 font-semibold border-r border-border uppercase">{t("billing.table.claimNumber")}</th>
                     <th className="text-left px-2 py-2 font-semibold border-r border-border uppercase">{t("billing.table.paymentType")}</th>
@@ -691,10 +688,10 @@ export default function BillingPage() {
                           {record.patientId}
                         </td>
                         <td className="px-2 py-1.5 border-r border-border">
-                          {record.appointmentType || "-"}
-                        </td>
-                        <td className="px-2 py-1.5 border-r border-border">
-                          {record.provider || "-"}
+                          <div className="text-xs">
+                            <div className="font-medium">{record.appointmentType || "-"}</div>
+                            <div className="text-muted-foreground">{record.provider || "-"}</div>
+                          </div>
                         </td>
                         <td className="px-2 py-1.5 border-r border-border">
                           {record.insurance}
@@ -721,12 +718,6 @@ export default function BillingPage() {
                           <span className={hasBalance ? "text-red-600 dark:text-red-400" : "text-green-600 dark:text-green-400"}>
                             ${balance.toFixed(2)}
                           </span>
-                        </td>
-                        <td className="px-2 py-1.5 text-center border-r border-border font-semibold">
-                          {record.initials || "-"}
-                        </td>
-                        <td className="px-2 py-1.5 border-r border-border text-muted-foreground truncate max-w-[200px]">
-                          {record.notes || "-"}
                         </td>
                         <td className="px-2 py-1.5 text-center border-r border-border">
                           <span className="text-xs font-medium uppercase">
