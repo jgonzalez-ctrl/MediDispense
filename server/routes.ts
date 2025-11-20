@@ -2742,6 +2742,56 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Send notification for missing claim
+  app.post("/api/billing/cash-pay/:id/notify", requireAuth, async (req, res) => {
+    try {
+      const user = req.user;
+      if (!user || (user.role !== USER_ROLE.FRONT_DESK && user.role !== USER_ROLE.ADMIN && user.role !== USER_ROLE.MANAGER)) {
+        return res.status(403).json({ error: "Forbidden: Insufficient permissions" });
+      }
+
+      const { message } = req.body;
+      const record = await storage.getCashPayRecord(req.params.id);
+      
+      if (!record) {
+        return res.status(404).json({ error: "Cash pay record not found" });
+      }
+
+      // Create history entry for notification
+      await storage.createCashPayHistoryEntry({
+        cashPayId: req.params.id,
+        action: 'notification_sent',
+        fieldName: 'billing_notification',
+        newValue: 'Notification sent to billing department',
+        processedBy: user.id,
+        userName: user.fullName || user.username,
+        note: message || `Missing claim notification for patient ${record.patientFirstName} ${record.patientLastName}`,
+      });
+
+      await createAuditLog(
+        req,
+        'cash_pay_notification_sent',
+        'cash_pay',
+        req.params.id,
+        { message, patientName: `${record.patientFirstName} ${record.patientLastName}` }
+      );
+
+      // TODO: Integrate with email service (Resend/Twilio SendGrid) when credentials are provided
+      // For now, we just log the notification
+      console.log(`[BILLING NOTIFICATION] Record: ${req.params.id}, Patient: ${record.patientFirstName} ${record.patientLastName}, Message: ${message}`);
+
+      res.json({
+        success: true,
+        message: "Notification logged successfully. Email integration pending.",
+      });
+    } catch (error) {
+      console.error("Error sending notification:", error);
+      res.status(500).json({ 
+        error: error instanceof Error ? error.message : "Failed to send notification"
+      });
+    }
+  });
+
   const httpServer = createServer(app);
 
   return httpServer;
