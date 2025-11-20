@@ -406,12 +406,14 @@ transfers_by_appt AS (
     c.patientid,
     c.claimservicedate,
     MIN(c.claimid) AS claimid_representative,
-    MAX(CASE WHEN t.amount >= 0 THEN t.amount END) AS amount_positive,
-    MIN(CASE WHEN t.amount <  0 THEN t.amount END) AS amount_negative,
-    MAX(CASE WHEN t.amount >= 0 THEN t.transactiontype   END) AS type_positive,
-    MAX(CASE WHEN t.amount >= 0 THEN t.transactionreason END) AS reason_positive,
-    MAX(CASE WHEN t.amount <  0 THEN t.transactiontype   END) AS type_negative,
-    MAX(CASE WHEN t.amount <  0 THEN t.transactionreason END) AS reason_negative
+    MAX(CASE WHEN t.amount >= 0 AND t.transactiontype = 'TRANSFEROUT' THEN t.amount END) AS amount_positive,
+    MIN(CASE WHEN t.amount <  0 AND t.transactiontype = 'TRANSFEROUT' THEN t.amount END) AS amount_negative,
+    MAX(CASE WHEN t.amount >= 0 AND t.transactiontype = 'TRANSFEROUT' THEN t.transactiontype   END) AS type_positive,
+    MAX(CASE WHEN t.amount >= 0 AND t.transactiontype = 'TRANSFEROUT' THEN t.transactionreason END) AS reason_positive,
+    MAX(CASE WHEN t.amount <  0 AND t.transactiontype = 'TRANSFEROUT' THEN t.transactiontype   END) AS type_negative,
+    MAX(CASE WHEN t.amount <  0 AND t.transactiontype = 'TRANSFEROUT' THEN t.transactionreason END) AS reason_negative,
+    SUM(CASE WHEN t.transactiontype = 'PAYMENT' THEN t.amount ELSE 0 END) AS payment_total,
+    COUNT(CASE WHEN t.transactiontype = 'PAYMENT' THEN 1 END) AS payment_count
   FROM claim c
   JOIN transaction t
     ON t.claimid = c.claimid
@@ -456,6 +458,9 @@ SELECT
     THEN ta.amount_negative
     ELSE NULL
   END                                     AS "AMOUNT_DUPLICATED",
+
+  ta.payment_total                        AS "PAYMENT_TOTAL",
+  ta.payment_count                        AS "PAYMENT_COUNT",
 
   p.FIRSTNAME                             AS "FIRST_NAME",
   p.LASTNAME                              AS "LAST_NAME"
@@ -1326,6 +1331,8 @@ export class SnowflakeClient {
     transactionType: string | null;
     typeDuplicated: string | null;
     amountDuplicated: number | null;
+    paymentTotal: number | null;
+    paymentCount: number | null;
   }>> {
     try {
       console.log('Fetching billing cash-pay patient data from Snowflake');
@@ -1346,6 +1353,8 @@ export class SnowflakeClient {
         transactionType: row.TRANSACTION_TYPE ? String(row.TRANSACTION_TYPE) : null,
         typeDuplicated: row.TYPE_DUPLICATED ? String(row.TYPE_DUPLICATED) : null,
         amountDuplicated: row.AMOUNT_DUPLICATED ? Number(row.AMOUNT_DUPLICATED) : null,
+        paymentTotal: row.PAYMENT_TOTAL ? Number(row.PAYMENT_TOTAL) : null,
+        paymentCount: row.PAYMENT_COUNT ? Number(row.PAYMENT_COUNT) : null,
       }));
     } catch (error) {
       console.error('Error fetching billing cash-pay data:', error);

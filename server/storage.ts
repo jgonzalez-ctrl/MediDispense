@@ -2868,6 +2868,8 @@ export class DatabaseStorage implements IStorage {
               amount: record.amount?.toString(),
               typeDuplicated: record.typeDuplicated,
               amountDuplicated: record.amountDuplicated?.toString(),
+              paymentTotal: record.paymentTotal?.toString(),
+              paymentCount: record.paymentCount,
               snowflakeSyncedAt: new Date(),
               updatedAt: new Date(),
             })

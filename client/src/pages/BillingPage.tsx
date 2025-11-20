@@ -328,6 +328,27 @@ function BillingDetailModal({ record, isOpen, onClose }: BillingDetailModalProps
                   )}
                 </div>
               )}
+              {/* Payment Information */}
+              {record.paymentTotal && parseFloat(record.paymentTotal) !== 0 && (
+                <div className="border rounded-md p-4 bg-purple-50/50 dark:bg-purple-900/20 border-purple-200">
+                  <div className="text-sm font-medium mb-2 text-purple-700 dark:text-purple-300">{t("billing.modal.paymentInfo")}</div>
+                  <div className="grid grid-cols-2 gap-4 text-sm">
+                    <div className="space-y-1">
+                      <div className="text-muted-foreground">{t("billing.modal.totalPaid")}</div>
+                      <div className="text-lg font-semibold text-purple-700 dark:text-purple-300">
+                        ${parseFloat(record.paymentTotal).toFixed(2)}
+                      </div>
+                    </div>
+                    <div className="space-y-1">
+                      <div className="text-muted-foreground">{t("billing.modal.timesPaid")}</div>
+                      <div className="text-lg font-semibold text-purple-700 dark:text-purple-300">
+                        {record.paymentCount || 0}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+
               {record.missingClaim && (
                 <div className="border rounded-md p-4 bg-orange-50/50 border-orange-200">
                   <div className="flex items-center gap-2 text-orange-700">
@@ -843,6 +864,7 @@ export default function BillingPage() {
                     <th className="text-left px-2 py-2 font-semibold border-r border-border uppercase">{t("billing.table.claimNumber")}</th>
                     <th className="text-left px-2 py-2 font-semibold border-r border-border uppercase">{t("billing.table.eobReceived")}</th>
                     <th className="text-right px-2 py-2 font-semibold border-r border-border uppercase">{t("billing.table.eobBalance")}</th>
+                    <th className="text-right px-2 py-2 font-semibold border-r border-border uppercase">{t("billing.table.payment")}</th>
                     <th className="text-center px-2 py-2 font-semibold uppercase">{t("billing.table.flags")}</th>
                   </tr>
                 </thead>
@@ -973,6 +995,15 @@ export default function BillingPage() {
                         }`}>
                           {record.amount 
                             ? `$${parseFloat(record.amount).toFixed(2)}` 
+                            : "-"}
+                        </td>
+                        <td className={`px-2 py-1.5 text-right border-r border-border ${
+                          record.paymentTotal && parseFloat(record.paymentTotal) > 0
+                            ? "bg-purple-100 dark:bg-purple-900/30 font-semibold"
+                            : "text-muted-foreground"
+                        }`}>
+                          {record.paymentTotal && parseFloat(record.paymentTotal) !== 0
+                            ? `$${parseFloat(record.paymentTotal).toFixed(2)}`
                             : "-"}
                         </td>
                         <td className="px-2 py-1.5 text-center">

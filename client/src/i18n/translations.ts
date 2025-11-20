@@ -372,6 +372,7 @@ export const translations = {
         claimNumber: "Claim #",
         eobReceived: "EOB Received",
         eobBalance: "EOB Balance",
+        payment: "Payment",
         flags: "Flags",
       },
       
@@ -403,6 +404,11 @@ export const translations = {
         
         history: "History",
         by: "By:",
+        
+        // Payment breakdown
+        paymentInfo: "Payment Information",
+        totalPaid: "Total Paid",
+        timesPaid: "Times Paid",
       },
       
       // Status values
@@ -848,6 +854,7 @@ export const translations = {
         claimNumber: "# Reclamo",
         eobReceived: "EOB Recibido",
         eobBalance: "Balance EOB",
+        payment: "Pago",
         flags: "Alertas",
       },
       
@@ -879,6 +886,11 @@ export const translations = {
         
         history: "Historial",
         by: "Por:",
+        
+        // Payment breakdown
+        paymentInfo: "Información de Pagos",
+        totalPaid: "Total Pagado",
+        timesPaid: "Veces Pagado",
       },
       
       // Status values

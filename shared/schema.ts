@@ -560,6 +560,10 @@ export const cashPay = pgTable("cash_pay", {
   typeDuplicated: text("type_duplicated"), // Type duplicated (reason)
   amountDuplicated: decimal("amount_duplicated", { precision: 10, scale: 2 }),
   
+  // Payment details from Snowflake (PAYMENT transactions)
+  paymentTotal: decimal("payment_total", { precision: 10, scale: 2 }), // Sum of all PAYMENT amounts
+  paymentCount: integer("payment_count"), // Number of PAYMENT transactions
+  
   // Clover payment transaction details
   cloverChargeId: text("clover_charge_id"),
   cloverPaymentStatus: text("clover_payment_status"), // 'pending', 'succeeded', 'failed'
