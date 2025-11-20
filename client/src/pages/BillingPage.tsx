@@ -743,9 +743,13 @@ export default function BillingPage() {
                           {record.claimNumber || "-"}
                         </td>
                         <td className={`px-2 py-1.5 border-r border-border ${
-                          record.typeDuplicated ? "font-medium" : "text-muted-foreground"
+                          record.typeDuplicated && ['COPAY', 'DEDUCTIBLE', 'COINSURANCE'].includes(record.typeDuplicated.toUpperCase()) 
+                            ? "font-medium" 
+                            : "text-muted-foreground"
                         }`}>
-                          {record.typeDuplicated || "-"}
+                          {record.typeDuplicated && ['COPAY', 'DEDUCTIBLE', 'COINSURANCE'].includes(record.typeDuplicated.toUpperCase())
+                            ? record.typeDuplicated
+                            : "-"}
                         </td>
                         <td className={`px-2 py-1.5 text-right ${
                           record.amount && parseFloat(record.amount) > 0 
