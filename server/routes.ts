@@ -2508,6 +2508,143 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Process Clover payment for cash-pay record
+  app.post("/api/billing/cash-pay/:id/payment", requireAuth, async (req, res) => {
+    try {
+      const user = req.user;
+      if (!user || (user.role !== USER_ROLE.FRONT_DESK && user.role !== USER_ROLE.ADMIN && user.role !== USER_ROLE.MANAGER)) {
+        return res.status(403).json({ error: "Forbidden: Insufficient permissions" });
+      }
+
+      const { amount, paymentType = 'cash', description } = req.body;
+      
+      if (!amount || amount <= 0) {
+        return res.status(400).json({ error: "Invalid payment amount" });
+      }
+
+      const amountInCents = Math.round(parseFloat(amount) * 100);
+
+      const { cloverClient } = await import("./clover-client");
+      
+      // Create manual payment in Clover
+      const payment = await cloverClient.createManualPayment(
+        amountInCents,
+        paymentType,
+        description || `Cash pay payment for record ${req.params.id}`
+      );
+
+      // Update the cash pay record with Clover transaction details
+      const updatedRecord = await storage.updateCashPayRecord(req.params.id, {
+        cloverChargeId: payment.id,
+        cloverPaymentStatus: payment.status || 'succeeded',
+        status: 'collected',
+      }, user.id);
+
+      // Create history entry
+      await storage.createCashPayHistoryEntry({
+        cashPayId: req.params.id,
+        action: 'payment_processed',
+        fieldName: 'clover_payment',
+        newValue: payment.id,
+        processedBy: user.id,
+        userName: user.fullName || user.username,
+        note: `Payment of $${amount} processed via Clover (${paymentType})`,
+      });
+
+      await createAuditLog(
+        req,
+        'cash_pay_payment_processed',
+        'cash_pay',
+        req.params.id,
+        { amount, paymentType, cloverChargeId: payment.id }
+      );
+
+      res.json({
+        success: true,
+        payment,
+        record: updatedRecord,
+      });
+    } catch (error) {
+      console.error("Error processing Clover payment:", error);
+      res.status(500).json({ 
+        error: error instanceof Error ? error.message : "Failed to process payment"
+      });
+    }
+  });
+
+  // Process Clover refund for cash-pay record
+  app.post("/api/billing/cash-pay/:id/refund", requireAuth, async (req, res) => {
+    try {
+      const user = req.user;
+      if (!user || (user.role !== USER_ROLE.FRONT_DESK && user.role !== USER_ROLE.ADMIN && user.role !== USER_ROLE.MANAGER)) {
+        return res.status(403).json({ error: "Forbidden: Insufficient permissions" });
+      }
+
+      const { amount, reason } = req.body;
+      
+      if (!amount || amount <= 0) {
+        return res.status(400).json({ error: "Invalid refund amount" });
+      }
+
+      // Get the current record to find the Clover charge ID
+      const currentRecord = await storage.getCashPayRecord(req.params.id);
+      if (!currentRecord) {
+        return res.status(404).json({ error: "Cash pay record not found" });
+      }
+
+      if (!currentRecord.cloverChargeId) {
+        return res.status(400).json({ error: "No Clover payment found for this record" });
+      }
+
+      const amountInCents = Math.round(parseFloat(amount) * 100);
+
+      const { cloverClient } = await import("./clover-client");
+      
+      // Create refund in Clover
+      const refund = await cloverClient.createRefund(currentRecord.cloverChargeId, {
+        amount: amountInCents,
+        reason: reason || `Refund for cash pay record ${req.params.id}`,
+      });
+
+      // Update the cash pay record with refund details
+      const updatedRecord = await storage.updateCashPayRecord(req.params.id, {
+        cloverRefundId: refund.id,
+        cloverRefundAmount: amount,
+        cloverRefundedAt: new Date(),
+      }, user.id);
+
+      // Create history entry
+      await storage.createCashPayHistoryEntry({
+        cashPayId: req.params.id,
+        action: 'refund_processed',
+        fieldName: 'clover_refund',
+        newValue: refund.id,
+        processedBy: user.id,
+        userName: user.fullName || user.username,
+        note: `Refund of $${amount} processed via Clover${reason ? `: ${reason}` : ''}`,
+      });
+
+      await createAuditLog(
+        req,
+        'cash_pay_refund_processed',
+        'cash_pay',
+        req.params.id,
+        { amount, reason, cloverRefundId: refund.id }
+      );
+
+      res.json({
+        success: true,
+        refund,
+        record: updatedRecord,
+      });
+    } catch (error) {
+      console.error("Error processing Clover refund:", error);
+      res.status(500).json({ 
+        error: error instanceof Error ? error.message : "Failed to process refund"
+      });
+    }
+  });
+
   const httpServer = createServer(app);
 
   return httpServer;

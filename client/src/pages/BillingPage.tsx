@@ -22,7 +22,7 @@ import {
 } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { queryClient, apiRequest } from "@/lib/queryClient";
-import { Loader2, RefreshCw, DollarSign, Calendar } from "lucide-react";
+import { Loader2, RefreshCw, DollarSign, Calendar, CreditCard, Undo2 } from "lucide-react";
 import { format } from "date-fns";
 import { useT } from "@/i18n/I18nContext";
 import type { CashPay, CashPayHistory } from "@/../../shared/schema";
@@ -83,6 +83,91 @@ function BillingDetailModal({ record, isOpen, onClose }: BillingDetailModalProps
       });
     },
   });
+
+  const paymentMutation = useMutation({
+    mutationFn: async ({ amount, paymentType }: { amount: string; paymentType: 'cash' | 'check' }) => {
+      if (!record) return;
+      return await apiRequest("POST", `/api/billing/cash-pay/${record.id}/payment`, {
+        amount,
+        paymentType,
+        description: `Payment for ${record.patientFirstName} ${record.patientLastName}`,
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/billing/cash-pay"] });
+      toast({
+        title: t("common.success"),
+        description: "Payment processed successfully via Clover",
+      });
+      onClose();
+    },
+    onError: (error: Error) => {
+      toast({
+        title: t("common.error"),
+        description: error.message || "Failed to process payment",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const refundMutation = useMutation({
+    mutationFn: async ({ amount, reason }: { amount: string; reason?: string }) => {
+      if (!record) return;
+      return await apiRequest("POST", `/api/billing/cash-pay/${record.id}/refund`, {
+        amount,
+        reason,
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/billing/cash-pay"] });
+      toast({
+        title: t("common.success"),
+        description: "Refund processed successfully via Clover",
+      });
+      onClose();
+    },
+    onError: (error: Error) => {
+      toast({
+        title: t("common.error"),
+        description: error.message || "Failed to process refund",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const handleProcessPayment = () => {
+    if (!totalDebt || totalDebt <= 0) {
+      toast({
+        title: t("common.error"),
+        description: "No amount to collect",
+        variant: "destructive",
+      });
+      return;
+    }
+    paymentMutation.mutate({ 
+      amount: totalDebt.toFixed(2), 
+      paymentType: 'cash' 
+    });
+  };
+
+  const handleProcessRefund = () => {
+    if (!record?.cloverChargeId) {
+      toast({
+        title: t("common.error"),
+        description: "No payment found to refund",
+        variant: "destructive",
+      });
+      return;
+    }
+    const refundAmount = prompt("Enter refund amount:");
+    if (refundAmount && parseFloat(refundAmount) > 0) {
+      const reason = prompt("Enter refund reason (optional):");
+      refundMutation.mutate({ 
+        amount: refundAmount,
+        reason: reason || undefined,
+      });
+    }
+  };
 
   const handleSubmit = () => {
     if (!initials.trim()) {
@@ -318,18 +403,60 @@ function BillingDetailModal({ record, isOpen, onClose }: BillingDetailModalProps
           )}
         </div>
 
-        <DialogFooter>
-          <Button variant="outline" onClick={onClose} disabled={updateMutation.isPending}>
-            {t("common.cancel")}
-          </Button>
-          <Button
-            onClick={handleSubmit}
-            disabled={updateMutation.isPending}
-            data-testid="button-save-billing"
-          >
-            {updateMutation.isPending && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
-            {t("common.save")}
-          </Button>
+        <DialogFooter className="flex-col sm:flex-row gap-2">
+          <div className="flex gap-2 w-full sm:w-auto">
+            {record.status === 'collected' && record.cloverChargeId && (
+              <Button
+                variant="destructive"
+                onClick={handleProcessRefund}
+                disabled={refundMutation.isPending || record.cloverRefundId !== null}
+                data-testid="button-refund-payment"
+                className="flex-1 sm:flex-initial"
+              >
+                {refundMutation.isPending ? (
+                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                ) : (
+                  <Undo2 className="w-4 h-4 mr-2" />
+                )}
+                {record.cloverRefundId ? 'Refunded' : 'Refund'}
+              </Button>
+            )}
+            {record.status !== 'collected' && balance < 0 && (
+              <Button
+                variant="default"
+                onClick={handleProcessPayment}
+                disabled={paymentMutation.isPending}
+                data-testid="button-process-payment"
+                className="flex-1 sm:flex-initial"
+              >
+                {paymentMutation.isPending ? (
+                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                ) : (
+                  <CreditCard className="w-4 h-4 mr-2" />
+                )}
+                Collect ${Math.abs(balance).toFixed(2)}
+              </Button>
+            )}
+          </div>
+          <div className="flex gap-2 w-full sm:w-auto sm:ml-auto">
+            <Button 
+              variant="outline" 
+              onClick={onClose} 
+              disabled={updateMutation.isPending}
+              className="flex-1 sm:flex-initial"
+            >
+              {t("common.cancel")}
+            </Button>
+            <Button
+              onClick={handleSubmit}
+              disabled={updateMutation.isPending}
+              data-testid="button-save-billing"
+              className="flex-1 sm:flex-initial"
+            >
+              {updateMutation.isPending && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+              {t("common.save")}
+            </Button>
+          </div>
         </DialogFooter>
       </DialogContent>
     </Dialog>
