@@ -343,7 +343,7 @@ WITH appt AS (
     WHERE a.SCHEDULINGPROVIDER IN (
         'efoster24','wnunez1','~LAB','Luz_Acosta','ORTIZ_R','~NURSE_VISITS','Jean_Torres_Davila'
       )
-      AND a.APPOINTMENTDATE >= DATE_FROM_PARTS(YEAR(CURRENT_DATE), 9, 1)
+      AND a.APPOINTMENTDATE >= DATE_FROM_PARTS(YEAR(CURRENT_DATE), 8, 1)
       AND a.APPOINTMENTDATE <  DATE_FROM_PARTS(YEAR(CURRENT_DATE), 11, 1)
       AND a.PATIENTID IS NOT NULL
   )
@@ -405,7 +405,7 @@ transfers_by_appt AS (
   SELECT
     c.patientid,
     c.claimservicedate,
-    MIN(c.claimid) AS claimid_representative,
+    c.claimid AS claimid_representative,
     MAX(CASE WHEN t.amount >= 0 AND t.transactiontype = 'TRANSFEROUT' THEN t.amount END) AS amount_positive,
     MIN(CASE WHEN t.amount <  0 AND t.transactiontype = 'TRANSFEROUT' THEN t.amount END) AS amount_negative,
     MAX(CASE WHEN t.amount >= 0 AND t.transactiontype = 'TRANSFEROUT' THEN t.transactiontype   END) AS type_positive,
@@ -413,14 +413,33 @@ transfers_by_appt AS (
     MAX(CASE WHEN t.amount <  0 AND t.transactiontype = 'TRANSFEROUT' THEN t.transactiontype   END) AS type_negative,
     MAX(CASE WHEN t.amount <  0 AND t.transactiontype = 'TRANSFEROUT' THEN t.transactionreason END) AS reason_negative,
     SUM(CASE WHEN t.transactiontype = 'PAYMENT' THEN t.amount ELSE 0 END) AS payment_total,
-    COUNT(CASE WHEN t.transactiontype = 'PAYMENT' THEN 1 END) AS payment_count
+    COUNT(CASE WHEN t.transactiontype = 'PAYMENT' THEN 1 END) AS payment_count,
+    ROW_NUMBER() OVER (PARTITION BY c.patientid, c.claimservicedate ORDER BY c.claimid) AS rn
   FROM claim c
   JOIN transaction t
     ON t.claimid = c.claimid
   WHERE t.transactiontype = 'TRANSFEROUT' OR t.transactiontype = 'PAYMENT'
   GROUP BY
     c.patientid,
-    c.claimservicedate
+    c.claimservicedate,
+    c.claimid
+),
+
+transfers_by_appt_dedup AS (
+  SELECT
+    patientid,
+    claimservicedate,
+    claimid_representative,
+    amount_positive,
+    amount_negative,
+    type_positive,
+    reason_positive,
+    type_negative,
+    reason_negative,
+    payment_total,
+    payment_count
+  FROM transfers_by_appt
+  WHERE rn = 1
 )
 
 SELECT
@@ -477,7 +496,7 @@ LEFT JOIN ins_named in1
  AND in1.rn = 1
 LEFT JOIN patient_chartalert pca
   ON pca.patientid = ap.PATIENTID
-LEFT JOIN transfers_by_appt ta
+LEFT JOIN transfers_by_appt_dedup ta
   ON ta.patientid        = ap.PATIENTID
  AND ta.claimservicedate = DATE(ap.APPOINTMENTDATE)
 ORDER BY
