@@ -123,10 +123,15 @@ async function importBillingData() {
         parseFloat(coinsurance || '0');
       const balance = (totalDebt - parseFloat(allowance)).toFixed(2);
 
+      // Get appointment details from CSV
+      const appointmentType = row['APPT TYPE']?.trim() || null;
+      const provider = row['PROVIDER']?.trim() || null;
+      
       // Determine month_year from appointment date
       const monthYear = `${appointmentDate.getFullYear()}-${String(appointmentDate.getMonth() + 1).padStart(2, '0')}`;
 
-      // Find record in database by patient ID and date
+      // Find record in database by patient ID, date, appointment type, and provider
+      // This allows multiple appointments for the same patient on the same day
       const existingRecords = await db
         .select()
         .from(cashPay)
@@ -137,12 +142,15 @@ async function importBillingData() {
           )
         );
 
-      // Find exact match by date (compare year, month, day only)
+      // Find exact match by date, appointment type, and provider
       const exactMatch = existingRecords.find(r => {
         const dbDate = new Date(r.appointmentDate);
-        return dbDate.getFullYear() === appointmentDate.getFullYear() &&
-               dbDate.getMonth() === appointmentDate.getMonth() &&
-               dbDate.getDate() === appointmentDate.getDate();
+        const sameDate = dbDate.getFullYear() === appointmentDate.getFullYear() &&
+                        dbDate.getMonth() === appointmentDate.getMonth() &&
+                        dbDate.getDate() === appointmentDate.getDate();
+        const sameAppt = r.appointmentType === appointmentType;
+        const sameProvider = r.provider === provider;
+        return sameDate && sameAppt && sameProvider;
       });
 
       if (exactMatch) {
@@ -161,6 +169,8 @@ async function importBillingData() {
             claimNumber,
             typeDuplicated,
             amount,
+            appointmentType,
+            provider,
             updatedAt: new Date(),
           })
           .where(eq(cashPay.id, exactMatch.id));
@@ -172,10 +182,10 @@ async function importBillingData() {
         await db.insert(cashPay).values({
           appointmentDate,
           patientId,
-          patientFirstName: null,
-          patientLastName: null,
-          appointmentType: row['APPT TYPE']?.trim() || null,
-          provider: row['PROVIDER']?.trim() || null,
+          patientFirstName: row['FIRST NAME']?.trim() || null,
+          patientLastName: row['LAST NAME']?.trim() || null,
+          appointmentType,
+          provider,
           insurance: row['INSURANCE']?.trim() || null,
           copay,
           deductible,
