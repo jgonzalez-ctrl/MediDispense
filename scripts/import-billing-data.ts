@@ -12,11 +12,13 @@ function parseMoney(value: string | undefined): string | null {
   return parseFloat(cleaned).toFixed(2);
 }
 
-// Parse date from M/D/YY format to YYYY-MM-DD
+// Parse date from M/D/YY format to Date object
+// Creates date at noon local time to avoid timezone issues
 function parseDate(dateStr: string): Date {
   const [month, day, year] = dateStr.split('/');
   const fullYear = parseInt(year) + 2000; // Convert 25 to 2025
-  return new Date(fullYear, parseInt(month) - 1, parseInt(day));
+  // Create date at noon local time to prevent timezone conversion showing previous day
+  return new Date(fullYear, parseInt(month) - 1, parseInt(day), 12, 0, 0);
 }
 
 // Map status from CSV to database enum
@@ -86,13 +88,33 @@ async function importBillingData() {
       
       // Claim and payment type fields (from Snowflake sync)
       const claimNumber = row['CLAIM']?.trim() || null; // Column CLAIM has the claim number
-      const typeDuplicated = row['PaymentType']?.trim() || null; // Column 18 has payment type
+      const paymentType = row['Type']?.trim() || null; // Column "Type" has the payment type
+      const paymentTypeDuplicated = row['Type duplicated']?.trim() || null; // Column "Type duplicated"
       
-      // Amount field - use the payment amount based on type
+      // Amount field - use Amount column from CSV (from Snowflake)
+      const amountFromCsv = parseMoney(row['Amount']);
+      const amountDuplicated = parseMoney(row['Amount duplicated']);
+      
+      // If we have both payment types, concatenate them
+      let typeDuplicated = null;
+      if (paymentType && paymentTypeDuplicated) {
+        typeDuplicated = `${paymentType}, ${paymentTypeDuplicated}`;
+      } else if (paymentType) {
+        typeDuplicated = paymentType;
+      } else if (paymentTypeDuplicated) {
+        typeDuplicated = paymentTypeDuplicated;
+      }
+      
+      // Sum amounts if we have both
       let amount = null;
-      if (copay && parseFloat(copay) > 0) amount = copay;
-      else if (deductible && parseFloat(deductible) > 0) amount = deductible;
-      else if (coinsurance && parseFloat(coinsurance) > 0) amount = coinsurance;
+      if (amountFromCsv && amountDuplicated) {
+        const total = Math.abs(parseFloat(amountFromCsv)) + Math.abs(parseFloat(amountDuplicated));
+        amount = total.toFixed(2);
+      } else if (amountFromCsv) {
+        amount = Math.abs(parseFloat(amountFromCsv)).toFixed(2);
+      } else if (amountDuplicated) {
+        amount = Math.abs(parseFloat(amountDuplicated)).toFixed(2);
+      }
 
       // Calculate balance
       const totalDebt = 
@@ -115,10 +137,12 @@ async function importBillingData() {
           )
         );
 
-      // Find exact match by date
+      // Find exact match by date (compare year, month, day only)
       const exactMatch = existingRecords.find(r => {
         const dbDate = new Date(r.appointmentDate);
-        return dbDate.toDateString() === appointmentDate.toDateString();
+        return dbDate.getFullYear() === appointmentDate.getFullYear() &&
+               dbDate.getMonth() === appointmentDate.getMonth() &&
+               dbDate.getDate() === appointmentDate.getDate();
       });
 
       if (exactMatch) {
