@@ -247,7 +247,19 @@ function BillingDetailModal({ record, isOpen, onClose }: BillingDetailModalProps
                 {(() => {
                   try {
                     if (!record.appointmentDate) return "No date";
-                    return format(new Date(record.appointmentDate), "MMM dd, yyyy");
+                    
+                    const dateStr = typeof record.appointmentDate === 'string' 
+                      ? record.appointmentDate 
+                      : record.appointmentDate.toString();
+                    
+                    const normalizedDate = dateStr.includes('T') 
+                      ? dateStr 
+                      : dateStr.split(' ')[0] + 'T12:00:00';
+                    
+                    const date = new Date(normalizedDate);
+                    if (isNaN(date.getTime())) return "No date";
+                    
+                    return format(date, "MMM dd, yyyy");
                   } catch (e) {
                     return "No date";
                   }
@@ -984,13 +996,20 @@ export default function BillingPage() {
                           {(() => {
                             try {
                               if (!record.appointmentDate) return "-";
+                              
                               const dateStr = typeof record.appointmentDate === 'string' 
                                 ? record.appointmentDate 
                                 : record.appointmentDate.toString();
-                              const date = dateStr.includes('T') 
-                                ? new Date(dateStr) 
-                                : new Date(dateStr + 'T12:00:00');
-                              return format(date, "M/d/yy");
+                              
+                              // Normalize date: if no 'T', add T12:00:00 to avoid timezone issues
+                              const normalizedDate = dateStr.includes('T') 
+                                ? dateStr 
+                                : dateStr.split(' ')[0] + 'T12:00:00';
+                              
+                              const date = new Date(normalizedDate);
+                              if (isNaN(date.getTime())) return "-";
+                              
+                              return format(date, "MM/dd/yyyy");
                             } catch (e) {
                               return "-";
                             }
@@ -1208,7 +1227,24 @@ export default function BillingPage() {
                 </div>
                 {selectedRecord.appointmentDate && (
                   <div>
-                    <span className="font-medium">Fecha:</span> {format(new Date(selectedRecord.appointmentDate), "MMM dd, yyyy")}
+                    <span className="font-medium">Fecha:</span> {(() => {
+                      try {
+                        const dateStr = typeof selectedRecord.appointmentDate === 'string' 
+                          ? selectedRecord.appointmentDate 
+                          : selectedRecord.appointmentDate.toString();
+                        
+                        const normalizedDate = dateStr.includes('T') 
+                          ? dateStr 
+                          : dateStr.split(' ')[0] + 'T12:00:00';
+                        
+                        const date = new Date(normalizedDate);
+                        if (isNaN(date.getTime())) return "-";
+                        
+                        return format(date, "MMM dd, yyyy");
+                      } catch (e) {
+                        return "-";
+                      }
+                    })()}
                   </div>
                 )}
               </div>
