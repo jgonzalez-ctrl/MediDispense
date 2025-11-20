@@ -873,11 +873,11 @@ export default function BillingPage() {
                           {record.claimNumber && !isNaN(Number(record.claimNumber)) ? record.claimNumber : "-"}
                         </td>
                         <td className={`px-2 py-1.5 border-r border-border ${
-                          record.typeDuplicated && ['COPAY', 'DEDUCTIBLE', 'COINSURANCE'].includes(record.typeDuplicated.toUpperCase()) 
+                          record.typeDuplicated && record.typeDuplicated.trim() !== '' && record.typeDuplicated !== '#N/A'
                             ? "font-medium" 
                             : "text-muted-foreground"
                         }`}>
-                          {record.typeDuplicated && ['COPAY', 'DEDUCTIBLE', 'COINSURANCE'].includes(record.typeDuplicated.toUpperCase())
+                          {record.typeDuplicated && record.typeDuplicated.trim() !== '' && record.typeDuplicated !== '#N/A'
                             ? record.typeDuplicated
                             : "-"}
                         </td>
