@@ -2912,10 +2912,22 @@ export class DatabaseStorage implements IStorage {
   }
 
   async updateCashPayRecord(id: string, updates: Partial<InsertCashPay>, userId?: string): Promise<CashPay | undefined> {
+    // Clean up empty strings to null for numeric fields
+    const cleanedUpdates = {
+      ...updates,
+      copay: updates.copay === '' ? null : updates.copay,
+      deductible: updates.deductible === '' ? null : updates.deductible,
+      coinsurance: updates.coinsurance === '' ? null : updates.coinsurance,
+      allowance: updates.allowance === '' ? null : updates.allowance,
+      balance: updates.balance === '' ? null : updates.balance,
+      amount: updates.amount === '' ? null : updates.amount,
+      amountDuplicated: updates.amountDuplicated === '' ? null : updates.amountDuplicated,
+    };
+
     const [record] = await db
       .update(cashPay)
       .set({
-        ...updates,
+        ...cleanedUpdates,
         updatedAt: new Date(),
         processedBy: userId,
       })
