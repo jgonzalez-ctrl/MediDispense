@@ -406,8 +406,12 @@ transfers_by_appt AS (
     c.patientid,
     c.claimservicedate,
     c.claimid AS claimid_representative,
-    SUM(CASE WHEN t.amount >= 0 THEN t.amount ELSE 0 END) AS amount_positive,
-    SUM(CASE WHEN t.amount <  0 THEN t.amount ELSE 0 END) AS amount_negative,
+    MAX(CASE 
+      WHEN t.amount >= 0 AND (t.transactionreason = 'COPAY' OR t.transactionreason IS NULL) 
+      THEN t.amount 
+      ELSE NULL 
+    END) AS amount_positive,
+    MIN(CASE WHEN t.amount <  0 THEN t.amount END) AS amount_negative,
     MAX(CASE WHEN t.amount >= 0 THEN t.transactiontype   END) AS type_positive,
     MAX(CASE WHEN t.amount >= 0 THEN t.transactionreason END) AS reason_positive,
     MAX(CASE WHEN t.amount <  0 THEN t.transactiontype   END) AS type_negative,
