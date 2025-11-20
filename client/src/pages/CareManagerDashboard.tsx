@@ -14,7 +14,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Users, AlertTriangle, Clock, RefreshCw, MoreVertical, CreditCard, FileText, Search } from "lucide-react";
-import { format, parseISO } from "date-fns";
+import { format } from "date-fns";
 import {
   Dialog,
   DialogContent,
@@ -126,14 +126,19 @@ function getInsuranceExpirationStatus(expirationDate: string | null): 'expired' 
 }
 
 // Helper to format dates without timezone issues
-// Uses parseISO to correctly handle date-only strings from database
+// Normalizes date strings before parsing to avoid timezone conversion
 function formatDateLocal(dateString: string | null | undefined): string {
   if (!dateString) return 'N/A';
   
   try {
-    // parseISO correctly handles date strings without timezone info
-    // It treats them as local dates, avoiding timezone conversion issues
-    const date = parseISO(dateString);
+    // Normalize date: if no 'T', add T12:00:00 to avoid timezone issues
+    const normalizedDate = dateString.includes('T') 
+      ? dateString 
+      : dateString.split(' ')[0] + 'T12:00:00';
+    
+    const date = new Date(normalizedDate);
+    if (isNaN(date.getTime())) return 'N/A';
+    
     return format(date, 'MM/dd/yyyy');
   } catch {
     return 'N/A';
