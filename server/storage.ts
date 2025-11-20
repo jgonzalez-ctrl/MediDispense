@@ -2894,12 +2894,12 @@ export class DatabaseStorage implements IStorage {
         .select()
         .from(cashPay)
         .where(eq(cashPay.monthYear, monthYear))
-        .orderBy(desc(cashPay.appointmentDate));
+        .orderBy(asc(cashPay.appointmentDate));
     }
     return await db
       .select()
       .from(cashPay)
-      .orderBy(desc(cashPay.appointmentDate));
+      .orderBy(asc(cashPay.appointmentDate));
   }
 
   async getCashPayRecord(id: string): Promise<CashPay | undefined> {

@@ -22,7 +22,7 @@ import {
 } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { queryClient, apiRequest } from "@/lib/queryClient";
-import { Loader2, RefreshCw, DollarSign, Calendar, CreditCard, Undo2 } from "lucide-react";
+import { Loader2, RefreshCw, DollarSign, Calendar, CreditCard, Undo2, ArrowUpDown, ArrowUp, ArrowDown } from "lucide-react";
 import { format } from "date-fns";
 import { useT } from "@/i18n/I18nContext";
 import type { CashPay, CashPayHistory } from "@/../../shared/schema";
@@ -486,6 +486,8 @@ export default function BillingPage() {
   const [selectedRecord, setSelectedRecord] = useState<CashPay | null>(null);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
+  const [sortColumn, setSortColumn] = useState<string>("date");
+  const [sortDirection, setSortDirection] = useState<"asc" | "desc">("asc");
 
   const { data: records = [], isLoading } = useQuery<CashPay[]>({
     queryKey: ["/api/billing/cash-pay", selectedMonth],
@@ -540,6 +542,64 @@ export default function BillingPage() {
     setSelectedRecord(record);
     setDetailsOpen(true);
   };
+
+  const handleSort = (column: string) => {
+    if (sortColumn === column) {
+      setSortDirection(sortDirection === "asc" ? "desc" : "asc");
+    } else {
+      setSortColumn(column);
+      setSortDirection("asc");
+    }
+  };
+
+  const getSortIcon = (column: string) => {
+    if (sortColumn !== column) return <ArrowUpDown className="w-3 h-3 ml-1 inline opacity-30" />;
+    return sortDirection === "asc" 
+      ? <ArrowUp className="w-3 h-3 ml-1 inline" />
+      : <ArrowDown className="w-3 h-3 ml-1 inline" />;
+  };
+
+  const sortedRecords = [...records].sort((a, b) => {
+    let aVal: any;
+    let bVal: any;
+
+    switch (sortColumn) {
+      case "date":
+        aVal = new Date(a.appointmentDate).getTime();
+        bVal = new Date(b.appointmentDate).getTime();
+        break;
+      case "patientId":
+        aVal = a.patientId;
+        bVal = b.patientId;
+        break;
+      case "copay":
+        aVal = parseFloat(a.copay || "0");
+        bVal = parseFloat(b.copay || "0");
+        break;
+      case "deductible":
+        aVal = parseFloat(a.deductible || "0");
+        bVal = parseFloat(b.deductible || "0");
+        break;
+      case "coinsurance":
+        aVal = parseFloat(a.coinsurance || "0");
+        bVal = parseFloat(b.coinsurance || "0");
+        break;
+      case "balance":
+        aVal = parseFloat(a.balance || "0");
+        bVal = parseFloat(b.balance || "0");
+        break;
+      case "status":
+        aVal = a.status || "";
+        bVal = b.status || "";
+        break;
+      default:
+        return 0;
+    }
+
+    if (aVal < bVal) return sortDirection === "asc" ? -1 : 1;
+    if (aVal > bVal) return sortDirection === "asc" ? 1 : -1;
+    return 0;
+  });
 
   const getStatusBadgeVariant = (status: string | null) => {
     switch (status) {
@@ -656,23 +716,65 @@ export default function BillingPage() {
               <table className="w-full text-xs border-collapse">
                 <thead className="sticky top-0 bg-muted border-b-2 border-border z-10">
                   <tr>
-                    <th className="text-left px-2 py-2 font-semibold border-r border-border uppercase">{t("billing.table.date")}</th>
-                    <th className="text-left px-2 py-2 font-semibold border-r border-border uppercase">{t("billing.table.patientId")}</th>
+                    <th 
+                      className="text-left px-2 py-2 font-semibold border-r border-border uppercase cursor-pointer hover:bg-muted/80"
+                      onClick={() => handleSort("date")}
+                    >
+                      {t("billing.table.date")}
+                      {getSortIcon("date")}
+                    </th>
+                    <th 
+                      className="text-left px-2 py-2 font-semibold border-r border-border uppercase cursor-pointer hover:bg-muted/80"
+                      onClick={() => handleSort("patientId")}
+                    >
+                      {t("billing.table.patientId")}
+                      {getSortIcon("patientId")}
+                    </th>
                     <th className="text-left px-2 py-2 font-semibold border-r border-border uppercase">APPT / PROVIDER</th>
                     <th className="text-left px-2 py-2 font-semibold border-r border-border uppercase">{t("billing.table.insurance")}</th>
-                    <th className="text-right px-2 py-2 font-semibold border-r border-border uppercase">{t("billing.table.copay")}</th>
-                    <th className="text-right px-2 py-2 font-semibold border-r border-border uppercase">{t("billing.table.deductible")}</th>
-                    <th className="text-right px-2 py-2 font-semibold border-r border-border uppercase">{t("billing.table.coinsurance")}</th>
+                    <th 
+                      className="text-right px-2 py-2 font-semibold border-r border-border uppercase cursor-pointer hover:bg-muted/80"
+                      onClick={() => handleSort("copay")}
+                    >
+                      {t("billing.table.copay")}
+                      {getSortIcon("copay")}
+                    </th>
+                    <th 
+                      className="text-right px-2 py-2 font-semibold border-r border-border uppercase cursor-pointer hover:bg-muted/80"
+                      onClick={() => handleSort("deductible")}
+                    >
+                      {t("billing.table.deductible")}
+                      {getSortIcon("deductible")}
+                    </th>
+                    <th 
+                      className="text-right px-2 py-2 font-semibold border-r border-border uppercase cursor-pointer hover:bg-muted/80"
+                      onClick={() => handleSort("coinsurance")}
+                    >
+                      {t("billing.table.coinsurance")}
+                      {getSortIcon("coinsurance")}
+                    </th>
                     <th className="text-right px-2 py-2 font-semibold border-r border-border uppercase">{t("billing.table.allowance")}</th>
-                    <th className="text-right px-2 py-2 font-semibold border-r border-border uppercase">{t("billing.table.balance")}</th>
-                    <th className="text-center px-2 py-2 font-semibold border-r border-border uppercase">{t("billing.table.status")}</th>
+                    <th 
+                      className="text-right px-2 py-2 font-semibold border-r border-border uppercase cursor-pointer hover:bg-muted/80"
+                      onClick={() => handleSort("balance")}
+                    >
+                      {t("billing.table.balance")}
+                      {getSortIcon("balance")}
+                    </th>
+                    <th 
+                      className="text-center px-2 py-2 font-semibold border-r border-border uppercase cursor-pointer hover:bg-muted/80"
+                      onClick={() => handleSort("status")}
+                    >
+                      {t("billing.table.status")}
+                      {getSortIcon("status")}
+                    </th>
                     <th className="text-left px-2 py-2 font-semibold border-r border-border uppercase">{t("billing.table.claimNumber")}</th>
                     <th className="text-left px-2 py-2 font-semibold border-r border-border uppercase">{t("billing.table.paymentType")}</th>
                     <th className="text-right px-2 py-2 font-semibold uppercase">{t("billing.table.amount")}</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {records.filter(record => {
+                  {sortedRecords.filter(record => {
                     if (!searchTerm) return true;
                     const search = searchTerm.toLowerCase();
                     return record.patientId.toLowerCase().includes(search) ||
