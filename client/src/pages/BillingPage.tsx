@@ -217,7 +217,14 @@ function BillingDetailModal({ record, isOpen, onClose }: BillingDetailModalProps
             <CardContent className="grid grid-cols-2 gap-4 text-sm">
               <div>
                 <span className="text-muted-foreground">{t("billing.modal.appointment")}</span>{" "}
-                {record.appointmentDate ? format(new Date(record.appointmentDate), "MMM dd, yyyy") : "No date"}
+                {(() => {
+                  try {
+                    if (!record.appointmentDate) return "No date";
+                    return format(new Date(record.appointmentDate), "MMM dd, yyyy");
+                  } catch (e) {
+                    return "No date";
+                  }
+                })()}
               </div>
               <div>
                 <span className="text-muted-foreground">{t("billing.modal.provider")}</span> {record.provider}
@@ -565,8 +572,16 @@ export default function BillingPage() {
 
     switch (sortColumn) {
       case "date":
-        aVal = a.appointmentDate ? new Date(a.appointmentDate).getTime() : 0;
-        bVal = b.appointmentDate ? new Date(b.appointmentDate).getTime() : 0;
+        try {
+          aVal = a.appointmentDate ? new Date(a.appointmentDate).getTime() : 0;
+        } catch (e) {
+          aVal = 0;
+        }
+        try {
+          bVal = b.appointmentDate ? new Date(b.appointmentDate).getTime() : 0;
+        } catch (e) {
+          bVal = 0;
+        }
         break;
       case "patientId":
         aVal = a.patientId;
@@ -797,7 +812,20 @@ export default function BillingPage() {
                         data-testid={`row-patient-${record.id}`}
                       >
                         <td className="px-2 py-1.5 border-r border-border whitespace-nowrap">
-                          {record.appointmentDate && record.appointmentDate !== '' ? format(new Date(record.appointmentDate + 'T12:00:00'), "M/d/yy") : "-"}
+                          {(() => {
+                            try {
+                              if (!record.appointmentDate || record.appointmentDate === '') return "-";
+                              const dateStr = typeof record.appointmentDate === 'string' 
+                                ? record.appointmentDate 
+                                : record.appointmentDate.toString();
+                              const date = dateStr.includes('T') 
+                                ? new Date(dateStr) 
+                                : new Date(dateStr + 'T12:00:00');
+                              return format(date, "M/d/yy");
+                            } catch (e) {
+                              return "-";
+                            }
+                          })()}
                         </td>
                         <td className="px-2 py-1.5 border-r border-border font-medium text-blue-600">
                           {record.patientId}
