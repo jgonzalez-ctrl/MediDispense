@@ -10,7 +10,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
-import { UserPlus, Key, Edit, Settings as SettingsIcon, Shield } from "lucide-react";
+import { UserPlus, Key, Edit, Settings as SettingsIcon, Shield, RefreshCw } from "lucide-react";
 import type { User } from "@shared/schema";
 import { useAuth } from "@/hooks/useAuth";
 import { hasCapability } from "@/lib/capabilities";
@@ -221,6 +221,64 @@ export default function Settings() {
     },
   });
 
+  // Sync ALL data from Snowflake
+  const syncAllMutation = useMutation({
+    mutationFn: async () => {
+      const res = await apiRequest('POST', '/api/sync/all', {});
+      const data = await res.json();
+      
+      if (!data.success && data.errors && data.errors.length > 0) {
+        // Partial success - some syncs failed
+        return data;
+      }
+      
+      if (!data.success) {
+        throw new Error(data.error || data.message || 'Sync failed');
+      }
+      
+      return data;
+    },
+    onSuccess: (data) => {
+      const successParts: string[] = [];
+      
+      if (data.externalOrders) {
+        successParts.push(`Orders: ${data.externalOrders.newOrdersCreated} new`);
+      }
+      if (data.b20Diagnosis) {
+        successParts.push(`B20: ${data.b20Diagnosis.ordersUpdated} updated`);
+      }
+      if (data.careManagerPatients) {
+        successParts.push(`Patients: ${data.careManagerPatients.patientsUpdated} updated`);
+      }
+      if (data.cashPayRecords) {
+        successParts.push(`Billing: ${data.cashPayRecords.recordsUpdated} updated`);
+      }
+
+      const hasErrors = data.errors && data.errors.length > 0;
+      
+      toast({
+        title: hasErrors ? "Sync Completed with Errors" : "All Data Synchronized",
+        description: hasErrors 
+          ? `${successParts.join(' | ')}. Errors: ${data.errors.join('; ')}`
+          : successParts.join(' | '),
+        variant: hasErrors ? "destructive" : "default",
+      });
+      
+      // Invalidate all relevant queries
+      queryClient.invalidateQueries({ queryKey: ['/api/orders'] });
+      queryClient.invalidateQueries({ queryKey: ['care-manager-patients'] });
+      queryClient.invalidateQueries({ queryKey: ['care-manager-sync-state'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/billing/cash-pay'] });
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to sync all data",
+        variant: "destructive",
+      });
+    },
+  });
+
   const handleCreateUser = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newUser.username || !newUser.password || newUser.password.length < 6) {
@@ -420,6 +478,25 @@ export default function Settings() {
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
+          <div className="flex items-center justify-between p-4 border-2 border-primary/20 rounded-lg bg-primary/5">
+            <div className="flex-1">
+              <h3 className="font-medium flex items-center gap-2" data-testid="text-sync-all-title">
+                <RefreshCw className="h-4 w-4" />
+                Sync All Snowflake Data
+              </h3>
+              <p className="text-sm text-muted-foreground mt-1">
+                Synchronize all data from Snowflake: External Orders, B20 Diagnosis, Care Manager Patients, and Billing Records. This will update all modules with the latest information.
+              </p>
+            </div>
+            <Button 
+              onClick={() => syncAllMutation.mutate()}
+              disabled={syncAllMutation.isPending}
+              data-testid="button-sync-all"
+            >
+              {syncAllMutation.isPending ? "Syncing All..." : "Sync All Data"}
+            </Button>
+          </div>
+          
           <div className="flex items-center justify-between p-4 border rounded-lg">
             <div className="flex-1">
               <h3 className="font-medium" data-testid="text-cleanup-title">Remove Duplicate Orders</h3>

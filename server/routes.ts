@@ -1486,6 +1486,89 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Sync ALL data from Snowflake (Manager/Admin only)
+  app.post("/api/sync/all", requireAuth, requireRole(USER_ROLE.ADMIN, USER_ROLE.MANAGER), async (req, res) => {
+    try {
+      const results = {
+        externalOrders: null as any,
+        b20Diagnosis: null as any,
+        careManagerPatients: null as any,
+        cashPayRecords: null as any,
+        errors: [] as string[]
+      };
+
+      // 1. Sync External Orders
+      try {
+        console.log("Starting external orders sync...");
+        results.externalOrders = await storage.syncExternalOrders();
+      } catch (error) {
+        console.error("Error syncing external orders:", error);
+        results.errors.push(`External Orders: ${error instanceof Error ? error.message : 'Unknown error'}`);
+      }
+
+      // 2. Sync B20 Diagnosis
+      try {
+        console.log("Starting B20 diagnosis sync...");
+        results.b20Diagnosis = await storage.syncB20Diagnosis();
+        
+        await createAuditLog(req, 'sync_b20_diagnosis', 'system', 'snowflake', {
+          patientsMatched: results.b20Diagnosis.patientsMatched,
+          ordersUpdated: results.b20Diagnosis.ordersUpdated,
+          patientsNotFound: results.b20Diagnosis.patientsNotFound
+        });
+      } catch (error) {
+        console.error("Error syncing B20 diagnosis:", error);
+        results.errors.push(`B20 Diagnosis: ${error instanceof Error ? error.message : 'Unknown error'}`);
+      }
+
+      // 3. Sync Care Manager Patients
+      try {
+        console.log("Starting Care Manager patients sync...");
+        results.careManagerPatients = await storage.syncSnowflakePatients();
+      } catch (error) {
+        console.error("Error syncing Care Manager patients:", error);
+        results.errors.push(`Care Manager Patients: ${error instanceof Error ? error.message : 'Unknown error'}`);
+      }
+
+      // 4. Sync Cash Pay Records
+      try {
+        console.log("Starting billing cash-pay sync...");
+        results.cashPayRecords = await storage.syncCashPayRecords();
+      } catch (error) {
+        console.error("Error syncing cash-pay records:", error);
+        results.errors.push(`Cash Pay Records: ${error instanceof Error ? error.message : 'Unknown error'}`);
+      }
+
+      // Audit log for complete sync
+      await createAuditLog(req, 'sync_all', 'system', 'snowflake', {
+        externalOrders: results.externalOrders,
+        b20Diagnosis: results.b20Diagnosis,
+        careManagerPatients: results.careManagerPatients,
+        cashPayRecords: results.cashPayRecords,
+        errors: results.errors
+      });
+
+      res.json({
+        success: results.errors.length === 0,
+        externalOrders: results.externalOrders,
+        b20Diagnosis: results.b20Diagnosis,
+        careManagerPatients: results.careManagerPatients,
+        cashPayRecords: results.cashPayRecords,
+        errors: results.errors,
+        message: results.errors.length === 0 
+          ? 'All Snowflake synchronizations completed successfully'
+          : `Synchronization completed with ${results.errors.length} error(s)`
+      });
+    } catch (error) {
+      console.error("Error in sync all:", error);
+      res.status(500).json({ 
+        success: false,
+        error: "Failed to complete all synchronizations",
+        details: error instanceof Error ? error.message : "Unknown error"
+      });
+    }
+  });
+
   // Admin: Cleanup duplicate orders (only Manager and Admin)
   app.post("/api/admin/cleanup-duplicates", requireAuth, requireRole(USER_ROLE.ADMIN, USER_ROLE.MANAGER), async (req, res) => {
     try {
