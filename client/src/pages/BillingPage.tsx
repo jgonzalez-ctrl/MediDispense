@@ -695,7 +695,7 @@ export default function BillingPage() {
                         data-testid={`row-patient-${record.id}`}
                       >
                         <td className="px-2 py-1.5 border-r border-border whitespace-nowrap">
-                          {format(new Date(record.appointmentDate), "M/d/yy")}
+                          {format(new Date(record.appointmentDate + 'T12:00:00'), "M/d/yy")}
                         </td>
                         <td className="px-2 py-1.5 border-r border-border font-medium text-blue-600">
                           {record.patientId}

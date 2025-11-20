@@ -84,8 +84,8 @@ async function importBillingData() {
       const notes = row['NOTES']?.trim() || null;
       const status = mapStatus(row['STATUS'] || 'pending');
       
-      // Claim and payment type fields (only for collected records)
-      const claimNumber = row['Fee Schedule Claim #']?.trim() || null;
+      // Claim and payment type fields (from Snowflake sync)
+      const claimNumber = row['CLAIM']?.trim() || null; // Column CLAIM has the claim number
       const typeDuplicated = row['PaymentType']?.trim() || null; // Column 18 has payment type
       
       // Amount field - use the payment amount based on type
