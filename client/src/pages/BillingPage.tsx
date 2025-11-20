@@ -865,6 +865,7 @@ export default function BillingPage() {
                     <th className="text-left px-2 py-2 font-semibold border-r border-border uppercase">{t("billing.table.eobReceived")}</th>
                     <th className="text-right px-2 py-2 font-semibold border-r border-border uppercase">{t("billing.table.eobBalance")}</th>
                     <th className="text-right px-2 py-2 font-semibold border-r border-border uppercase">{t("billing.table.payment")}</th>
+                    <th className="text-right px-2 py-2 font-semibold border-r border-border uppercase">DIFERENCIA</th>
                     <th className="text-center px-2 py-2 font-semibold uppercase">{t("billing.table.flags")}</th>
                   </tr>
                 </thead>
@@ -1006,6 +1007,24 @@ export default function BillingPage() {
                           {record.paymentTotal && parseFloat(record.paymentTotal) !== 0
                             ? `$${parseFloat(record.paymentTotal).toFixed(2)}`
                             : "-"}
+                        </td>
+                        <td className={`px-2 py-1.5 text-right border-r border-border font-semibold ${
+                          (() => {
+                            const eobBalance = parseFloat(record.amount || "0");
+                            const payment = parseFloat(record.paymentTotal || "0");
+                            const diff = eobBalance - payment;
+                            if (diff > 0) return "text-yellow-600 dark:text-yellow-400"; // Needs collection
+                            if (diff < 0) return "text-red-600 dark:text-red-400"; // Needs refund
+                            return "text-muted-foreground";
+                          })()
+                        }`}>
+                          {(() => {
+                            const eobBalance = parseFloat(record.amount || "0");
+                            const payment = parseFloat(record.paymentTotal || "0");
+                            const diff = eobBalance - payment;
+                            if (diff !== 0) return `$${diff.toFixed(2)}`;
+                            return "-";
+                          })()}
                         </td>
                         <td className="px-2 py-1.5 text-center">
                           <div className="flex items-center justify-center gap-1">

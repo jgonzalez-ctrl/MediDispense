@@ -414,6 +414,10 @@ transfers_by_appt AS (
     MAX(CASE WHEN t.amount <  0 AND t.transactiontype = 'TRANSFEROUT' THEN t.transactionreason END) AS reason_negative,
     SUM(CASE WHEN t.transactiontype = 'PAYMENT' AND t.transactionmethod ILIKE '%MC/VISA%' THEN t.amount ELSE 0 END) AS payment_total,
     COUNT(CASE WHEN t.transactiontype = 'PAYMENT' AND t.transactionmethod ILIKE '%MC/VISA%' THEN 1 END) AS payment_count,
+    -- Extract COPAY, DEDUCTIBLE, COINSURANCE from TRANSFEROUT transactions
+    SUM(CASE WHEN t.transactiontype = 'TRANSFEROUT' AND t.transactionreason ILIKE '%COPAY%' THEN ABS(t.amount) ELSE 0 END) AS copay_total,
+    SUM(CASE WHEN t.transactiontype = 'TRANSFEROUT' AND t.transactionreason ILIKE '%DEDUCTIBLE%' THEN ABS(t.amount) ELSE 0 END) AS deductible_total,
+    SUM(CASE WHEN t.transactiontype = 'TRANSFEROUT' AND t.transactionreason ILIKE '%COINSURANCE%' THEN ABS(t.amount) ELSE 0 END) AS coinsurance_total,
     ROW_NUMBER() OVER (PARTITION BY c.patientid, c.claimservicedate ORDER BY c.claimid) AS rn
   FROM claim c
   JOIN transaction t
@@ -441,7 +445,10 @@ transfers_by_appt_dedup AS (
     type_negative,
     reason_negative,
     payment_total,
-    payment_count
+    payment_count,
+    copay_total,
+    deductible_total,
+    coinsurance_total
   FROM transfers_by_appt
   WHERE rn = 1
 )
@@ -454,9 +461,9 @@ SELECT
            ap.SCHEDULINGPROVIDER)         AS "PROVIDER",
   in1.insurance_name                      AS "INSURANCE",
 
-  NULL                                    AS "COPAY",
-  NULL                                    AS "DEDUCTIBLE",
-  NULL                                    AS "COINSURANCE",
+  ta.copay_total                          AS "COPAY",
+  ta.deductible_total                     AS "DEDUCTIBLE",
+  ta.coinsurance_total                    AS "COINSURANCE",
   NULL                                    AS "ALLOWANCE",
   NULL                                    AS "BALANCE",
   NULL                                    AS "INITIALS",
@@ -1348,6 +1355,9 @@ export class SnowflakeClient {
     appointmentType: string | null;
     provider: string | null;
     insurance: string | null;
+    copay: number | null;
+    deductible: number | null;
+    coinsurance: number | null;
     notes: string | null;
     claimNumber: string | null;
     amount: number | null;
@@ -1370,6 +1380,9 @@ export class SnowflakeClient {
         appointmentType: row.APPT_TYPE ? String(row.APPT_TYPE) : null,
         provider: row.PROVIDER ? String(row.PROVIDER) : null,
         insurance: row.INSURANCE ? String(row.INSURANCE) : null,
+        copay: row.COPAY ? Number(row.COPAY) : null,
+        deductible: row.DEDUCTIBLE ? Number(row.DEDUCTIBLE) : null,
+        coinsurance: row.COINSURANCE ? Number(row.COINSURANCE) : null,
         notes: row.NOTES ? String(row.NOTES) : null,
         claimNumber: row.CLAIM_NUMBER ? String(row.CLAIM_NUMBER) : null,
         amount: row.AMOUNT ? Number(row.AMOUNT) : null,

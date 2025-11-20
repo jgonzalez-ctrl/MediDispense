@@ -2864,6 +2864,9 @@ export class DatabaseStorage implements IStorage {
           await db
             .update(cashPay)
             .set({
+              copay: record.copay?.toString(),
+              deductible: record.deductible?.toString(),
+              coinsurance: record.coinsurance?.toString(),
               claimNumber: record.claimNumber,
               amount: record.amount?.toString(),
               typeDuplicated: record.typeDuplicated,

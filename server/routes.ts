@@ -77,40 +77,43 @@ async function recalculateCashPayFlags(recordId: string, userId?: string) {
     const record = await storage.getCashPayRecord(recordId);
     if (!record) return;
 
-    const collected = parseFloat(record.copay || '0') + 
-                     parseFloat(record.deductible || '0') + 
-                     parseFloat(record.coinsurance || '0');
-    
     // Check if we have a valid claim number
     const hasClaimNumber = record.claimNumber && record.claimNumber !== '' && record.claimNumber !== '#N/A';
     
-    // Check if we have a valid claim amount (not null, not undefined, not NaN)
-    const amountValue = record.amount;
-    const hasValidAmount = amountValue !== null && amountValue !== undefined && amountValue !== '';
-    const claimAmount = hasValidAmount ? parseFloat(amountValue) : NaN;
-    const isValidNumber = !isNaN(claimAmount) && isFinite(claimAmount);
+    // Get EOB Balance (amount) and Payment (paymentTotal)
+    const eobBalanceValue = record.amount;
+    const paymentValue = record.paymentTotal;
+    
+    const hasValidEobBalance = eobBalanceValue !== null && eobBalanceValue !== undefined && eobBalanceValue !== '';
+    const hasValidPayment = paymentValue !== null && paymentValue !== undefined && paymentValue !== '';
+    
+    const eobBalance = hasValidEobBalance ? parseFloat(eobBalanceValue) : 0;
+    const payment = hasValidPayment ? parseFloat(paymentValue) : 0;
+    
+    const isValidEobBalance = !isNaN(eobBalance) && isFinite(eobBalance);
+    const isValidPayment = !isNaN(payment) && isFinite(payment);
     
     let amountDifference: string | null = null;
     let needsRefund = false;
     let needsCollection = false;
     let missingClaim = false;
 
-    // If we have a claim number but no valid amount, mark as missing claim
-    if (hasClaimNumber && !isValidNumber) {
+    // If we don't have a claim number, mark as missing claim
+    if (!hasClaimNumber) {
       missingClaim = true;
     }
-    // If we don't have a claim number at all, mark as missing claim
-    else if (!hasClaimNumber) {
-      missingClaim = true;
-    }
-    // If we have both claim number and valid amount, calculate flags
-    else if (hasClaimNumber && isValidNumber) {
-      const diff = collected - claimAmount;
+    // If we have claim number and valid amounts, calculate flags based on EOB Balance vs Payment
+    else if (hasClaimNumber && isValidEobBalance && isValidPayment) {
+      const diff = eobBalance - payment; // EOB Balance - Payment
       if (isFinite(diff)) {
         amountDifference = diff.toFixed(2);
-        needsRefund = diff > 0;
-        needsCollection = diff < 0;
+        needsCollection = diff > 0; // EOB > Payment: need to collect difference
+        needsRefund = diff < 0;     // EOB < Payment: need to refund difference
       }
+    }
+    // If we have claim number but no EOB balance, mark as missing claim
+    else if (hasClaimNumber && !isValidEobBalance) {
+      missingClaim = true;
     }
 
     // Use system user ID if no userId provided (for webhooks/scripts)
