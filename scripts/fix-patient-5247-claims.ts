@@ -16,48 +16,25 @@ const connection = snowflake.createConnection({
 
 // Query to get claims for patient 5247 on 8/1/2025 with appointment details
 const QUERY = `
-WITH appt_details AS (
-  SELECT
-    a.APPOINTMENTID,
-    a.PATIENTID,
-    a.APPOINTMENTDATE,
-    a.APPOINTMENTSTARTTIME,
-    atp.APPOINTMENTTYPENAME,
-    COALESCE(pr.schedulingname, a.SCHEDULINGPROVIDER) AS PROVIDER
-  FROM APPOINTMENT a
-  LEFT JOIN APPOINTMENTTYPE atp ON atp.APPOINTMENTTYPEID = a.APPOINTMENTTYPEID
-  LEFT JOIN provider pr ON pr.providerid = a.SCHEDULINGPROVIDERID
-  WHERE a.PATIENTID = '5247'
-    AND DATE(a.APPOINTMENTDATE) = '2025-08-01'
-),
-claim_transfers AS (
-  SELECT
-    c.patientid,
-    c.claimid,
-    c.claimservicedate,
-    t.amount,
-    t.transactiontype,
-    t.transactionreason
-  FROM claim c
-  JOIN transaction t ON t.claimid = c.claimid
-  WHERE c.patientid = '5247'
-    AND DATE(c.claimservicedate) = '2025-08-01'
-    AND t.transactiontype = 'TRANSFEROUT'
-)
 SELECT
-  ad.APPOINTMENTID,
-  ad.PATIENTID,
-  ad.APPOINTMENTDATE,
-  ad.APPOINTMENTTYPENAME,
-  ad.PROVIDER,
-  ct.claimid,
-  ct.amount,
-  ct.transactionreason
-FROM appt_details ad
-LEFT JOIN claim_transfers ct
-  ON ct.patientid = ad.PATIENTID
-  AND DATE(ct.claimservicedate) = DATE(ad.APPOINTMENTDATE)
-ORDER BY ad.APPOINTMENTSTARTTIME, ct.claimid;
+  a.APPOINTMENTID,
+  a.PATIENTID,
+  a.APPOINTMENTDATE,
+  a.APPOINTMENTSTARTTIME,
+  atp.APPOINTMENTTYPENAME,
+  COALESCE(pr.schedulingname, a.SCHEDULINGPROVIDER) AS PROVIDER,
+  a.SCHEDULINGPROVIDER as PROVIDER_LOGIN,
+  c.claimid,
+  t.amount,
+  t.transactionreason
+FROM APPOINTMENT a
+LEFT JOIN APPOINTMENTTYPE atp ON atp.APPOINTMENTTYPEID = a.APPOINTMENTTYPEID
+LEFT JOIN provider pr ON pr.providerid = a.SCHEDULINGPROVIDERID
+LEFT JOIN claim c ON c.patientid = a.patientid AND DATE(c.claimservicedate) = DATE(a.APPOINTMENTDATE)
+LEFT JOIN transaction t ON t.claimid = c.claimid AND t.transactiontype = 'TRANSFEROUT'
+WHERE a.PATIENTID = '5247'
+  AND DATE(a.APPOINTMENTDATE) = '2025-08-01'
+ORDER BY a.APPOINTMENTSTARTTIME, c.claimid, t.amount;
 `;
 
 async function fixPatient5247Claims() {
