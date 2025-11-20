@@ -14,11 +14,15 @@ const connection = snowflake.createConnection({
   role: process.env.SNOWFLAKE_ROLE,
 });
 
-// Query to get claim amounts grouped by claim number
+// Query to get claim amounts - using copay amount only (patient responsibility)
 const QUERY = `
 SELECT
   c.claimid,
-  SUM(ABS(t.amount)) as total_amount
+  MAX(CASE 
+    WHEN t.amount >= 0 AND (t.transactionreason = 'COPAY' OR t.transactionreason IS NULL) 
+    THEN t.amount 
+    ELSE NULL 
+  END) as copay_amount
 FROM claim c
 JOIN transaction t ON t.claimid = c.claimid
 WHERE c.patientid = '5247'
@@ -55,11 +59,17 @@ async function updateAmountsFromSnowflake() {
           if (rows && rows.length > 0) {
             for (const row: any of rows) {
               const claimId = String(row.CLAIMID);
-              const amount = parseFloat(row.TOTAL_AMOUNT).toFixed(2);
+              const copayAmount = row.COPAY_AMOUNT;
               
-              console.log(`Claim ${claimId}: $${amount}`);
+              if (copayAmount === null || copayAmount === undefined) {
+                console.log(`Claim ${claimId}: No copay amount found, skipping`);
+                continue;
+              }
               
-              // Update database
+              const amount = parseFloat(copayAmount).toFixed(2);
+              console.log(`Claim ${claimId}: $${amount} (copay)`);
+              
+              // Update database - set amount field to copay value
               await db
                 .update(cashPay)
                 .set({ amount })
