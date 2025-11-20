@@ -26,6 +26,24 @@ const loginSchema = z.object({
   password: z.string().min(1, "Password is required"),
 });
 
+// Billing payment/refund schemas
+const paymentSchema = z.object({
+  amount: z.string().refine(val => {
+    const num = parseFloat(val);
+    return !isNaN(num) && isFinite(num) && num > 0;
+  }, { message: "Amount must be a positive number" }),
+  paymentType: z.enum(['cash', 'check']).optional(),
+  description: z.string().optional(),
+});
+
+const refundSchema = z.object({
+  amount: z.string().refine(val => {
+    const num = parseFloat(val);
+    return !isNaN(num) && isFinite(num) && num > 0;
+  }, { message: "Amount must be a positive number" }),
+  reason: z.string().optional(),
+});
+
 // Helper function to create audit log
 async function createAuditLog(
   req: any, 
@@ -50,6 +68,62 @@ async function createAuditLog(
     });
   } catch (error) {
     console.error("Failed to create audit log:", error);
+  }
+}
+
+// Helper function to recalculate cash-pay flags after updates
+async function recalculateCashPayFlags(recordId: string, userId?: string) {
+  try {
+    const record = await storage.getCashPayRecord(recordId);
+    if (!record) return;
+
+    const collected = parseFloat(record.copay || '0') + 
+                     parseFloat(record.deductible || '0') + 
+                     parseFloat(record.coinsurance || '0');
+    
+    // Check if we have a valid claim number
+    const hasClaimNumber = record.claimNumber && record.claimNumber !== '' && record.claimNumber !== '#N/A';
+    
+    // Check if we have a valid claim amount (not null, not undefined, not NaN)
+    const amountValue = record.amount;
+    const hasValidAmount = amountValue !== null && amountValue !== undefined && amountValue !== '';
+    const claimAmount = hasValidAmount ? parseFloat(amountValue) : NaN;
+    const isValidNumber = !isNaN(claimAmount) && isFinite(claimAmount);
+    
+    let amountDifference: string | null = null;
+    let needsRefund = false;
+    let needsCollection = false;
+    let missingClaim = false;
+
+    // If we have a claim number but no valid amount, mark as missing claim
+    if (hasClaimNumber && !isValidNumber) {
+      missingClaim = true;
+    }
+    // If we don't have a claim number at all, mark as missing claim
+    else if (!hasClaimNumber) {
+      missingClaim = true;
+    }
+    // If we have both claim number and valid amount, calculate flags
+    else if (hasClaimNumber && isValidNumber) {
+      const diff = collected - claimAmount;
+      if (isFinite(diff)) {
+        amountDifference = diff.toFixed(2);
+        needsRefund = diff > 0;
+        needsCollection = diff < 0;
+      }
+    }
+
+    // Use system user ID if no userId provided (for webhooks/scripts)
+    const updateUserId = userId || 'system';
+
+    await storage.updateCashPayRecord(recordId, {
+      amountDifference,
+      needsRefund,
+      needsCollection,
+      missingClaim,
+    }, updateUserId);
+  } catch (error) {
+    console.error("Failed to recalculate cash-pay flags:", error);
   }
 }
 
@@ -2368,6 +2442,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       const updatedRecord = await storage.updateCashPayRecord(req.params.id, updates, user.id);
       
+      // Recalculate flags after update
+      await recalculateCashPayFlags(req.params.id, user.id);
+      
       // Create history entry for each changed field
       if (note) {
         await storage.createCashPayHistoryEntry({
@@ -2516,11 +2593,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(403).json({ error: "Forbidden: Insufficient permissions" });
       }
 
-      const { amount, paymentType = 'cash', description } = req.body;
-      
-      if (!amount || amount <= 0) {
-        return res.status(400).json({ error: "Invalid payment amount" });
+      // Validate request body
+      const validationResult = paymentSchema.safeParse(req.body);
+      if (!validationResult.success) {
+        return res.status(400).json({ 
+          error: "Invalid request data", 
+          details: validationResult.error.errors 
+        });
       }
+
+      const { amount, paymentType = 'cash', description } = validationResult.data;
 
       const amountInCents = Math.round(parseFloat(amount) * 100);
 
@@ -2539,6 +2621,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
         cloverPaymentStatus: payment.status || 'succeeded',
         status: 'collected',
       }, user.id);
+
+      // Recalculate flags after payment
+      await recalculateCashPayFlags(req.params.id, user.id);
 
       // Create history entry
       await storage.createCashPayHistoryEntry({
@@ -2580,11 +2665,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(403).json({ error: "Forbidden: Insufficient permissions" });
       }
 
-      const { amount, reason } = req.body;
-      
-      if (!amount || amount <= 0) {
-        return res.status(400).json({ error: "Invalid refund amount" });
+      // Validate request body
+      const validationResult = refundSchema.safeParse(req.body);
+      if (!validationResult.success) {
+        return res.status(400).json({ 
+          error: "Invalid request data", 
+          details: validationResult.error.errors 
+        });
       }
+
+      const { amount, reason } = validationResult.data;
 
       // Get the current record to find the Clover charge ID
       const currentRecord = await storage.getCashPayRecord(req.params.id);
@@ -2593,7 +2683,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       if (!currentRecord.cloverChargeId) {
-        return res.status(400).json({ error: "No Clover payment found for this record" });
+        return res.status(400).json({ error: "No Clover payment found for this record. Cannot process refund without a previous payment." });
+      }
+
+      if (currentRecord.cloverRefundId) {
+        return res.status(400).json({ error: "This record has already been refunded" });
       }
 
       const amountInCents = Math.round(parseFloat(amount) * 100);
@@ -2612,6 +2706,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
         cloverRefundAmount: amount,
         cloverRefundedAt: new Date(),
       }, user.id);
+
+      // Recalculate flags after refund
+      await recalculateCashPayFlags(req.params.id, user.id);
 
       // Create history entry
       await storage.createCashPayHistoryEntry({

@@ -288,6 +288,58 @@ function BillingDetailModal({ record, isOpen, onClose }: BillingDetailModalProps
                 </div>
               </div>
 
+              {/* Claim Comparison */}
+              {record.claimNumber && record.amount && (
+                <div className="border rounded-md p-4 bg-muted/30 space-y-3">
+                  <div className="text-sm font-medium mb-2">Comparación con Claim</div>
+                  <div className="grid grid-cols-2 gap-4 text-sm">
+                    <div className="space-y-1">
+                      <div className="text-muted-foreground">Cobrado Total</div>
+                      <div className="text-lg font-semibold">${totalDebt.toFixed(2)}</div>
+                    </div>
+                    <div className="space-y-1">
+                      <div className="text-muted-foreground">Claim Amount</div>
+                      <div className="text-lg font-semibold">${parseFloat(record.amount).toFixed(2)}</div>
+                    </div>
+                  </div>
+                  {record.amountDifference && parseFloat(record.amountDifference) !== 0 && (
+                    <div className="flex items-center gap-2 pt-2 border-t">
+                      <div className="flex-1">
+                        <div className="text-muted-foreground text-sm">Diferencia</div>
+                        <div className={`text-lg font-bold ${parseFloat(record.amountDifference) > 0 ? 'text-red-600' : 'text-yellow-600'}`}>
+                          {parseFloat(record.amountDifference) > 0 ? '+' : ''}${parseFloat(record.amountDifference).toFixed(2)}
+                        </div>
+                      </div>
+                      <div>
+                        {record.needsRefund && (
+                          <Badge variant="outline" className="bg-red-50 text-red-700 border-red-200">
+                            <TrendingDown className="w-3 h-3 mr-1" />
+                            Devolución Requerida
+                          </Badge>
+                        )}
+                        {record.needsCollection && (
+                          <Badge variant="outline" className="bg-yellow-50 text-yellow-700 border-yellow-200">
+                            <TrendingUp className="w-3 h-3 mr-1" />
+                            Cobro Pendiente
+                          </Badge>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+              {record.missingClaim && (
+                <div className="border rounded-md p-4 bg-orange-50/50 border-orange-200">
+                  <div className="flex items-center gap-2 text-orange-700">
+                    <AlertTriangle className="w-4 h-4" />
+                    <span className="font-medium">Sin Número de Claim</span>
+                  </div>
+                  <p className="text-sm text-muted-foreground mt-1">
+                    Este registro no tiene un claim asignado. No se puede verificar si el monto cobrado es correcto.
+                  </p>
+                </div>
+              )}
+
               {/* Balance Summary */}
               <div className="border-t pt-4 space-y-2">
                 <div className="flex justify-between text-sm">
@@ -302,7 +354,7 @@ function BillingDetailModal({ record, isOpen, onClose }: BillingDetailModalProps
                 </div>
                 <div className="flex justify-between text-base font-bold border-t pt-2">
                   <span>{t("billing.modal.balance")}</span>
-                  <span className={balance > 0 ? "text-red-600" : "text-green-600"}>
+                  <span className={balance > 0 ? "text-green-600" : "text-red-600"}>
                     ${balance.toFixed(2)}
                   </span>
                 </div>
@@ -815,7 +867,7 @@ export default function BillingPage() {
                         <td className="px-2 py-1.5 border-r border-border whitespace-nowrap">
                           {(() => {
                             try {
-                              if (!record.appointmentDate || record.appointmentDate === '') return "-";
+                              if (!record.appointmentDate) return "-";
                               const dateStr = typeof record.appointmentDate === 'string' 
                                 ? record.appointmentDate 
                                 : record.appointmentDate.toString();
