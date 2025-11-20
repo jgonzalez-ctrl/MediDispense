@@ -122,6 +122,24 @@ async function importBillingData() {
         parseFloat(coinsurance || '0');
       const balance = (parseFloat(allowance) - totalDebt).toFixed(2);
 
+      // Calculate reconciliation flags
+      const claimAmount = parseFloat(amount || '0');
+      const totalCollected = totalDebt;
+      
+      // Flag: Missing claim
+      const missingClaim = !claimNumber || claimNumber === '' || claimNumber === '#N/A';
+      
+      // Flag: Needs refund (collected more than claim amount)
+      const needsRefund = !missingClaim && claimAmount > 0 && totalCollected > claimAmount;
+      
+      // Flag: Needs collection (collected less than claim amount)
+      const needsCollection = !missingClaim && claimAmount > 0 && totalCollected < claimAmount;
+      
+      // Calculate difference
+      const amountDifference = !missingClaim && claimAmount > 0 
+        ? (totalCollected - claimAmount).toFixed(2)
+        : null;
+
       // Get appointment details from CSV
       const appointmentType = row['APPT TYPE']?.trim() || null;
       const provider = row['PROVIDER']?.trim() || null;
@@ -170,6 +188,10 @@ async function importBillingData() {
             amount,
             appointmentType,
             provider,
+            needsRefund,
+            needsCollection,
+            missingClaim,
+            amountDifference,
             updatedAt: new Date(),
           })
           .where(eq(cashPay.id, exactMatch.id));
@@ -199,6 +221,10 @@ async function importBillingData() {
           claimNumber,
           typeDuplicated,
           amount,
+          needsRefund,
+          needsCollection,
+          missingClaim,
+          amountDifference,
           createdAt: new Date(),
           updatedAt: new Date(),
         });
