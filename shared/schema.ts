@@ -567,6 +567,12 @@ export const cashPay = pgTable("cash_pay", {
   cloverRefundAmount: decimal("clover_refund_amount", { precision: 10, scale: 2 }),
   cloverRefundedAt: timestamp("clover_refunded_at"),
   
+  // Reconciliation flags - comparing collected amounts vs claim amount
+  needsRefund: boolean("needs_refund").notNull().default(false), // Collected > claim amount (refund patient)
+  needsCollection: boolean("needs_collection").notNull().default(false), // Collected < claim amount (collect from patient)
+  missingClaim: boolean("missing_claim").notNull().default(false), // No claim number available
+  amountDifference: decimal("amount_difference", { precision: 10, scale: 2 }), // Difference between collected and claim amount
+  
   // Audit fields
   processedBy: varchar("processed_by").references(() => users.id),
   createdAt: timestamp("created_at").notNull().defaultNow(),
