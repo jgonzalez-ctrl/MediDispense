@@ -560,6 +560,13 @@ export const cashPay = pgTable("cash_pay", {
   typeDuplicated: text("type_duplicated"), // Type duplicated (reason)
   amountDuplicated: decimal("amount_duplicated", { precision: 10, scale: 2 }),
   
+  // Clover payment transaction details
+  cloverChargeId: text("clover_charge_id"),
+  cloverPaymentStatus: text("clover_payment_status"), // 'pending', 'succeeded', 'failed'
+  cloverRefundId: text("clover_refund_id"),
+  cloverRefundAmount: decimal("clover_refund_amount", { precision: 10, scale: 2 }),
+  cloverRefundedAt: timestamp("clover_refunded_at"),
+  
   // Audit fields
   processedBy: varchar("processed_by").references(() => users.id),
   createdAt: timestamp("created_at").notNull().defaultNow(),
