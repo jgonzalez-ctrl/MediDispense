@@ -2868,6 +2868,11 @@ export class DatabaseStorage implements IStorage {
       for (const [key, claims] of recordGroups.entries()) {
         const firstClaim = claims[0];
 
+        // Debug logging for patient 10288
+        if (firstClaim.patientId === '10288') {
+          console.log(`[DEBUG] Patient 10288 sync data:`, JSON.stringify(claims, null, 2));
+        }
+
         // Check if record already exists (by patientId + appointmentDate)
         const existing = await db
           .select()
