@@ -565,8 +565,8 @@ export default function BillingPage() {
 
     switch (sortColumn) {
       case "date":
-        aVal = new Date(a.appointmentDate).getTime();
-        bVal = new Date(b.appointmentDate).getTime();
+        aVal = a.appointmentDate ? new Date(a.appointmentDate).getTime() : 0;
+        bVal = b.appointmentDate ? new Date(b.appointmentDate).getTime() : 0;
         break;
       case "patientId":
         aVal = a.patientId;
@@ -797,7 +797,7 @@ export default function BillingPage() {
                         data-testid={`row-patient-${record.id}`}
                       >
                         <td className="px-2 py-1.5 border-r border-border whitespace-nowrap">
-                          {record.appointmentDate ? format(new Date(record.appointmentDate + 'T12:00:00'), "M/d/yy") : "-"}
+                          {record.appointmentDate && record.appointmentDate !== '' ? format(new Date(record.appointmentDate + 'T12:00:00'), "M/d/yy") : "-"}
                         </td>
                         <td className="px-2 py-1.5 border-r border-border font-medium text-blue-600">
                           {record.patientId}
