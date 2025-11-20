@@ -2405,6 +2405,42 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Get all claims for a cash-pay record
+  app.get("/api/billing/cash-pay/:id/claims", requireAuth, async (req, res) => {
+    try {
+      const user = req.user;
+      if (!user || (user.role !== USER_ROLE.FRONT_DESK && user.role !== USER_ROLE.ADMIN && user.role !== USER_ROLE.MANAGER)) {
+        return res.status(403).json({ error: "Forbidden: Insufficient permissions" });
+      }
+      
+      const claims = await storage.getCashPayClaimsByRecordId(req.params.id);
+      res.json(claims);
+    } catch (error) {
+      console.error("Error fetching cash-pay claims:", error);
+      res.status(500).json({ error: "Failed to fetch cash-pay claims" });
+    }
+  });
+
+  // Set selected claim for a cash-pay record
+  app.post("/api/billing/cash-pay/:id/claims/:claimId/select", requireAuth, async (req, res) => {
+    try {
+      const user = req.user;
+      if (!user || (user.role !== USER_ROLE.FRONT_DESK && user.role !== USER_ROLE.ADMIN && user.role !== USER_ROLE.MANAGER)) {
+        return res.status(403).json({ error: "Forbidden: Insufficient permissions" });
+      }
+      
+      await storage.setSelectedClaim(req.params.id, req.params.claimId);
+      
+      // Recalculate flags after claim selection change
+      await recalculateCashPayFlags(req.params.id, user.id);
+      
+      res.json({ success: true, message: "Claim selected successfully" });
+    } catch (error) {
+      console.error("Error selecting claim:", error);
+      res.status(500).json({ error: "Failed to select claim" });
+    }
+  });
+
   // Update a cash-pay record
   app.put("/api/billing/cash-pay/:id", requireAuth, async (req, res) => {
     try {

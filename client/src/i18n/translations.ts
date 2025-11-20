@@ -409,6 +409,10 @@ export const translations = {
         paymentInfo: "Payment Information",
         totalPaid: "Total Paid",
         timesPaid: "Times Paid",
+        
+        // Claim selector
+        multipleClaims: "Multiple Claims Available - Select One",
+        selectedClaim: "Selected",
       },
       
       // Status values
@@ -437,6 +441,8 @@ export const translations = {
         recordUpdated: "Billing record updated successfully",
         recordUpdateFailed: "Failed to update billing record",
         initialsRequired: "Please enter your initials",
+        claimSelected: "Claim selected successfully. Record data has been updated.",
+        claimSelectionFailed: "Failed to select claim. Please try again.",
       },
     },
     
@@ -891,6 +897,10 @@ export const translations = {
         paymentInfo: "Información de Pagos",
         totalPaid: "Total Pagado",
         timesPaid: "Veces Pagado",
+        
+        // Claim selector
+        multipleClaims: "Múltiples Reclamos Disponibles - Seleccione Uno",
+        selectedClaim: "Seleccionado",
       },
       
       // Status values
@@ -919,6 +929,8 @@ export const translations = {
         recordUpdated: "Registro de facturación actualizado exitosamente",
         recordUpdateFailed: "Error al actualizar registro de facturación",
         initialsRequired: "Por favor ingrese sus iniciales",
+        claimSelected: "Reclamo seleccionado exitosamente. Los datos del registro han sido actualizados.",
+        claimSelectionFailed: "Error al seleccionar reclamo. Por favor intente de nuevo.",
       },
     },
     

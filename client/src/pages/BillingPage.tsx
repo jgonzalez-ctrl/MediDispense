@@ -25,7 +25,7 @@ import { queryClient, apiRequest } from "@/lib/queryClient";
 import { Loader2, RefreshCw, DollarSign, Calendar, CreditCard, Undo2, ArrowUpDown, ArrowUp, ArrowDown, AlertTriangle, TrendingDown, TrendingUp } from "lucide-react";
 import { format } from "date-fns";
 import { useT } from "@/i18n/I18nContext";
-import type { CashPay, CashPayHistory } from "@/../../shared/schema";
+import type { CashPay, CashPayHistory, CashPayClaim } from "@/../../shared/schema";
 
 interface BillingDetailModalProps {
   record: CashPay | null;
@@ -59,6 +59,11 @@ function BillingDetailModal({ record, isOpen, onClose }: BillingDetailModalProps
 
   const { data: history = [] } = useQuery<CashPayHistory[]>({
     queryKey: ["/api/billing/cash-pay", record?.id, "history"],
+    enabled: !!record,
+  });
+
+  const { data: claims = [], isLoading: claimsLoading } = useQuery<CashPayClaim[]>({
+    queryKey: ["/api/billing/cash-pay", record?.id, "claims"],
     enabled: !!record,
   });
 
@@ -130,6 +135,28 @@ function BillingDetailModal({ record, isOpen, onClose }: BillingDetailModalProps
       toast({
         title: t("common.error"),
         description: error.message || "Failed to process refund",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const selectClaimMutation = useMutation({
+    mutationFn: async (claimId: string) => {
+      if (!record) return;
+      return await apiRequest("POST", `/api/billing/cash-pay/${record.id}/claims/${claimId}/select`, {});
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/billing/cash-pay"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/billing/cash-pay", record?.id, "claims"] });
+      toast({
+        title: t("common.success"),
+        description: t("billing.messages.claimSelected"),
+      });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: t("common.error"),
+        description: error.message || t("billing.messages.claimSelectionFailed"),
         variant: "destructive",
       });
     },
@@ -287,6 +314,67 @@ function BillingDetailModal({ record, isOpen, onClose }: BillingDetailModalProps
                   />
                 </div>
               </div>
+
+              {/* Claim Selector - Show only when multiple claims exist */}
+              {claims.length > 1 && (
+                <div className="border rounded-md p-4 bg-blue-50/50 dark:bg-blue-900/20 border-blue-200 space-y-3">
+                  <div className="text-sm font-medium text-blue-700 dark:text-blue-300 mb-2">
+                    {t("billing.modal.multipleClaims")}
+                  </div>
+                  <div className="grid grid-cols-1 gap-2">
+                    {claims.map((claim) => (
+                      <button
+                        key={claim.id}
+                        type="button"
+                        onClick={() => selectClaimMutation.mutate(claim.claimId)}
+                        disabled={claim.isSelected || selectClaimMutation.isPending}
+                        className={`
+                          p-3 rounded-md border text-left transition-all
+                          ${claim.isSelected 
+                            ? 'bg-blue-100 dark:bg-blue-900/40 border-blue-400 dark:border-blue-600' 
+                            : 'bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700 hover-elevate active-elevate-2'
+                          }
+                          ${selectClaimMutation.isPending ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}
+                        `}
+                        data-testid={`button-select-claim-${claim.claimId}`}
+                      >
+                        <div className="flex items-center justify-between mb-2">
+                          <div className="font-medium text-sm">
+                            Claim #{claim.claimId}
+                            {claim.isSelected && (
+                              <Badge variant="outline" className="ml-2 bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300 border-blue-300">
+                                {t("billing.modal.selectedClaim")}
+                              </Badge>
+                            )}
+                          </div>
+                          {claim.eobBalance && (
+                            <div className="text-sm font-semibold">
+                              ${parseFloat(claim.eobBalance).toFixed(2)}
+                            </div>
+                          )}
+                        </div>
+                        <div className="grid grid-cols-3 gap-2 text-xs text-muted-foreground">
+                          {claim.copay && (
+                            <div>
+                              <span className="font-medium">Copay:</span> ${parseFloat(claim.copay).toFixed(2)}
+                            </div>
+                          )}
+                          {claim.deductible && (
+                            <div>
+                              <span className="font-medium">Deductible:</span> ${parseFloat(claim.deductible).toFixed(2)}
+                            </div>
+                          )}
+                          {claim.coinsurance && (
+                            <div>
+                              <span className="font-medium">Coinsurance:</span> ${parseFloat(claim.coinsurance).toFixed(2)}
+                            </div>
+                          )}
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
 
               {/* Claim Comparison */}
               {record.claimNumber && record.amount && (
