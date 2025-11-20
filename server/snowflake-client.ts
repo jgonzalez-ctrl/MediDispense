@@ -341,10 +341,10 @@ WITH appt AS (
       ) AS rn
     FROM APPOINTMENT a
     WHERE a.SCHEDULINGPROVIDER IN (
-        'efoster24','wnunez1','Luz_Acosta','ORTIZ_R','Jean_Torres_Davila'
+        'efoster24','wnunez1','~LAB','Luz_Acosta','ORTIZ_R','~NURSE_VISITS','Jean_Torres_Davila'
       )
-      AND a.APPOINTMENTDATE >= DATEADD('MONTH', -12, CURRENT_DATE)
-      AND a.APPOINTMENTDATE <= CURRENT_DATE
+      AND a.APPOINTMENTDATE >= DATE_FROM_PARTS(YEAR(CURRENT_DATE), 9, 1)
+      AND a.APPOINTMENTDATE <  DATE_FROM_PARTS(YEAR(CURRENT_DATE), 11, 1)
       AND a.PATIENTID IS NOT NULL
   )
   WHERE rn = 1
@@ -405,12 +405,8 @@ transfers_by_appt AS (
   SELECT
     c.patientid,
     c.claimservicedate,
-    c.claimid AS claimid_representative,
-    MAX(CASE 
-      WHEN t.amount >= 0 AND (t.transactionreason = 'COPAY' OR t.transactionreason IS NULL) 
-      THEN t.amount 
-      ELSE NULL 
-    END) AS amount_positive,
+    MIN(c.claimid) AS claimid_representative,
+    MAX(CASE WHEN t.amount >= 0 THEN t.amount END) AS amount_positive,
     MIN(CASE WHEN t.amount <  0 THEN t.amount END) AS amount_negative,
     MAX(CASE WHEN t.amount >= 0 THEN t.transactiontype   END) AS type_positive,
     MAX(CASE WHEN t.amount >= 0 THEN t.transactionreason END) AS reason_positive,
@@ -419,9 +415,8 @@ transfers_by_appt AS (
   FROM claim c
   JOIN transaction t
     ON t.claimid = c.claimid
-  WHERE t.transactiontype = 'TRANSFEROUT'
+  WHERE t.transactiontype = 'TRANSFEROUT' OR t.transactiontype = 'PAYMENT'
   GROUP BY
-    c.claimid,
     c.patientid,
     c.claimservicedate
 )
@@ -434,9 +429,18 @@ SELECT
            ap.SCHEDULINGPROVIDER)         AS "PROVIDER",
   in1.insurance_name                      AS "INSURANCE",
 
+  NULL                                    AS "COPAY",
+  NULL                                    AS "DEDUCTIBLE",
+  NULL                                    AS "COINSURANCE",
+  NULL                                    AS "ALLOWANCE",
+  NULL                                    AS "BALANCE",
+  NULL                                    AS "INITIALS",
+
   pca.note                                AS "NOTES",
+  NULL                                    AS "STATUS",
 
   ta.claimid_representative               AS "CLAIM_NUMBER",
+  NULL                                    AS "STATUS_CLAIM",
 
   CASE
     WHEN ta.amount_positive IS NOT NULL THEN ta.amount_positive
@@ -471,7 +475,6 @@ LEFT JOIN patient_chartalert pca
 LEFT JOIN transfers_by_appt ta
   ON ta.patientid        = ap.PATIENTID
  AND ta.claimservicedate = DATE(ap.APPOINTMENTDATE)
-WHERE in1.insurance_name != 'BLISS CARES PROGRAM' OR in1.insurance_name IS NULL
 ORDER BY
   ap.APPOINTMENTDATE DESC,
   ap.PATIENTID
