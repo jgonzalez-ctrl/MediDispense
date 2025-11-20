@@ -13,7 +13,8 @@ import {
   Calendar,
   BookOpen,
   HeartHandshake,
-  DollarSign
+  DollarSign,
+  TrendingUp
 } from "lucide-react";
 import {
   Sidebar,
@@ -200,18 +201,32 @@ export function AppSidebar() {
               
               {/* Visible to Front Desk, Manager, and Admin: Billing */}
               {user && (user.role === 'front_desk' || user.role === 'manager' || user.role === 'admin') && (
-                <SidebarMenuItem>
-                  <SidebarMenuButton 
-                    asChild 
-                    className={location === "/billing" ? "bg-sidebar-accent" : ""}
-                    data-testid="nav-billing"
-                  >
-                    <Link href="/billing">
-                      <DollarSign className="h-4 w-4" />
-                      <span>Billing</span>
-                    </Link>
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
+                <>
+                  <SidebarMenuItem>
+                    <SidebarMenuButton 
+                      asChild 
+                      className={location === "/billing" ? "bg-sidebar-accent" : ""}
+                      data-testid="nav-billing"
+                    >
+                      <Link href="/billing">
+                        <DollarSign className="h-4 w-4" />
+                        <span>Billing</span>
+                      </Link>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                  <SidebarMenuItem>
+                    <SidebarMenuButton 
+                      asChild 
+                      className={location === "/debt-collection" ? "bg-sidebar-accent" : ""}
+                      data-testid="nav-debt-collection"
+                    >
+                      <Link href="/debt-collection">
+                        <TrendingUp className="h-4 w-4" />
+                        <span>Deudas y Cobros</span>
+                      </Link>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                </>
               )}
               
               {/* Always visible: Role Manual */}

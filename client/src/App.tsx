@@ -34,6 +34,7 @@ import Settings from "@/pages/Settings";
 import Training from "@/pages/Training";
 import CareManagerDashboard from "@/pages/CareManagerDashboard";
 import BillingPage from "@/pages/BillingPage";
+import DebtCollectionPage from "@/pages/DebtCollectionPage";
 import { NotificationCenter, NotificationBadge } from "@/components/NotificationCenter";
 import { Loader2 } from "lucide-react";
 
@@ -78,6 +79,7 @@ function ProtectedRouter() {
       <Route path="/inventory" component={Inventory} />
       <Route path="/reports" component={Reports} />
       <Route path="/billing" component={BillingPage} />
+      <Route path="/debt-collection" component={DebtCollectionPage} />
       <Route path="/care-manager" component={CareManagerDashboard} />
       <Route path="/role-manual" component={RoleManual} />
       <Route path="/audit-logs" component={AuditLogs} />
