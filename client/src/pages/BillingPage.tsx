@@ -405,23 +405,8 @@ function BillingDetailModal({ record, isOpen, onClose }: BillingDetailModalProps
 
         <DialogFooter className="flex-col sm:flex-row gap-2">
           <div className="flex gap-2 w-full sm:w-auto">
-            {record.status === 'collected' && record.cloverChargeId && (
-              <Button
-                variant="destructive"
-                onClick={handleProcessRefund}
-                disabled={refundMutation.isPending || record.cloverRefundId !== null}
-                data-testid="button-refund-payment"
-                className="flex-1 sm:flex-initial"
-              >
-                {refundMutation.isPending ? (
-                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                ) : (
-                  <Undo2 className="w-4 h-4 mr-2" />
-                )}
-                {record.cloverRefundId ? 'Refunded' : 'Refund'}
-              </Button>
-            )}
-            {record.status !== 'collected' && balance < 0 && (
+            {/* Show Collect button when there's a negative balance (money owed to clinic) */}
+            {balance < 0 && !record.cloverChargeId && (
               <Button
                 variant="default"
                 onClick={handleProcessPayment}
@@ -435,6 +420,34 @@ function BillingDetailModal({ record, isOpen, onClose }: BillingDetailModalProps
                   <CreditCard className="w-4 h-4 mr-2" />
                 )}
                 Collect ${Math.abs(balance).toFixed(2)}
+              </Button>
+            )}
+            {/* Show Refund button when payment has been processed via Clover */}
+            {record.cloverChargeId && !record.cloverRefundId && (
+              <Button
+                variant="destructive"
+                onClick={handleProcessRefund}
+                disabled={refundMutation.isPending}
+                data-testid="button-refund-payment"
+                className="flex-1 sm:flex-initial"
+              >
+                {refundMutation.isPending ? (
+                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                ) : (
+                  <Undo2 className="w-4 h-4 mr-2" />
+                )}
+                Refund
+              </Button>
+            )}
+            {/* Show "Already Refunded" indicator */}
+            {record.cloverRefundId && (
+              <Button
+                variant="outline"
+                disabled
+                className="flex-1 sm:flex-initial opacity-50"
+              >
+                <Undo2 className="w-4 h-4 mr-2" />
+                Refunded (${parseFloat(record.cloverRefundAmount || "0").toFixed(2)})
               </Button>
             )}
           </div>
