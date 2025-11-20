@@ -586,6 +586,37 @@ export const cashPay = pgTable("cash_pay", {
   snowflakeSyncedAt: timestamp("snowflake_synced_at"),
 });
 
+// Cash Pay Claims - stores multiple claim options for each cash-pay record
+export const cashPayClaims = pgTable("cash_pay_claims", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  cashPayId: varchar("cash_pay_id").references(() => cashPay.id, { onDelete: 'cascade' }).notNull(),
+  claimId: text("claim_id").notNull(), // Claim number from Snowflake
+  
+  // EOB Balance (from TRANSFEROUT)
+  eobBalance: decimal("eob_balance", { precision: 10, scale: 2 }),
+  
+  // Payment type amounts extracted from TRANSFEROUT transactions
+  copay: decimal("copay", { precision: 10, scale: 2 }),
+  deductible: decimal("deductible", { precision: 10, scale: 2 }),
+  coinsurance: decimal("coinsurance", { precision: 10, scale: 2 }),
+  
+  // Payment details (from PAYMENT transactions)
+  paymentTotal: decimal("payment_total", { precision: 10, scale: 2 }),
+  paymentCount: integer("payment_count"),
+  
+  // Transaction details
+  transactionType: text("transaction_type"),
+  transactionReason: text("transaction_reason"),
+  amountDuplicated: decimal("amount_duplicated", { precision: 10, scale: 2 }),
+  typeDuplicated: text("type_duplicated"),
+  
+  // Selection tracking
+  isSelected: boolean("is_selected").notNull().default(false),
+  
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
 // Cash Pay History - audit trail for all actions
 export const cashPayHistory = pgTable("cash_pay_history", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
@@ -620,7 +651,15 @@ export const insertCashPayHistorySchema = createInsertSchema(cashPayHistory).omi
   createdAt: true,
 });
 
+export const insertCashPayClaimSchema = createInsertSchema(cashPayClaims).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
 export type CashPay = typeof cashPay.$inferSelect;
 export type InsertCashPay = z.infer<typeof insertCashPaySchema>;
 export type CashPayHistory = typeof cashPayHistory.$inferSelect;
 export type InsertCashPayHistory = z.infer<typeof insertCashPayHistorySchema>;
+export type CashPayClaim = typeof cashPayClaims.$inferSelect;
+export type InsertCashPayClaim = z.infer<typeof insertCashPayClaimSchema>;

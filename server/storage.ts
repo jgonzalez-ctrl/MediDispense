@@ -15,6 +15,7 @@ import {
   careManagerActions,
   careManagerSyncState,
   cashPay,
+  cashPayClaims,
   cashPayHistory,
   ENTRY_METHOD,
   INJECTION_STATUS,
@@ -54,6 +55,8 @@ import {
   type InsertCareManagerSyncState,
   type CashPay,
   type InsertCashPay,
+  type CashPayClaim,
+  type InsertCashPayClaim,
   type CashPayHistory,
   type InsertCashPayHistory
 } from "@shared/schema";
@@ -259,6 +262,12 @@ export interface IStorage {
   createCashPayHistoryEntry(history: InsertCashPayHistory): Promise<CashPayHistory>;
   getCashPayHistory(cashPayId: string): Promise<CashPayHistory[]>;
   updateMonthlyAllowances(monthYear: string): Promise<{ recordsUpdated: number }>;
+  
+  // Cash Pay Claims methods
+  createCashPayClaim(claim: InsertCashPayClaim): Promise<CashPayClaim>;
+  getCashPayClaimsByRecordId(recordId: string): Promise<CashPayClaim[]>;
+  updateCashPayClaim(id: string, updates: Partial<InsertCashPayClaim>): Promise<CashPayClaim | undefined>;
+  setSelectedClaim(recordId: string, claimId: string): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -2836,6 +2845,8 @@ export class DatabaseStorage implements IStorage {
       let newRecordsCreated = 0;
       let existingRecordsUpdated = 0;
 
+      // Group records by (patientId + appointmentDate) to handle multiple claims
+      const recordGroups = new Map<string, typeof billingData>();
       for (const record of billingData) {
         // Skip records with excluded providers or insurance
         if (
@@ -2843,8 +2854,19 @@ export class DatabaseStorage implements IStorage {
           record.provider === '~NURSE_VISITS' ||
           record.insurance === 'BLISS CARES PROGRAM'
         ) {
-          continue; // Skip this record
+          continue;
         }
+
+        const key = `${record.patientId}_${record.appointmentDate.toISOString().split('T')[0]}`;
+        if (!recordGroups.has(key)) {
+          recordGroups.set(key, []);
+        }
+        recordGroups.get(key)!.push(record);
+      }
+
+      // Process each group (one cash_pay record, multiple cash_pay_claims)
+      for (const [key, claims] of recordGroups.entries()) {
+        const firstClaim = claims[0];
 
         // Check if record already exists (by patientId + appointmentDate)
         const existing = await db
@@ -2852,31 +2874,101 @@ export class DatabaseStorage implements IStorage {
           .from(cashPay)
           .where(
             and(
-              eq(cashPay.patientId, record.patientId),
-              sql`DATE(${cashPay.appointmentDate}) = DATE(${record.appointmentDate.toISOString()})`
+              eq(cashPay.patientId, firstClaim.patientId),
+              sql`DATE(${cashPay.appointmentDate}) = DATE(${firstClaim.appointmentDate.toISOString()})`
             )
           )
           .limit(1);
 
         // ONLY update existing records, do NOT create new ones
         if (existing.length > 0) {
-          // Update ONLY claim-related fields from Snowflake
-          await db
-            .update(cashPay)
-            .set({
-              copay: record.copay?.toString(),
-              deductible: record.deductible?.toString(),
-              coinsurance: record.coinsurance?.toString(),
-              claimNumber: record.claimNumber,
-              amount: record.amount?.toString(),
-              typeDuplicated: record.typeDuplicated,
-              amountDuplicated: record.amountDuplicated?.toString(),
-              paymentTotal: record.paymentTotal?.toString(),
-              paymentCount: record.paymentCount,
-              snowflakeSyncedAt: new Date(),
-              updatedAt: new Date(),
-            })
-            .where(eq(cashPay.id, existing[0].id));
+          const cashPayId = existing[0].id;
+
+          // Use transaction to ensure atomicity and prevent race conditions
+          await db.transaction(async (tx) => {
+            // Lock the parent record to prevent concurrent updates
+            await tx
+              .select()
+              .from(cashPay)
+              .where(eq(cashPay.id, cashPayId))
+              .for('update');
+
+            // Delete existing claims for this record
+            await tx
+              .delete(cashPayClaims)
+              .where(eq(cashPayClaims.cashPayId, cashPayId));
+
+            // Insert claims in their original order, marking ONLY the first one as selected
+            for (let i = 0; i < claims.length; i++) {
+              const claim = claims[i];
+              await tx.insert(cashPayClaims).values({
+                cashPayId,
+                claimId: claim.claimNumber || `NO_CLAIM_${i}`, // Handle null claim numbers
+                eobBalance: claim.amount?.toString(),
+                copay: claim.copay?.toString(),
+                deductible: claim.deductible?.toString(),
+                coinsurance: claim.coinsurance?.toString(),
+                paymentTotal: claim.paymentTotal?.toString(),
+                paymentCount: claim.paymentCount,
+                transactionType: claim.transactionType,
+                transactionReason: claim.typeDuplicated,
+                amountDuplicated: claim.amountDuplicated?.toString(),
+                typeDuplicated: claim.typeDuplicated,
+                isSelected: i === 0, // ONLY first claim is selected
+              });
+            }
+
+            // Fetch the selected claim with deterministic ordering
+            const [selectedClaim] = await tx
+              .select()
+              .from(cashPayClaims)
+              .where(
+                and(
+                  eq(cashPayClaims.cashPayId, cashPayId),
+                  eq(cashPayClaims.isSelected, true)
+                )
+              )
+              .orderBy(cashPayClaims.createdAt) // Deterministic ordering
+              .limit(1);
+
+            if (!selectedClaim) {
+              throw new Error(`No selected claim found for cashPayId ${cashPayId} after insertion`);
+            }
+
+            // Update cash_pay record with data from the SELECTED claim
+            await tx
+              .update(cashPay)
+              .set({
+                copay: selectedClaim.copay,
+                deductible: selectedClaim.deductible,
+                coinsurance: selectedClaim.coinsurance,
+                claimNumber: selectedClaim.claimId,
+                amount: selectedClaim.eobBalance,
+                typeDuplicated: selectedClaim.typeDuplicated,
+                amountDuplicated: selectedClaim.amountDuplicated,
+                paymentTotal: selectedClaim.paymentTotal,
+                paymentCount: selectedClaim.paymentCount,
+                snowflakeSyncedAt: new Date(),
+                updatedAt: new Date(),
+              })
+              .where(eq(cashPay.id, cashPayId));
+
+            // Verify exactly one claim is selected
+            const selectedCount = await tx
+              .select({ count: count() })
+              .from(cashPayClaims)
+              .where(
+                and(
+                  eq(cashPayClaims.cashPayId, cashPayId),
+                  eq(cashPayClaims.isSelected, true)
+                )
+              );
+
+            if (selectedCount[0].count !== 1) {
+              throw new Error(`Consistency violation: ${selectedCount[0].count} claims selected for cashPayId ${cashPayId}, expected exactly 1`);
+            }
+          });
+          
           existingRecordsUpdated++;
         }
         // If record doesn't exist, we skip it (no new records created)
@@ -3008,6 +3100,117 @@ export class DatabaseStorage implements IStorage {
     }
 
     return { recordsUpdated };
+  }
+
+  // Cash Pay Claims methods
+  async createCashPayClaim(claim: InsertCashPayClaim): Promise<CashPayClaim> {
+    const [created] = await db
+      .insert(cashPayClaims)
+      .values(claim)
+      .returning();
+    return created;
+  }
+
+  async getCashPayClaimsByRecordId(recordId: string): Promise<CashPayClaim[]> {
+    return await db
+      .select()
+      .from(cashPayClaims)
+      .where(eq(cashPayClaims.cashPayId, recordId))
+      .orderBy(cashPayClaims.claimId);
+  }
+
+  async updateCashPayClaim(id: string, updates: Partial<InsertCashPayClaim>): Promise<CashPayClaim | undefined> {
+    const [updated] = await db
+      .update(cashPayClaims)
+      .set({
+        ...updates,
+        updatedAt: new Date(),
+      })
+      .where(eq(cashPayClaims.id, id))
+      .returning();
+    return updated || undefined;
+  }
+
+  async setSelectedClaim(recordId: string, claimId: string): Promise<void> {
+    // Use transaction to ensure exactly one claim is selected and prevent race conditions
+    await db.transaction(async (tx) => {
+      // Lock the parent record to prevent concurrent updates
+      await tx
+        .select()
+        .from(cashPay)
+        .where(eq(cashPay.id, recordId))
+        .for('update');
+
+      // Verify the claim exists and belongs to this record
+      const [targetClaim] = await tx
+        .select()
+        .from(cashPayClaims)
+        .where(
+          and(
+            eq(cashPayClaims.id, claimId),
+            eq(cashPayClaims.cashPayId, recordId)
+          )
+        )
+        .limit(1);
+
+      if (!targetClaim) {
+        throw new Error(`Invalid claim ID: ${claimId} for record ${recordId}`);
+      }
+
+      // Deselect all claims for this record
+      await tx
+        .update(cashPayClaims)
+        .set({ isSelected: false })
+        .where(eq(cashPayClaims.cashPayId, recordId));
+
+      // Select the specified claim
+      const selectedRows = await tx
+        .update(cashPayClaims)
+        .set({ isSelected: true })
+        .where(
+          and(
+            eq(cashPayClaims.cashPayId, recordId),
+            eq(cashPayClaims.id, claimId)
+          )
+        )
+        .returning();
+
+      if (selectedRows.length !== 1) {
+        throw new Error(`Failed to select claim ${claimId} - affected ${selectedRows.length} rows`);
+      }
+
+      // Update the parent cash_pay record with the selected claim's data
+      await tx
+        .update(cashPay)
+        .set({
+          copay: targetClaim.copay,
+          deductible: targetClaim.deductible,
+          coinsurance: targetClaim.coinsurance,
+          claimNumber: targetClaim.claimId,
+          amount: targetClaim.eobBalance,
+          paymentTotal: targetClaim.paymentTotal,
+          paymentCount: targetClaim.paymentCount,
+          typeDuplicated: targetClaim.typeDuplicated,
+          amountDuplicated: targetClaim.amountDuplicated,
+          updatedAt: new Date(),
+        })
+        .where(eq(cashPay.id, recordId));
+
+      // Verify exactly one claim is selected after transaction
+      const selectedCount = await tx
+        .select({ count: count() })
+        .from(cashPayClaims)
+        .where(
+          and(
+            eq(cashPayClaims.cashPayId, recordId),
+            eq(cashPayClaims.isSelected, true)
+          )
+        );
+
+      if (selectedCount[0].count !== 1) {
+        throw new Error(`Consistency violation: ${selectedCount[0].count} claims selected for record ${recordId}, expected exactly 1`);
+      }
+    });
   }
 }
 

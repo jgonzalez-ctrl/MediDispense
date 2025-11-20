@@ -415,10 +415,35 @@ transfers_by_appt AS (
     SUM(CASE WHEN t.transactiontype = 'PAYMENT' AND t.transactionmethod ILIKE '%MC/VISA%' THEN t.amount ELSE 0 END) AS payment_total,
     COUNT(CASE WHEN t.transactiontype = 'PAYMENT' AND t.transactionmethod ILIKE '%MC/VISA%' THEN 1 END) AS payment_count,
     -- Extract COPAY, DEDUCTIBLE, COINSURANCE from TRANSFEROUT transactions
-    SUM(CASE WHEN t.transactiontype = 'TRANSFEROUT' AND t.transactionreason ILIKE '%COPAY%' THEN ABS(t.amount) ELSE 0 END) AS copay_total,
-    SUM(CASE WHEN t.transactiontype = 'TRANSFEROUT' AND t.transactionreason ILIKE '%DEDUCTIBLE%' THEN ABS(t.amount) ELSE 0 END) AS deductible_total,
-    SUM(CASE WHEN t.transactiontype = 'TRANSFEROUT' AND t.transactionreason ILIKE '%COINSURANCE%' THEN ABS(t.amount) ELSE 0 END) AS coinsurance_total,
-    ROW_NUMBER() OVER (PARTITION BY c.patientid, c.claimservicedate ORDER BY c.claimid) AS rn
+    -- Standardize transactionreason: handle variations like "CO INSURANCE", "CO-INS", "COINSURANCE", etc.
+    SUM(CASE 
+      WHEN t.transactiontype = 'TRANSFEROUT' 
+        AND (
+          UPPER(TRIM(REPLACE(REPLACE(t.transactionreason, ' ', ''), '-', ''))) LIKE '%COPAY%'
+          OR UPPER(TRIM(t.transactionreason)) = 'COPAY'
+        )
+      THEN ABS(t.amount) 
+      ELSE 0 
+    END) AS copay_total,
+    SUM(CASE 
+      WHEN t.transactiontype = 'TRANSFEROUT' 
+        AND (
+          UPPER(TRIM(REPLACE(REPLACE(t.transactionreason, ' ', ''), '-', ''))) LIKE '%DEDUCTIBLE%'
+          OR UPPER(TRIM(t.transactionreason)) = 'DEDUCTIBLE'
+        )
+      THEN ABS(t.amount) 
+      ELSE 0 
+    END) AS deductible_total,
+    SUM(CASE 
+      WHEN t.transactiontype = 'TRANSFEROUT' 
+        AND (
+          UPPER(TRIM(REPLACE(REPLACE(t.transactionreason, ' ', ''), '-', ''))) LIKE '%COINSURANCE%'
+          OR UPPER(TRIM(REPLACE(REPLACE(t.transactionreason, ' ', ''), '-', ''))) LIKE '%COINS%'
+          OR UPPER(TRIM(t.transactionreason)) IN ('CO INSURANCE', 'CO-INSURANCE', 'COINSURANCE')
+        )
+      THEN ABS(t.amount) 
+      ELSE 0 
+    END) AS coinsurance_total
   FROM claim c
   JOIN transaction t
     ON t.claimid = c.claimid
@@ -431,26 +456,6 @@ transfers_by_appt AS (
     c.patientid,
     c.claimservicedate,
     c.claimid
-),
-
-transfers_by_appt_dedup AS (
-  SELECT
-    patientid,
-    claimservicedate,
-    claimid_representative,
-    amount_positive,
-    amount_negative,
-    type_positive,
-    reason_positive,
-    type_negative,
-    reason_negative,
-    payment_total,
-    payment_count,
-    copay_total,
-    deductible_total,
-    coinsurance_total
-  FROM transfers_by_appt
-  WHERE rn = 1
 )
 
 SELECT
@@ -507,7 +512,7 @@ LEFT JOIN ins_named in1
  AND in1.rn = 1
 LEFT JOIN patient_chartalert pca
   ON pca.patientid = ap.PATIENTID
-LEFT JOIN transfers_by_appt_dedup ta
+LEFT JOIN transfers_by_appt ta
   ON ta.patientid        = ap.PATIENTID
  AND ta.claimservicedate = DATE(ap.APPOINTMENTDATE)
 ORDER BY
