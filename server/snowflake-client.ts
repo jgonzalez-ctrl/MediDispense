@@ -412,13 +412,17 @@ transfers_by_appt AS (
     MAX(CASE WHEN t.amount >= 0 AND t.transactiontype = 'TRANSFEROUT' THEN t.transactionreason END) AS reason_positive,
     MAX(CASE WHEN t.amount <  0 AND t.transactiontype = 'TRANSFEROUT' THEN t.transactiontype   END) AS type_negative,
     MAX(CASE WHEN t.amount <  0 AND t.transactiontype = 'TRANSFEROUT' THEN t.transactionreason END) AS reason_negative,
-    SUM(CASE WHEN t.transactiontype = 'PAYMENT' THEN t.amount ELSE 0 END) AS payment_total,
-    COUNT(CASE WHEN t.transactiontype = 'PAYMENT' THEN 1 END) AS payment_count,
+    SUM(CASE WHEN t.transactiontype = 'PAYMENT' AND t.transactionmethod ILIKE '%MC/VISA%' THEN t.amount ELSE 0 END) AS payment_total,
+    COUNT(CASE WHEN t.transactiontype = 'PAYMENT' AND t.transactionmethod ILIKE '%MC/VISA%' THEN 1 END) AS payment_count,
     ROW_NUMBER() OVER (PARTITION BY c.patientid, c.claimservicedate ORDER BY c.claimid) AS rn
   FROM claim c
   JOIN transaction t
     ON t.claimid = c.claimid
-  WHERE t.transactiontype = 'TRANSFEROUT' OR t.transactiontype = 'PAYMENT'
+  WHERE(
+      t.transactiontype = 'PAYMENT'
+      AND t.transactionmethod ILIKE '%MC/VISA%'
+    )
+    OR t.transactiontype = 'TRANSFEROUT'
   GROUP BY
     c.patientid,
     c.claimservicedate,
