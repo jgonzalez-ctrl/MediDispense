@@ -22,7 +22,7 @@ import {
 } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { queryClient, apiRequest } from "@/lib/queryClient";
-import { Loader2, RefreshCw, DollarSign, Calendar, CreditCard, Undo2, ArrowUpDown, ArrowUp, ArrowDown } from "lucide-react";
+import { Loader2, RefreshCw, DollarSign, Calendar, CreditCard, Undo2, ArrowUpDown, ArrowUp, ArrowDown, AlertTriangle, TrendingDown, TrendingUp } from "lucide-react";
 import { format } from "date-fns";
 import { useT } from "@/i18n/I18nContext";
 import type { CashPay, CashPayHistory } from "@/../../shared/schema";
@@ -785,7 +785,8 @@ export default function BillingPage() {
                     </th>
                     <th className="text-left px-2 py-2 font-semibold border-r border-border uppercase">{t("billing.table.claimNumber")}</th>
                     <th className="text-left px-2 py-2 font-semibold border-r border-border uppercase">{t("billing.table.paymentType")}</th>
-                    <th className="text-right px-2 py-2 font-semibold uppercase">{t("billing.table.amount")}</th>
+                    <th className="text-right px-2 py-2 font-semibold border-r border-border uppercase">{t("billing.table.amount")}</th>
+                    <th className="text-center px-2 py-2 font-semibold uppercase">Flags</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -881,7 +882,7 @@ export default function BillingPage() {
                             ? record.typeDuplicated
                             : "-"}
                         </td>
-                        <td className={`px-2 py-1.5 text-right ${
+                        <td className={`px-2 py-1.5 text-right border-r border-border ${
                           record.amount && parseFloat(record.amount) > 0 
                             ? "bg-green-100 dark:bg-green-900/30 font-semibold" 
                             : record.amount && parseFloat(record.amount) < 0
@@ -891,6 +892,25 @@ export default function BillingPage() {
                           {record.amount 
                             ? `$${parseFloat(record.amount).toFixed(2)}` 
                             : "-"}
+                        </td>
+                        <td className="px-2 py-1.5 text-center">
+                          <div className="flex items-center justify-center gap-1">
+                            {record.needsRefund && (
+                              <Badge variant="destructive" className="text-xs" title="Needs Refund">
+                                <TrendingDown className="w-3 h-3" />
+                              </Badge>
+                            )}
+                            {record.needsCollection && (
+                              <Badge variant="default" className="text-xs bg-yellow-600 hover:bg-yellow-700" title="Needs Collection">
+                                <TrendingUp className="w-3 h-3" />
+                              </Badge>
+                            )}
+                            {record.missingClaim && (
+                              <Badge variant="outline" className="text-xs" title="Missing Claim">
+                                <AlertTriangle className="w-3 h-3 text-orange-500" />
+                              </Badge>
+                            )}
+                          </div>
                         </td>
                       </tr>
                     );
