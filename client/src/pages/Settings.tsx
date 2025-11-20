@@ -31,6 +31,7 @@ export default function Settings() {
   const [passwordDialogOpen, setPasswordDialogOpen] = useState(false);
   const [selectedUser, setSelectedUser] = useState<User | null>(null);
   const [syncProgressOpen, setSyncProgressOpen] = useState(false);
+  const [syncInFlight, setSyncInFlight] = useState(false);
   const [syncProgress, setSyncProgress] = useState<SyncProgress[]>([
     { name: 'External Orders', status: 'pending' },
     { name: 'B20 Diagnosis', status: 'pending' },
@@ -236,6 +237,18 @@ export default function Settings() {
     },
   });
 
+  // Handle closing sync progress dialog (prevent closing while syncs are running)
+  const handleSyncProgressClose = (open: boolean) => {
+    if (!open) {
+      // Only allow closing if no syncs are currently running
+      const hasRunningSync = syncProgress.some(item => item.status === 'running');
+      if (hasRunningSync) {
+        return; // Prevent closing
+      }
+    }
+    setSyncProgressOpen(open);
+  };
+
   // Handle sync all data with progress tracking
   const handleSyncAll = async () => {
     // Reset and open progress dialog
@@ -246,6 +259,7 @@ export default function Settings() {
       { name: 'Billing Cash Pay', status: 'pending' },
     ]);
     setSyncProgressOpen(true);
+    setSyncInFlight(true);
 
     const results: any[] = [];
     let hasErrors = false;
@@ -340,6 +354,9 @@ export default function Settings() {
     queryClient.invalidateQueries({ queryKey: ['care-manager-patients'] });
     queryClient.invalidateQueries({ queryKey: ['care-manager-sync-state'] });
     queryClient.invalidateQueries({ queryKey: ['/api/billing/cash-pay'] });
+
+    // Mark sync as complete
+    setSyncInFlight(false);
 
     // Show summary toast
     toast({
@@ -562,10 +579,10 @@ export default function Settings() {
             </div>
             <Button 
               onClick={handleSyncAll}
-              disabled={syncProgressOpen}
+              disabled={syncInFlight}
               data-testid="button-sync-all"
             >
-              {syncProgressOpen ? "Syncing All..." : "Sync All Data"}
+              {syncInFlight ? "Syncing All..." : "Sync All Data"}
             </Button>
           </div>
           
@@ -881,7 +898,7 @@ export default function Settings() {
       </Dialog>
 
       {/* Sync Progress Dialog */}
-      <Dialog open={syncProgressOpen} onOpenChange={setSyncProgressOpen}>
+      <Dialog open={syncProgressOpen} onOpenChange={handleSyncProgressClose}>
         <DialogContent data-testid="dialog-sync-progress">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
