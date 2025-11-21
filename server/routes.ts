@@ -3185,6 +3185,105 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Front Desk: Update payment type for existing task
+  const updatePaymentTypeSchema = z.object({
+    paymentType: z.enum(['copay', 'deductible', 'coinsurance']),
+    amount: z.string().refine(val => {
+      const num = parseFloat(val);
+      return !isNaN(num) && isFinite(num) && num >= 0;
+    }, { message: "Amount must be a valid number (0 or greater)" }),
+    patientId: z.string().min(1),
+    appointmentDate: z.string().regex(/^\d{4}-\d{2}-\d{2}/),
+  });
+
+  app.patch("/api/front-desk/update-payment-type/:orderId", requireAuth, async (req, res) => {
+    try {
+      const { orderId } = req.params;
+      const data = updatePaymentTypeSchema.parse(req.body);
+      const user = req.user as User;
+
+      // Convert amount string to number
+      const amountNumber = parseFloat(data.amount);
+
+      // Extract month-year from normalized appointment date
+      const dateParts = data.appointmentDate.split('-');
+      const monthYear = `${dateParts[0]}-${dateParts[1]}`;
+      
+      // Normalize appointmentDate to include time component
+      const normalizedAppointmentDate = data.appointmentDate.includes('T') 
+        ? data.appointmentDate 
+        : `${data.appointmentDate}T12:00:00`;
+
+      // Find existing cash pay record for this patient/appointment
+      const existingRecords = await storage.getCashPayByPatient(data.patientId);
+      const matchingRecord = existingRecords.find(record => {
+        const recordDate = record.appointmentDate instanceof Date 
+          ? record.appointmentDate.toISOString().split('T')[0]
+          : record.appointmentDate.split('T')[0];
+        return recordDate === data.appointmentDate;
+      });
+
+      if (matchingRecord) {
+        // Update existing record - clear old payment type and set new one
+        const updateData: any = {
+          copay: null,
+          deductible: null,
+          coinsurance: null,
+        };
+
+        // Set the new payment type
+        if (data.paymentType === 'copay') {
+          updateData.copay = amountNumber.toFixed(2);
+        } else if (data.paymentType === 'deductible') {
+          updateData.deductible = amountNumber.toFixed(2);
+        } else if (data.paymentType === 'coinsurance') {
+          updateData.coinsurance = amountNumber.toFixed(2);
+        }
+
+        const updatedRecord = await storage.updateCashPayRecord(matchingRecord.id, updateData);
+
+        // Create audit log
+        await createAuditLog(
+          req,
+          "UPDATE_PAYMENT_TYPE",
+          "cash_pay",
+          matchingRecord.id,
+          { oldType: 'mixed', newType: data.paymentType, amount: data.amount }
+        );
+
+        // Return updated values for the task
+        res.json({ 
+          success: true, 
+          recordId: matchingRecord.id,
+          message: "Payment type updated successfully",
+          updatedPayment: {
+            copay: updatedRecord?.copay || null,
+            deductible: updatedRecord?.deductible || null,
+            coinsurance: updatedRecord?.coinsurance || null,
+          }
+        });
+      } else {
+        // No existing record - user needs to create a billing record first
+        res.status(404).json({ 
+          error: "No billing record found for this patient/appointment. Please process a payment first using the billing module.",
+          details: {
+            patientId: data.patientId,
+            appointmentDate: data.appointmentDate
+          }
+        });
+      }
+    } catch (error) {
+      console.error("Error updating payment type:", error);
+      if (error instanceof z.ZodError) {
+        res.status(400).json({ error: "Invalid payment data", details: error.errors });
+      } else {
+        res.status(500).json({ 
+          error: error instanceof Error ? error.message : "Failed to update payment type"
+        });
+      }
+    }
+  });
+
   // AI Translation routes
   app.get("/api/translations/:language", async (req, res) => {
     try {

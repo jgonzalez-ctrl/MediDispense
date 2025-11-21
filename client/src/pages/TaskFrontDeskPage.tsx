@@ -4,6 +4,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Label } from "@/components/ui/label";
+import { Input } from "@/components/ui/input";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Select,
   SelectContent,
@@ -21,7 +23,7 @@ import {
 } from "@/components/ui/table";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { useToast } from "@/hooks/use-toast";
-import { Loader2, Calendar, Filter, CheckCircle, AlertTriangle } from "lucide-react";
+import { Loader2, Calendar, Filter, CheckCircle, AlertTriangle, DollarSign } from "lucide-react";
 import { format, startOfWeek, endOfWeek, parseISO, isAfter, startOfDay } from "date-fns";
 import { useT } from "@/i18n/I18nContext";
 import { queryClient, apiRequest } from "@/lib/queryClient";
@@ -54,6 +56,19 @@ interface FrontDeskTask {
   orderId: string;
 }
 
+interface CompletedTask {
+  id: string;
+  patientId: string;
+  firstName: string;
+  lastName: string;
+  appointmentDate: string | Date;
+  taskCompletedAt: string | Date;
+  taskCompletedBy: string;
+  taskCompletedNotes: string | null;
+  taskProvider: string | null;
+  completedByFullName: string;
+}
+
 function formatDateLocal(dateInput: string | Date | null | undefined): string {
   if (!dateInput) return "N/A";
 
@@ -79,6 +94,7 @@ export default function TaskFrontDeskPage() {
   const { toast } = useToast();
   const [selectedDate, setSelectedDate] = useState<string>("all");
   const [selectedProvider, setSelectedProvider] = useState<string>("all");
+  const [paymentUpdates, setPaymentUpdates] = useState<Record<string, { type: string; amount: string }>>({});
 
   const today = new Date();
   const weekStart = startOfWeek(today, { weekStartsOn: 0 });
@@ -86,6 +102,10 @@ export default function TaskFrontDeskPage() {
 
   const { data: tasks = [], isLoading } = useQuery<FrontDeskTask[]>({
     queryKey: ["/api/front-desk/tasks"],
+  });
+
+  const { data: completedTasks = [], isLoading: isLoadingCompleted } = useQuery<CompletedTask[]>({
+    queryKey: ["/api/front-desk/completed-tasks"],
   });
 
   let filteredTasks = tasks;
@@ -143,8 +163,125 @@ export default function TaskFrontDeskPage() {
     },
   });
 
+  const updatePaymentTypeMutation = useMutation({
+    mutationFn: async (data: {
+      orderId: string;
+      patientId: string;
+      appointmentDate: string;
+      paymentType: string;
+      amount: string;
+      taskKey: string;
+    }) => {
+      return await apiRequest("PATCH", `/api/front-desk/update-payment-type/${data.orderId}`, {
+        patientId: data.patientId,
+        appointmentDate: data.appointmentDate,
+        paymentType: data.paymentType,
+        amount: data.amount,
+      });
+    },
+    onSuccess: (response, variables) => {
+      // Invalidate both billing and front desk tasks to refresh data
+      queryClient.invalidateQueries({ queryKey: ["/api/billing/cash-pay"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/front-desk/tasks"] });
+      
+      toast({
+        title: "Payment Type Updated",
+        description: "Payment type has been updated in billing module successfully",
+      });
+      
+      // Clear only the edited task's payment update state, keeping others intact
+      setPaymentUpdates((prev) => {
+        const updated = { ...prev };
+        delete updated[variables.taskKey];
+        return updated;
+      });
+    },
+    onError: (error: any) => {
+      // Extract server error message if available
+      const errorMessage = error?.response?.data?.error || error?.message || "Failed to update payment type";
+      const isNotFound = error?.response?.status === 404;
+      
+      // For 404 errors, don't invalidate queries or clear state - keep user's edits
+      if (!isNotFound) {
+        // Only invalidate on non-404 errors
+        queryClient.invalidateQueries({ queryKey: ["/api/billing/cash-pay"] });
+        queryClient.invalidateQueries({ queryKey: ["/api/front-desk/tasks"] });
+      }
+      
+      toast({
+        title: isNotFound ? "Billing Record Not Found" : (t("frontDesk.error") || "Error"),
+        description: errorMessage,
+        variant: "destructive",
+      });
+    },
+  });
+
   const handleCompleteTask = (task: FrontDeskTask) => {
     completeTaskMutation.mutate(task);
+  };
+
+  const handlePaymentTypeChange = (taskKey: string, type: string) => {
+    setPaymentUpdates((prev) => ({
+      ...prev,
+      [taskKey]: { ...prev[taskKey], type },
+    }));
+  };
+
+  const handlePaymentAmountChange = (taskKey: string, amount: string) => {
+    setPaymentUpdates((prev) => ({
+      ...prev,
+      [taskKey]: { ...prev[taskKey], amount },
+    }));
+  };
+
+  const handleUpdatePaymentType = (task: FrontDeskTask) => {
+    const taskKey = `${task.patientId}-${task.appointmentDate}`;
+    const payment = paymentUpdates[taskKey];
+    const currentPaymentType = getCurrentPaymentType(task);
+    const currentPaymentAmount = getCurrentPaymentAmount(task);
+    
+    // Use current values if nothing has been changed
+    const typeToUse = payment?.type || currentPaymentType;
+    const amountToUse = payment?.amount || (currentPaymentAmount >= 0 ? currentPaymentAmount.toString() : "");
+    
+    if (!typeToUse || amountToUse === "") {
+      toast({
+        title: t("frontDesk.error") || "Error",
+        description: "Please select payment type and enter amount",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    // Normalize values for comparison to prevent redundant submissions
+    const normalizeAmount = (val: string | number): string => {
+      const num = typeof val === 'string' ? parseFloat(val) : val;
+      return isNaN(num) ? "0.00" : num.toFixed(2);
+    };
+    
+    const normalizedCurrentAmount = normalizeAmount(currentPaymentAmount);
+    const normalizedNewAmount = normalizeAmount(amountToUse);
+    
+    if (typeToUse === currentPaymentType && normalizedNewAmount === normalizedCurrentAmount) {
+      toast({
+        title: "No Changes",
+        description: "Payment type and amount are already set to these values",
+      });
+      return;
+    }
+
+    const normalizedDate = typeof task.appointmentDate === 'string' 
+      ? task.appointmentDate.split('T')[0] 
+      : new Date(task.appointmentDate).toISOString().split('T')[0];
+
+    updatePaymentTypeMutation.mutate({
+      orderId: task.orderId,
+      patientId: task.patientId,
+      appointmentDate: normalizedDate,
+      paymentType: typeToUse,
+      amount: amountToUse,
+      taskKey: taskKey,
+    });
   };
 
   const isSignatureExpired = (task: FrontDeskTask): boolean => {
@@ -164,11 +301,29 @@ export default function TaskFrontDeskPage() {
     }
   };
 
-  const getPaymentType = (task: FrontDeskTask): string => {
-    if (task.copay && task.copay > 0) return t("frontDesk.copay");
-    if (task.deductible && task.deductible > 0) return t("frontDesk.deductible");
-    if (task.coinsurance && task.coinsurance > 0) return t("frontDesk.coinsurance");
-    return "-";
+  const getCurrentPaymentType = (task: FrontDeskTask): string => {
+    if (task.copay && task.copay > 0) return "copay";
+    if (task.deductible && task.deductible > 0) return "deductible";
+    if (task.coinsurance && task.coinsurance > 0) return "coinsurance";
+    return "";
+  };
+
+  const getCurrentPaymentAmount = (task: FrontDeskTask): number => {
+    if (task.copay && task.copay > 0) return task.copay;
+    if (task.deductible && task.deductible > 0) return task.deductible;
+    if (task.coinsurance && task.coinsurance > 0) return task.coinsurance;
+    return 0;
+  };
+
+  const groupCompletedByProvider = (tasks: CompletedTask[]) => {
+    return tasks.reduce((acc, task) => {
+      const provider = task.taskProvider || t("completedTasks.noProvider");
+      if (!acc[provider]) {
+        acc[provider] = [];
+      }
+      acc[provider].push(task);
+      return acc;
+    }, {} as Record<string, CompletedTask[]>);
   };
 
   if (isLoading) {
@@ -197,159 +352,277 @@ export default function TaskFrontDeskPage() {
         </Badge>
       </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base flex items-center gap-2">
-            <Filter className="h-4 w-4" />
-            {t("frontDesk.filters")}
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div>
-              <Label htmlFor="date-filter">{t("frontDesk.filterByDate")}</Label>
-              <Select value={selectedDate} onValueChange={setSelectedDate}>
-                <SelectTrigger id="date-filter" data-testid="select-date-filter">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">{t("frontDesk.allDates")}</SelectItem>
-                  {uniqueDates.map(date => (
-                    <SelectItem key={date} value={date}>{date}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div>
-              <Label htmlFor="provider-filter">{t("frontDesk.filterByProvider")}</Label>
-              <Select value={selectedProvider} onValueChange={setSelectedProvider}>
-                <SelectTrigger id="provider-filter" data-testid="select-provider-filter">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">{t("frontDesk.allProviders")}</SelectItem>
-                  {uniqueProviders.map(provider => (
-                    <SelectItem key={provider} value={provider}>{provider}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
+      <Tabs defaultValue="active" className="w-full">
+        <TabsList className="grid w-full grid-cols-2">
+          <TabsTrigger value="active" data-testid="tab-active-tasks">
+            Active Tasks ({filteredTasks.length})
+          </TabsTrigger>
+          <TabsTrigger value="completed" data-testid="tab-completed-tasks">
+            {t("completedTasks.title")} ({completedTasks.length})
+          </TabsTrigger>
+        </TabsList>
 
-      {filteredTasks.length === 0 ? (
-        <Card>
-          <CardContent className="pt-6 text-center text-muted-foreground">
-            {t("frontDesk.noTasksThisWeek")}
-          </CardContent>
-        </Card>
-      ) : (
-        <Card>
-          <ScrollArea className="h-[calc(100vh-450px)]">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>{t("frontDesk.date")}</TableHead>
-                  <TableHead>{t("frontDesk.patientId")}</TableHead>
-                  <TableHead>{t("frontDesk.insurance")}</TableHead>
-                  <TableHead>{t("frontDesk.paymentType")}</TableHead>
-                  <TableHead>{t("frontDesk.signExpiration")}</TableHead>
-                  <TableHead>{t("frontDesk.balance")}</TableHead>
-                  <TableHead>{t("frontDesk.noShow")}</TableHead>
-                  <TableHead className="text-right">{t("frontDesk.completeTask")}</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {filteredTasks.map((task) => {
-                  const needsSignatureRenewal = isSignatureExpired(task);
-                  
-                  return (
-                    <TableRow key={`${task.patientId}-${task.appointmentDate}`}>
-                      <TableCell className="font-medium">
-                        {formatDateLocal(task.appointmentDate)}
-                      </TableCell>
-                      
-                      <TableCell>
-                        <div>
-                          <div className="font-medium">{task.patientId}</div>
-                          <div className="text-xs text-muted-foreground">
-                            {task.firstName} {task.lastName}
-                          </div>
-                        </div>
-                      </TableCell>
-                      
-                      <TableCell>
-                        <div>
-                          <div className="font-medium">{task.insurance || "-"}</div>
-                          {task.insurance === "BLISS CARES PROGRAM" && task.insuranceVerified && (
-                            <Badge variant="outline" className="mt-1 text-xs">
-                              <CheckCircle className="h-3 w-3 mr-1" />
-                              {t("frontDesk.insuranceVerifiedLabel")}
-                            </Badge>
-                          )}
-                        </div>
-                      </TableCell>
-                      
-                      <TableCell>{getPaymentType(task)}</TableCell>
-                      
-                      <TableCell>
-                        {task.insurance === "BLISS CARES PROGRAM" && task.sigExpirationDate ? (
-                          <div>
-                            <div className={needsSignatureRenewal ? "text-destructive font-medium" : ""}>
-                              {formatDateLocal(task.sigExpirationDate)}
-                            </div>
-                            {needsSignatureRenewal && (
-                              <Badge variant="destructive" className="mt-1 text-xs">
-                                <AlertTriangle className="h-3 w-3 mr-1" />
-                                {t("frontDesk.signatureExpiredNote")}
-                              </Badge>
-                            )}
-                          </div>
-                        ) : (
-                          "-"
-                        )}
-                      </TableCell>
-                      
-                      <TableCell>
-                        {task.balance != null ? (
-                          <span className={task.balance > 0 ? "font-medium text-destructive" : ""}>
-                            ${task.balance.toFixed(2)}
-                          </span>
-                        ) : (
-                          "-"
-                        )}
-                      </TableCell>
-                      
-                      <TableCell>
-                        <Badge variant="outline" className="text-xs">
-                          {task.status === "no_show" ? "Yes" : "No"}
-                        </Badge>
-                      </TableCell>
-                      
-                      <TableCell className="text-right">
-                        <Button
-                          size="sm"
-                          onClick={() => handleCompleteTask(task)}
-                          disabled={completeTaskMutation.isPending}
-                          data-testid={`button-complete-task-${task.patientId}`}
-                        >
-                          {completeTaskMutation.isPending ? (
-                            <Loader2 className="h-4 w-4 animate-spin" />
-                          ) : (
-                            <CheckCircle className="h-4 w-4 mr-1" />
-                          )}
-                          {t("frontDesk.completeTask")}
-                        </Button>
-                      </TableCell>
+        <TabsContent value="active" className="space-y-4">
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base flex items-center gap-2">
+                <Filter className="h-4 w-4" />
+                {t("frontDesk.filters")}
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <Label htmlFor="date-filter">{t("frontDesk.filterByDate")}</Label>
+                  <Select value={selectedDate} onValueChange={setSelectedDate}>
+                    <SelectTrigger id="date-filter" data-testid="select-date-filter">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">{t("frontDesk.allDates")}</SelectItem>
+                      {uniqueDates.map(date => (
+                        <SelectItem key={date} value={date}>{date}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div>
+                  <Label htmlFor="provider-filter">{t("frontDesk.filterByProvider")}</Label>
+                  <Select value={selectedProvider} onValueChange={setSelectedProvider}>
+                    <SelectTrigger id="provider-filter" data-testid="select-provider-filter">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">{t("frontDesk.allProviders")}</SelectItem>
+                      {uniqueProviders.map(provider => (
+                        <SelectItem key={provider} value={provider}>{provider}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          {filteredTasks.length === 0 ? (
+            <Card>
+              <CardContent className="pt-6 text-center text-muted-foreground">
+                {t("frontDesk.noTasksThisWeek")}
+              </CardContent>
+            </Card>
+          ) : (
+            <Card>
+              <ScrollArea className="h-[calc(100vh-500px)]">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>{t("frontDesk.date")}</TableHead>
+                      <TableHead>{t("frontDesk.patientId")}</TableHead>
+                      <TableHead>{t("frontDesk.insurance")}</TableHead>
+                      <TableHead>{t("frontDesk.paymentType")}</TableHead>
+                      <TableHead>{t("frontDesk.signExpiration")}</TableHead>
+                      <TableHead>{t("frontDesk.balance")}</TableHead>
+                      <TableHead>{t("frontDesk.noShow")}</TableHead>
+                      <TableHead className="text-right">{t("frontDesk.completeTask")}</TableHead>
                     </TableRow>
-                  );
-                })}
-              </TableBody>
-            </Table>
-          </ScrollArea>
-        </Card>
-      )}
+                  </TableHeader>
+                  <TableBody>
+                    {filteredTasks.map((task) => {
+                      const needsSignatureRenewal = isSignatureExpired(task);
+                      const taskKey = `${task.patientId}-${task.appointmentDate}`;
+                      const currentPaymentType = getCurrentPaymentType(task);
+                      const currentPaymentAmount = getCurrentPaymentAmount(task);
+                      
+                      return (
+                        <TableRow key={taskKey}>
+                          <TableCell className="font-medium">
+                            {formatDateLocal(task.appointmentDate)}
+                          </TableCell>
+                          
+                          <TableCell>
+                            <div>
+                              <div className="font-medium">{task.patientId}</div>
+                              <div className="text-xs text-muted-foreground">
+                                {task.firstName} {task.lastName}
+                              </div>
+                            </div>
+                          </TableCell>
+                          
+                          <TableCell>
+                            <div>
+                              <div className="font-medium">{task.insurance || "-"}</div>
+                              {task.insurance === "BLISS CARES PROGRAM" && task.insuranceVerified && (
+                                <Badge variant="outline" className="mt-1 text-xs">
+                                  <CheckCircle className="h-3 w-3 mr-1" />
+                                  {t("frontDesk.insuranceVerifiedLabel")}
+                                </Badge>
+                              )}
+                            </div>
+                          </TableCell>
+                          
+                          <TableCell>
+                            {task.insurance !== "BLISS CARES PROGRAM" ? (
+                              <div className="space-y-2">
+                                <div className="flex gap-2">
+                                  <Select
+                                    value={paymentUpdates[taskKey]?.type || currentPaymentType}
+                                    onValueChange={(val) => handlePaymentTypeChange(taskKey, val)}
+                                  >
+                                    <SelectTrigger className="w-32">
+                                      <SelectValue placeholder="Select" />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                      <SelectItem value="copay">{t("frontDesk.copay")}</SelectItem>
+                                      <SelectItem value="deductible">{t("frontDesk.deductible")}</SelectItem>
+                                      <SelectItem value="coinsurance">{t("frontDesk.coinsurance")}</SelectItem>
+                                    </SelectContent>
+                                  </Select>
+                                  <Input
+                                    type="number"
+                                    placeholder="0.00"
+                                    step="0.01"
+                                    className="w-24"
+                                    value={paymentUpdates[taskKey]?.amount || currentPaymentAmount || ""}
+                                    onChange={(e) => handlePaymentAmountChange(taskKey, e.target.value)}
+                                  />
+                                </div>
+                                {(paymentUpdates[taskKey]?.type || paymentUpdates[taskKey]?.amount) && (
+                                  <Button
+                                    size="sm"
+                                    variant="outline"
+                                    onClick={() => handleUpdatePaymentType(task)}
+                                    disabled={updatePaymentTypeMutation.isPending}
+                                  >
+                                    <DollarSign className="h-3 w-3 mr-1" />
+                                    Update
+                                  </Button>
+                                )}
+                              </div>
+                            ) : (
+                              "-"
+                            )}
+                          </TableCell>
+                          
+                          <TableCell>
+                            {task.insurance === "BLISS CARES PROGRAM" && task.sigExpirationDate ? (
+                              <div>
+                                <div className={needsSignatureRenewal ? "text-destructive font-medium" : ""}>
+                                  {formatDateLocal(task.sigExpirationDate)}
+                                </div>
+                                {needsSignatureRenewal && (
+                                  <Badge variant="destructive" className="mt-1 text-xs">
+                                    <AlertTriangle className="h-3 w-3 mr-1" />
+                                    {t("frontDesk.signatureExpiredNote")}
+                                  </Badge>
+                                )}
+                              </div>
+                            ) : (
+                              "-"
+                            )}
+                          </TableCell>
+                          
+                          <TableCell>
+                            {task.balance != null ? (
+                              <span className={task.balance > 0 ? "font-medium text-destructive" : ""}>
+                                ${task.balance.toFixed(2)}
+                              </span>
+                            ) : (
+                              "-"
+                            )}
+                          </TableCell>
+                          
+                          <TableCell>
+                            <Badge variant="outline" className="text-xs">
+                              {task.status === "no_show" ? "Yes" : "No"}
+                            </Badge>
+                          </TableCell>
+                          
+                          <TableCell className="text-right">
+                            <Button
+                              size="sm"
+                              onClick={() => handleCompleteTask(task)}
+                              disabled={completeTaskMutation.isPending}
+                              data-testid={`button-complete-task-${task.patientId}`}
+                            >
+                              {completeTaskMutation.isPending ? (
+                                <Loader2 className="h-4 w-4 animate-spin" />
+                              ) : (
+                                <CheckCircle className="h-4 w-4 mr-1" />
+                              )}
+                              {t("frontDesk.completeTask")}
+                            </Button>
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
+                  </TableBody>
+                </Table>
+              </ScrollArea>
+            </Card>
+          )}
+        </TabsContent>
+
+        <TabsContent value="completed" className="space-y-4">
+          {isLoadingCompleted ? (
+            <div className="flex items-center justify-center py-12">
+              <Loader2 className="h-8 w-8 animate-spin" />
+              <span className="ml-2">{t("frontDesk.loading")}</span>
+            </div>
+          ) : completedTasks.length === 0 ? (
+            <Card>
+              <CardContent className="pt-6 text-center text-muted-foreground">
+                {t("completedTasks.noTasks")}
+              </CardContent>
+            </Card>
+          ) : (
+            <div className="space-y-6">
+              {Object.entries(groupCompletedByProvider(completedTasks)).map(([provider, tasks]) => (
+                <Card key={provider}>
+                  <CardHeader>
+                    <CardTitle className="text-lg flex items-center gap-2">
+                      <CheckCircle className="h-5 w-5 text-green-600" />
+                      {provider} - {tasks.length} {tasks.length === 1 ? t("completedTasks.task") : t("completedTasks.tasks")}
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead>{t("frontDesk.patientId")}</TableHead>
+                          <TableHead>{t("completedTasks.appointmentDate")}</TableHead>
+                          <TableHead>{t("completedTasks.completedDate")}</TableHead>
+                          <TableHead>{t("completedTasks.completedBy")}</TableHead>
+                          <TableHead>{t("completedTasks.notes")}</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {tasks.map((task) => (
+                          <TableRow key={task.id}>
+                            <TableCell className="font-medium">
+                              <div>
+                                <div>{task.patientId}</div>
+                                <div className="text-xs text-muted-foreground">
+                                  {task.firstName} {task.lastName}
+                                </div>
+                              </div>
+                            </TableCell>
+                            <TableCell>{formatDateLocal(task.appointmentDate)}</TableCell>
+                            <TableCell>{formatDateLocal(task.taskCompletedAt)}</TableCell>
+                            <TableCell>{task.completedByFullName}</TableCell>
+                            <TableCell className="text-muted-foreground">
+                              {task.taskCompletedNotes || "-"}
+                            </TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          )}
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }
