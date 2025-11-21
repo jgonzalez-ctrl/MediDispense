@@ -30,13 +30,13 @@ export default function BillingImportPage() {
   useEffect(() => {
     if (user && user.role !== 'admin' && user.role !== 'manager') {
       toast({
-        title: "Acceso Denegado",
-        description: "Solo usuarios Admin y Manager pueden importar datos de billing",
+        title: t("common.error"),
+        description: "Only Admin and Manager users can import billing data",
         variant: "destructive",
       });
-      setLocation('/billing');
+      setLocation('/');
     }
-  }, [user, setLocation, toast]);
+  }, [user?.role, setLocation, toast, t]);
 
   // Show loading while checking permissions
   if (!user) {
@@ -58,8 +58,8 @@ export default function BillingImportPage() {
       // Validate file type
       if (!selectedFile.name.endsWith('.csv') && selectedFile.type !== 'text/csv') {
         toast({
-          title: t("error"),
-          description: "Por favor selecciona un archivo CSV",
+          title: t("common.error"),
+          description: "Please select a CSV file",
           variant: "destructive",
         });
         return;
@@ -69,8 +69,8 @@ export default function BillingImportPage() {
       const maxSize = 10 * 1024 * 1024;
       if (selectedFile.size > maxSize) {
         toast({
-          title: t("error"),
-          description: "El archivo es demasiado grande. Tamaño máximo: 10MB",
+          title: t("common.error"),
+          description: "File is too large. Maximum size: 10MB",
           variant: "destructive",
         });
         return;
@@ -84,8 +84,8 @@ export default function BillingImportPage() {
   const handleUpload = async () => {
     if (!file) {
       toast({
-        title: t("error"),
-        description: "Por favor selecciona un archivo CSV",
+        title: t("common.error"),
+        description: "Please select a CSV file",
         variant: "destructive",
       });
       return;
@@ -110,13 +110,13 @@ export default function BillingImportPage() {
 
       if (data.success) {
         toast({
-          title: t("success"),
-          description: data.message || `Importados ${data.imported} registros exitosamente`,
+          title: t("common.success"),
+          description: data.message || `Successfully imported ${data.imported} records`,
         });
       } else {
         toast({
-          title: t("error"),
-          description: data.error || "Error al importar el archivo",
+          title: t("common.error"),
+          description: data.error || "Error importing file",
           variant: "destructive",
         });
       }
