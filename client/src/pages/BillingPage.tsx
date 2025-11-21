@@ -27,6 +27,32 @@ import { format } from "date-fns";
 import { useT } from "@/i18n/I18nContext";
 import type { CashPay, CashPayHistory, CashPayClaim } from "@/../../shared/schema";
 
+// Helper to format dates without timezone issues
+// Normalizes date strings before parsing to avoid timezone conversion
+function formatDateLocal(dateInput: string | Date | null | undefined): string {
+  if (!dateInput) return 'N/A';
+  
+  try {
+    // If already a Date object, format directly
+    if (dateInput instanceof Date) {
+      if (isNaN(dateInput.getTime())) return 'N/A';
+      return format(dateInput, 'MM/dd/yyyy');
+    }
+    
+    // If string, normalize date: if no 'T', add T12:00:00 to avoid timezone issues
+    const normalizedDate = dateInput.includes('T') 
+      ? dateInput 
+      : dateInput.split(' ')[0] + 'T12:00:00';
+    
+    const date = new Date(normalizedDate);
+    if (isNaN(date.getTime())) return 'N/A';
+    
+    return format(date, 'MM/dd/yyyy');
+  } catch {
+    return 'N/A';
+  }
+}
+
 interface BillingDetailModalProps {
   record: CashPay | null;
   isOpen: boolean;
@@ -244,26 +270,7 @@ function BillingDetailModal({ record, isOpen, onClose }: BillingDetailModalProps
             <CardContent className="grid grid-cols-2 gap-4 text-sm">
               <div>
                 <span className="text-muted-foreground">{t("billing.modal.appointment")}</span>{" "}
-                {(() => {
-                  try {
-                    if (!record.appointmentDate) return "No date";
-                    
-                    const dateStr = typeof record.appointmentDate === 'string' 
-                      ? record.appointmentDate 
-                      : record.appointmentDate.toString();
-                    
-                    const normalizedDate = dateStr.includes('T') 
-                      ? dateStr 
-                      : dateStr.split(' ')[0] + 'T12:00:00';
-                    
-                    const date = new Date(normalizedDate);
-                    if (isNaN(date.getTime())) return "No date";
-                    
-                    return format(date, "MMM dd, yyyy");
-                  } catch (e) {
-                    return "No date";
-                  }
-                })()}
+                {record.appointmentDate ? formatDateLocal(record.appointmentDate) : "No date"}
               </div>
               <div>
                 <span className="text-muted-foreground">{t("billing.modal.provider")}</span> {record.provider}
@@ -993,27 +1000,7 @@ export default function BillingPage() {
                         data-testid={`row-patient-${record.id}`}
                       >
                         <td className="px-2 py-1.5 border-r border-border whitespace-nowrap">
-                          {(() => {
-                            try {
-                              if (!record.appointmentDate) return "-";
-                              
-                              const dateStr = typeof record.appointmentDate === 'string' 
-                                ? record.appointmentDate 
-                                : record.appointmentDate.toString();
-                              
-                              // Normalize date: if no 'T', add T12:00:00 to avoid timezone issues
-                              const normalizedDate = dateStr.includes('T') 
-                                ? dateStr 
-                                : dateStr.split(' ')[0] + 'T12:00:00';
-                              
-                              const date = new Date(normalizedDate);
-                              if (isNaN(date.getTime())) return "-";
-                              
-                              return format(date, "MM/dd/yyyy");
-                            } catch (e) {
-                              return "-";
-                            }
-                          })()}
+                          {record.appointmentDate ? formatDateLocal(record.appointmentDate) : "-"}
                         </td>
                         <td className="px-2 py-1.5 border-r border-border font-medium text-blue-600">
                           {record.patientId}
@@ -1227,24 +1214,7 @@ export default function BillingPage() {
                 </div>
                 {selectedRecord.appointmentDate && (
                   <div>
-                    <span className="font-medium">Fecha:</span> {(() => {
-                      try {
-                        const dateStr = typeof selectedRecord.appointmentDate === 'string' 
-                          ? selectedRecord.appointmentDate 
-                          : selectedRecord.appointmentDate.toString();
-                        
-                        const normalizedDate = dateStr.includes('T') 
-                          ? dateStr 
-                          : dateStr.split(' ')[0] + 'T12:00:00';
-                        
-                        const date = new Date(normalizedDate);
-                        if (isNaN(date.getTime())) return "-";
-                        
-                        return format(date, "MMM dd, yyyy");
-                      } catch (e) {
-                        return "-";
-                      }
-                    })()}
+                    <span className="font-medium">Fecha:</span> {formatDateLocal(selectedRecord.appointmentDate)}
                   </div>
                 )}
               </div>
