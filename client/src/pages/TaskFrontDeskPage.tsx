@@ -25,11 +25,22 @@ interface FrontDeskTask {
   appointmentType: string | null;
   provider: string | null;
   insurance: string | null;
+  sigEffectiveDate: string | null;
   sigExpirationDate: string | null;
-  notes: string | null;
   copay: number | null;
   deductible: number | null;
   coinsurance: number | null;
+  allowance: number | null;
+  balance: number | null;
+  initials: string | null;
+  notes: string | null;
+  status: string | null;
+  claimNumber: string | null;
+  statusClaim: string | null;
+  amount: number | null;
+  transactionType: string | null;
+  typeDuplicated: string | null;
+  amountDuplicated: number | null;
 }
 
 function formatDateLocal(dateInput: string | Date | null | undefined): string {
@@ -68,22 +79,8 @@ export default function TaskFrontDeskPage() {
     queryKey: ["/api/front-desk/tasks"],
   });
 
-  // Filter tasks for this week
-  const weekTasks = tasks.filter((task) => {
-    try {
-      const dateStr =
-        typeof task.appointmentDate === "string"
-          ? task.appointmentDate
-          : task.appointmentDate.toString();
-      const normalizedDate = dateStr.includes("T")
-        ? dateStr
-        : dateStr.split(" ")[0] + "T12:00:00";
-      const taskDate = new Date(normalizedDate);
-      return isWithinInterval(taskDate, { start: weekStart, end: weekEnd });
-    } catch {
-      return false;
-    }
-  });
+  // Backend already filters for current week - no need to filter here
+  const weekTasks = tasks;
 
   // Group by provider and date
   const groupedTasks = weekTasks.reduce(

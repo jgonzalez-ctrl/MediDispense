@@ -1421,45 +1421,167 @@ export class SnowflakeClient {
 
   async getFrontDeskTasks(): Promise<any[]> {
     const SQL_FRONT_DESK_TASKS = `
-WITH week_appts AS (
+WITH appt AS (
   SELECT
-    a.APPOINTMENTID,
-    a.APPOINTMENTDATE,
-    a.PATIENTID,
-    p.FIRSTNAME,
-    p.LASTNAME,
-    atp.APPOINTMENTTYPENAME AS APPOINTMENTTYPE,
-    pr.SCHEDULINGNAME AS PROVIDER,
-    ip.NAME AS INSURANCE,
-    p.PATIENTSIGEXPIRATIONDATE,
-    pca.NOTE AS NOTES
-  FROM APPOINTMENT a
-  LEFT JOIN PATIENT p ON p.PATIENTID = a.PATIENTID
-  LEFT JOIN APPOINTMENTTYPE atp ON atp.APPOINTMENTTYPEID = a.APPOINTMENTTYPEID
-  LEFT JOIN PROVIDER pr ON pr.PROVIDERID = a.SCHEDULINGPROVIDERID
-  LEFT JOIN PATIENTINSURANCE pi ON pi.PATIENTID = a.PATIENTID AND pi.CANCELLATIONDATE IS NULL
-  LEFT JOIN INSURANCEPACKAGE ip ON ip.INSURANCEPACKAGEID = pi.INSURANCEPACKAGEID
-  LEFT JOIN (
-    SELECT patientid, note, ROW_NUMBER() OVER (PARTITION BY patientid ORDER BY createddatetime DESC) AS rn
-    FROM CLINICALENCOUNTER ce
-    JOIN CHARTALERT ca ON ca.CHARTID = ce.CHARTID
-  ) pca ON pca.PATIENTID = p.PATIENTID AND pca.rn = 1
-  WHERE DATE(a.APPOINTMENTDATE) >= CURRENT_DATE
-    AND DATE(a.APPOINTMENTDATE) < DATE_ADD('day', 7, CURRENT_DATE)
-    AND a.PATIENTID IS NOT NULL
+    *
+  FROM (
+    SELECT
+      a.APPOINTMENTID,
+      a.PATIENTID,
+      a.APPOINTMENTTYPEID,
+      a.SCHEDULINGPROVIDER,
+      a.SCHEDULINGPROVIDERID,
+      a.APPOINTMENTDATE,
+      a.APPOINTMENTSTARTTIME,
+      a.STARTCHECKINDATETIME,
+      ROW_NUMBER() OVER (
+        PARTITION BY a.PATIENTID, DATE(a.APPOINTMENTDATE)
+        ORDER BY a.APPOINTMENTSTARTTIME
+      ) AS rn
+    FROM APPOINTMENT a
+    WHERE a.SCHEDULINGPROVIDER IN (
+        'efoster24','wnunez1','~LAB','Luz_Acosta','ORTIZ_R','~NURSE_VISITS','Jean_Torres_Davila'
+      )
+      -- SOLO SEMANA ACTUAL (domingo a sábado)
+      AND a.APPOINTMENTDATE >= DATE_TRUNC('week', CURRENT_DATE)
+      AND a.APPOINTMENTDATE < DATE_TRUNC('week', CURRENT_DATE) + INTERVAL '7 days'
+      AND a.PATIENTID IS NOT NULL
+  )
+  WHERE rn = 1
+),
+
+ins_ranked AS (
+  SELECT
+    pi.patientid,
+    pi.insurancepackageid,
+    pi.issuedate,
+    pi.expirationdate,
+    ROW_NUMBER() OVER (
+      PARTITION BY pi.patientid
+      ORDER BY COALESCE(pi.eligibilityservicedate, TO_DATE('1900-01-01')) DESC,
+               pi.insurancepackageid
+    ) AS rn
+  FROM PATIENTINSURANCE pi
+  WHERE pi.cancellationdate IS NULL
+    AND pi.insurancepackageid <> '-100'
+),
+
+ins_named AS (
+  SELECT
+    ir.patientid,
+    ir.rn,
+    ip.NAME AS insurance_name,
+    ir.issuedate,
+    ir.expirationdate
+  FROM ins_ranked ir
+  LEFT JOIN INSURANCEPACKAGE ip
+    ON ip.insurancepackageid = ir.insurancepackageid
+),
+
+patient_chartalert AS (
+  SELECT
+    patientid,
+    note,
+    createddatetime
+  FROM (
+    SELECT
+      p.patientid,
+      ca.note,
+      ca.createddatetime,
+      ROW_NUMBER() OVER (
+        PARTITION BY p.patientid
+        ORDER BY ca.createddatetime DESC
+      ) AS rn
+    FROM PATIENT p
+    JOIN CLINICALENCOUNTER ce
+      ON ce.patientid = p.patientid
+    JOIN CHARTALERT ca
+      ON ca.chartid = ce.chartid
+  )
+  WHERE rn = 1
+),
+
+transfers_by_appt AS (
+  SELECT
+    c.patientid,
+    c.claimservicedate,
+    MIN(c.claimid) AS claimid_representative,
+    MAX(CASE WHEN t.amount >= 0 THEN t.amount END) AS amount_positive,
+    MIN(CASE WHEN t.amount <  0 THEN t.amount END) AS amount_negative,
+    MAX(CASE WHEN t.amount >= 0 THEN t.transactiontype   END) AS type_positive,
+    MAX(CASE WHEN t.amount >= 0 THEN t.transactionreason END) AS reason_positive,
+    MAX(CASE WHEN t.amount <  0 THEN t.transactiontype   END) AS type_negative,
+    MAX(CASE WHEN t.amount <  0 THEN t.transactionreason END) AS reason_negative
+  FROM claim c
+  JOIN transaction t
+    ON t.claimid = c.claimid
+  WHERE
+    (
+      t.transactiontype = 'PAYMENT'
+      AND t.transactionmethod ILIKE '%MC/VISA%'
+    )
+    OR t.transactiontype = 'TRANSFEROUT'
+  GROUP BY
+    c.patientid,
+    c.claimservicedate
 )
-SELECT DISTINCT
-  APPOINTMENTDATE AS DATE,
-  PATIENTID,
-  FIRSTNAME,
-  LASTNAME,
-  APPOINTMENTTYPE,
-  PROVIDER,
-  INSURANCE,
-  PATIENTSIGEXPIRATIONDATE,
-  NOTES
-FROM week_appts
-ORDER BY APPOINTMENTDATE, PROVIDER, PATIENTID`;
+
+SELECT
+  ap.APPOINTMENTDATE                      AS "DATE",
+  ap.PATIENTID                            AS "PATIENT_ID",
+  p.FIRSTNAME                             AS "FIRST_NAME",
+  p.LASTNAME                              AS "LAST_NAME",
+  atp.APPOINTMENTTYPENAME                 AS "APPT_TYPE",
+  COALESCE(pr.schedulingname, ap.SCHEDULINGPROVIDER) AS "PROVIDER",
+  in1.insurance_name                      AS "INSURANCE",
+  p.patientsigeffectivedate               AS "SIG_EFFECTIVE_DATE",
+  p.patientsigexpirationdate              AS "SIG_EXPIRATION_DATE",
+  NULL                                    AS "COPAY",
+  NULL                                    AS "DEDUCTIBLE",
+  NULL                                    AS "COINSURANCE",
+  NULL                                    AS "ALLOWANCE",
+  NULL                                    AS "BALANCE",
+  NULL                                    AS "INITIALS",
+  pca.note                                AS "NOTES",
+  NULL                                    AS "STATUS",
+  ta.claimid_representative               AS "CLAIM_NUMBER",
+  NULL                                    AS "STATUS_CLAIM",
+  CASE
+    WHEN ta.amount_positive IS NOT NULL THEN ta.amount_positive
+    ELSE ta.amount_negative
+  END                                     AS "AMOUNT",
+  COALESCE(ta.type_positive, ta.type_negative)       AS "TRANSACTION_TYPE",
+  COALESCE(ta.reason_positive, ta.reason_negative)   AS "TYPE_DUPLICATED",
+  CASE
+    WHEN ta.amount_positive IS NOT NULL
+     AND ta.amount_negative IS NOT NULL
+    THEN ta.amount_negative
+    ELSE NULL
+  END                                     AS "AMOUNT_DUPLICATED"
+FROM appt ap
+LEFT JOIN APPOINTMENTTYPE atp
+  ON atp.APPOINTMENTTYPEID = ap.APPOINTMENTTYPEID
+LEFT JOIN provider pr
+  ON pr.providerid = ap.SCHEDULINGPROVIDERID
+LEFT JOIN ins_named in1
+  ON in1.patientid = ap.PATIENTID
+ AND in1.rn = 1
+LEFT JOIN patient_chartalert pca
+  ON pca.patientid = ap.PATIENTID
+LEFT JOIN PATIENT p
+  ON p.patientid = ap.PATIENTID
+LEFT JOIN transfers_by_appt ta
+  ON ta.patientid        = ap.PATIENTID
+ AND ta.claimservicedate = DATE(ap.APPOINTMENTDATE)
+WHERE
+  (
+    COALESCE(ta.reason_positive, ta.reason_negative, '') NOT ILIKE '%ACH%'
+    OR ta.claimid_representative IS NULL
+  )
+ORDER BY
+  ap.APPOINTMENTDATE,
+  COALESCE(pr.schedulingname, ap.SCHEDULINGPROVIDER),
+  ap.PATIENTID`;
 
     try {
       console.log('Fetching Front Desk tasks from Snowflake');
@@ -1467,18 +1589,29 @@ ORDER BY APPOINTMENTDATE, PROVIDER, PATIENTID`;
       console.log(`Fetched ${rows.length} front desk tasks from Snowflake`);
       
       return rows.map((row: any) => ({
-        appointmentDate: row.DATE ? new Date(row.DATE) : null,
-        patientId: String(row.PATIENTID || ''),
-        firstName: String(row.FIRSTNAME || ''),
-        lastName: String(row.LASTNAME || ''),
-        appointmentType: row.APPOINTMENTTYPE ? String(row.APPOINTMENTTYPE) : null,
+        appointmentDate: this.normalizeDateString(row.DATE),
+        patientId: String(row.PATIENT_ID || ''),
+        firstName: String(row.FIRST_NAME || ''),
+        lastName: String(row.LAST_NAME || ''),
+        appointmentType: row.APPT_TYPE ? String(row.APPT_TYPE) : null,
         provider: row.PROVIDER ? String(row.PROVIDER) : null,
         insurance: row.INSURANCE ? String(row.INSURANCE) : null,
-        sigExpirationDate: row.PATIENTSIGEXPIRATIONDATE ? String(row.PATIENTSIGEXPIRATIONDATE) : null,
+        sigEffectiveDate: row.SIG_EFFECTIVE_DATE ? this.normalizeDateString(row.SIG_EFFECTIVE_DATE) : null,
+        sigExpirationDate: row.SIG_EXPIRATION_DATE ? this.normalizeDateString(row.SIG_EXPIRATION_DATE) : null,
+        copay: row.COPAY ? Number(row.COPAY) : null,
+        deductible: row.DEDUCTIBLE ? Number(row.DEDUCTIBLE) : null,
+        coinsurance: row.COINSURANCE ? Number(row.COINSURANCE) : null,
+        allowance: row.ALLOWANCE ? Number(row.ALLOWANCE) : null,
+        balance: row.BALANCE ? Number(row.BALANCE) : null,
+        initials: row.INITIALS ? String(row.INITIALS) : null,
         notes: row.NOTES ? String(row.NOTES) : null,
-        copay: null,
-        deductible: null,
-        coinsurance: null,
+        status: row.STATUS ? String(row.STATUS) : null,
+        claimNumber: row.CLAIM_NUMBER ? String(row.CLAIM_NUMBER) : null,
+        statusClaim: row.STATUS_CLAIM ? String(row.STATUS_CLAIM) : null,
+        amount: row.AMOUNT ? Number(row.AMOUNT) : null,
+        transactionType: row.TRANSACTION_TYPE ? String(row.TRANSACTION_TYPE) : null,
+        typeDuplicated: row.TYPE_DUPLICATED ? String(row.TYPE_DUPLICATED) : null,
+        amountDuplicated: row.AMOUNT_DUPLICATED ? Number(row.AMOUNT_DUPLICATED) : null,
       }));
     } catch (error) {
       console.error('Error fetching front desk tasks:', error);
