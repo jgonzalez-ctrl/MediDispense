@@ -406,6 +406,7 @@ transfers_by_appt AS (
     c.patientid,
     c.claimservicedate,
     c.claimid AS claimid_representative,
+    MAX(c.claimpostdate) AS claim_post_date,
     MAX(CASE WHEN t.amount >= 0 AND t.transactiontype = 'TRANSFEROUT' THEN t.amount END) AS amount_positive,
     MIN(CASE WHEN t.amount <  0 AND t.transactiontype = 'TRANSFEROUT' THEN t.amount END) AS amount_negative,
     MAX(CASE WHEN t.amount >= 0 AND t.transactiontype = 'TRANSFEROUT' THEN t.transactiontype   END) AS type_positive,
@@ -478,6 +479,7 @@ SELECT
 
   ta.claimid_representative               AS "CLAIM_NUMBER",
   NULL                                    AS "STATUS_CLAIM",
+  ta.claim_post_date                      AS "EOB_RECEIVED",
 
   CASE
     WHEN ta.amount_positive IS NOT NULL THEN ta.amount_positive
@@ -1402,6 +1404,7 @@ export class SnowflakeClient {
     coinsurance: number | null;
     notes: string | null;
     claimNumber: string | null;
+    eobReceived: string | null;
     amount: number | null;
     transactionType: string | null;
     typeDuplicated: string | null;
@@ -1427,6 +1430,7 @@ export class SnowflakeClient {
         coinsurance: row.COINSURANCE ? Number(row.COINSURANCE) : null,
         notes: row.NOTES ? String(row.NOTES) : null,
         claimNumber: row.CLAIM_NUMBER ? String(row.CLAIM_NUMBER) : null,
+        eobReceived: row.EOB_RECEIVED ? this.normalizeDateString(row.EOB_RECEIVED) : null,
         amount: row.AMOUNT ? Number(row.AMOUNT) : null,
         transactionType: row.TRANSACTION_TYPE ? String(row.TRANSACTION_TYPE) : null,
         typeDuplicated: row.TYPE_DUPLICATED ? String(row.TYPE_DUPLICATED) : null,

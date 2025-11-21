@@ -2929,6 +2929,23 @@ export class DatabaseStorage implements IStorage {
             // Insert claims in their original order, marking ONLY the first one as selected
             for (let i = 0; i < claims.length; i++) {
               const claim = claims[i];
+              
+              // Parse eobReceived date if present
+              let eobReceivedDate: Date | null = null;
+              if (claim.eobReceived) {
+                try {
+                  if (typeof claim.eobReceived === 'string') {
+                    const datePart = claim.eobReceived.split('T')[0];
+                    const [year, month, day] = datePart.split('-').map(Number);
+                    eobReceivedDate = new Date(year, month - 1, day, 12, 0, 0);
+                  } else {
+                    eobReceivedDate = new Date(claim.eobReceived);
+                  }
+                } catch (error) {
+                  console.error('Error parsing eobReceived date:', error, claim.eobReceived);
+                }
+              }
+              
               await tx.insert(cashPayClaims).values({
                 cashPayId,
                 claimId: claim.claimNumber || `NO_CLAIM_${i}`, // Handle null claim numbers
@@ -2942,6 +2959,7 @@ export class DatabaseStorage implements IStorage {
                 transactionReason: claim.typeDuplicated,
                 amountDuplicated: claim.amountDuplicated?.toString(),
                 typeDuplicated: claim.typeDuplicated,
+                eobReceivedDate: eobReceivedDate,
                 isSelected: i === 0, // ONLY first claim is selected
               });
             }
@@ -2971,6 +2989,7 @@ export class DatabaseStorage implements IStorage {
                 deductible: selectedClaim.deductible,
                 coinsurance: selectedClaim.coinsurance,
                 claimNumber: selectedClaim.claimId,
+                eobReceived: selectedClaim.eobReceivedDate,
                 amount: selectedClaim.eobBalance,
                 typeDuplicated: selectedClaim.typeDuplicated,
                 amountDuplicated: selectedClaim.amountDuplicated,

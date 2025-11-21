@@ -556,6 +556,7 @@ export const cashPay = pgTable("cash_pay", {
   // Claim information
   claimNumber: text("claim_number"), // Fee Schedule Claim #
   claimStatus: text("claim_status"),
+  eobReceived: timestamp("eob_received"), // EOB received date from Snowflake (claimpostdate)
   
   // Transaction details from Snowflake (TRANSFEROUT)
   amount: decimal("amount", { precision: 10, scale: 2 }),
@@ -597,6 +598,7 @@ export const cashPayClaims = pgTable("cash_pay_claims", {
   
   // EOB Balance (from TRANSFEROUT)
   eobBalance: decimal("eob_balance", { precision: 10, scale: 2 }),
+  eobReceivedDate: timestamp("eob_received_date"), // EOB received date from Snowflake
   
   // Payment type amounts extracted from TRANSFEROUT transactions
   copay: decimal("copay", { precision: 10, scale: 2 }),
