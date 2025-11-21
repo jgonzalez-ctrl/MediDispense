@@ -398,10 +398,10 @@ function BillingDetailModal({ record, isOpen, onClose }: BillingDetailModalProps
               {/* Claim Comparison */}
               {record.claimNumber && record.amount && (
                 <div className="border rounded-md p-4 bg-muted/30 space-y-3">
-                  <div className="text-sm font-medium mb-2">Comparación con Claim</div>
+                  <div className="text-sm font-medium mb-2">{t("billing.quickActions.claimComparison")}</div>
                   <div className="grid grid-cols-2 gap-4 text-sm">
                     <div className="space-y-1">
-                      <div className="text-muted-foreground">Cobrado Total</div>
+                      <div className="text-muted-foreground">{t("billing.quickActions.totalCollected")}</div>
                       <div className="text-lg font-semibold">${totalDebt.toFixed(2)}</div>
                     </div>
                     <div className="space-y-1">
@@ -412,7 +412,7 @@ function BillingDetailModal({ record, isOpen, onClose }: BillingDetailModalProps
                   {record.amountDifference && parseFloat(record.amountDifference) !== 0 && (
                     <div className="flex items-center gap-2 pt-2 border-t">
                       <div className="flex-1">
-                        <div className="text-muted-foreground text-sm">Diferencia</div>
+                        <div className="text-muted-foreground text-sm">{t("billing.quickActions.difference")}</div>
                         <div className={`text-lg font-bold ${parseFloat(record.amountDifference) > 0 ? 'text-red-600' : 'text-yellow-600'}`}>
                           {parseFloat(record.amountDifference) > 0 ? '+' : ''}${parseFloat(record.amountDifference).toFixed(2)}
                         </div>
@@ -421,13 +421,13 @@ function BillingDetailModal({ record, isOpen, onClose }: BillingDetailModalProps
                         {record.needsRefund && (
                           <Badge variant="outline" className="bg-red-50 text-red-700 border-red-200">
                             <TrendingDown className="w-3 h-3 mr-1" />
-                            Devolución Requerida
+                            {t("billing.quickActions.refundRequired")}
                           </Badge>
                         )}
                         {record.needsCollection && (
                           <Badge variant="outline" className="bg-yellow-50 text-yellow-700 border-yellow-200">
                             <TrendingUp className="w-3 h-3 mr-1" />
-                            Cobro Pendiente
+                            {t("billing.quickActions.collectionPending")}
                           </Badge>
                         )}
                       </div>
@@ -1196,9 +1196,9 @@ export default function BillingPage() {
         <DialogContent className="max-w-md">
           <DialogHeader>
             <DialogTitle>
-              {quickActionType === 'collect' && 'Procesar Cobro'}
-              {quickActionType === 'refund' && 'Procesar Devolución'}
-              {quickActionType === 'notify' && 'Notificar a Billing'}
+              {quickActionType === 'collect' && t("billing.quickActions.processPayment")}
+              {quickActionType === 'refund' && t("billing.quickActions.processRefund")}
+              {quickActionType === 'notify' && t("billing.quickActions.notifyBilling")}
             </DialogTitle>
           </DialogHeader>
 
@@ -1207,14 +1207,14 @@ export default function BillingPage() {
               {/* Patient Info */}
               <div className="p-3 bg-muted/50 rounded-md space-y-1 text-sm">
                 <div>
-                  <span className="font-medium">Paciente:</span> {selectedRecord.patientFirstName} {selectedRecord.patientLastName}
+                  <span className="font-medium">{t("billing.quickActions.patient")}:</span> {selectedRecord.patientFirstName} {selectedRecord.patientLastName}
                 </div>
                 <div>
-                  <span className="font-medium">Claim:</span> {selectedRecord.claimNumber || 'N/A'}
+                  <span className="font-medium">{t("billing.quickActions.claim")}:</span> {selectedRecord.claimNumber || 'N/A'}
                 </div>
                 {selectedRecord.appointmentDate && (
                   <div>
-                    <span className="font-medium">Fecha:</span> {formatDateLocal(selectedRecord.appointmentDate)}
+                    <span className="font-medium">{t("billing.quickActions.date")}:</span> {formatDateLocal(selectedRecord.appointmentDate)}
                   </div>
                 )}
               </div>
@@ -1225,18 +1225,18 @@ export default function BillingPage() {
                   <div className="p-3 border rounded-md bg-yellow-50/50 border-yellow-200">
                     <div className="flex items-center gap-2 text-yellow-700 mb-2">
                       <TrendingUp className="w-4 h-4" />
-                      <span className="font-medium">Cobro Pendiente</span>
+                      <span className="font-medium">{t("billing.quickActions.collectionPending")}</span>
                     </div>
                     <div className="text-sm space-y-1">
-                      <div>Cobrado: ${(parseFloat(selectedRecord.copay || '0') + parseFloat(selectedRecord.deductible || '0') + parseFloat(selectedRecord.coinsurance || '0')).toFixed(2)}</div>
+                      <div>{t("billing.quickActions.collected")}: ${(parseFloat(selectedRecord.copay || '0') + parseFloat(selectedRecord.deductible || '0') + parseFloat(selectedRecord.coinsurance || '0')).toFixed(2)}</div>
                       <div>Claim: ${selectedRecord.amount ? parseFloat(selectedRecord.amount).toFixed(2) : '0.00'}</div>
                       <div className="font-bold text-base mt-2">
-                        Pendiente: ${selectedRecord.amountDifference ? Math.abs(parseFloat(selectedRecord.amountDifference)).toFixed(2) : '0.00'}
+                        {t("billing.quickActions.pending")}: ${selectedRecord.amountDifference ? Math.abs(parseFloat(selectedRecord.amountDifference)).toFixed(2) : '0.00'}
                       </div>
                     </div>
                   </div>
                   <p className="text-sm text-muted-foreground">
-                    ¿Desea procesar el cobro de la diferencia vía Clover?
+                    {t("billing.quickActions.confirmCollectionMessage")}
                   </p>
                 </div>
               )}
@@ -1247,18 +1247,18 @@ export default function BillingPage() {
                   <div className="p-3 border rounded-md bg-red-50/50 border-red-200">
                     <div className="flex items-center gap-2 text-red-700 mb-2">
                       <TrendingDown className="w-4 h-4" />
-                      <span className="font-medium">Devolución Requerida</span>
+                      <span className="font-medium">{t("billing.quickActions.refundRequired")}</span>
                     </div>
                     <div className="text-sm space-y-1">
-                      <div>Cobrado: ${(parseFloat(selectedRecord.copay || '0') + parseFloat(selectedRecord.deductible || '0') + parseFloat(selectedRecord.coinsurance || '0')).toFixed(2)}</div>
+                      <div>{t("billing.quickActions.collected")}: ${(parseFloat(selectedRecord.copay || '0') + parseFloat(selectedRecord.deductible || '0') + parseFloat(selectedRecord.coinsurance || '0')).toFixed(2)}</div>
                       <div>Claim: ${selectedRecord.amount ? parseFloat(selectedRecord.amount).toFixed(2) : '0.00'}</div>
                       <div className="font-bold text-base mt-2">
-                        A Devolver: ${selectedRecord.amountDifference ? Math.abs(parseFloat(selectedRecord.amountDifference)).toFixed(2) : '0.00'}
+                        {t("billing.quickActions.toRefund")}: ${selectedRecord.amountDifference ? Math.abs(parseFloat(selectedRecord.amountDifference)).toFixed(2) : '0.00'}
                       </div>
                     </div>
                   </div>
                   <p className="text-sm text-muted-foreground">
-                    ¿Desea procesar la devolución vía Clover?
+                    {t("billing.quickActions.confirmRefundMessage")}
                   </p>
                 </div>
               )}
@@ -1269,17 +1269,17 @@ export default function BillingPage() {
                   <div className="p-3 border rounded-md bg-orange-50/50 border-orange-200">
                     <div className="flex items-center gap-2 text-orange-700 mb-2">
                       <AlertTriangle className="w-4 h-4" />
-                      <span className="font-medium">Sin Claim Asignado</span>
+                      <span className="font-medium">{t("billing.quickActions.noClaimAssigned")}</span>
                     </div>
                     <p className="text-sm">
-                      This record does not have a claim number. Cannot verify the correct amount.
+                      {t("billing.quickActions.noClaimMessage")}
                     </p>
                   </div>
                   <div>
-                    <Label htmlFor="email-message">Message for Billing (optional)</Label>
+                    <Label htmlFor="email-message">{t("billing.quickActions.messageForBilling")}</Label>
                     <Textarea
                       id="email-message"
-                      placeholder="Enter additional information..."
+                      placeholder={t("billing.quickActions.enterAdditionalInfo")}
                       value={emailMessage}
                       onChange={(e) => setEmailMessage(e.target.value)}
                       rows={4}
@@ -1287,7 +1287,7 @@ export default function BillingPage() {
                     />
                   </div>
                   <p className="text-sm text-muted-foreground">
-                    A notification will be sent to the billing department to assign the claim.
+                    {t("billing.quickActions.notificationWillBeSent")}
                   </p>
                 </div>
               )}
@@ -1312,8 +1312,8 @@ export default function BillingPage() {
                   const difference = Math.abs(parseFloat(selectedRecord.amountDifference || "0"));
                   if (difference <= 0) {
                     toast({
-                      title: "Error",
-                      description: "No amount to collect",
+                      title: t("common.error"),
+                      description: t("billing.messages.noAmountToCollect"),
                       variant: "destructive",
                     });
                     return;
@@ -1326,22 +1326,22 @@ export default function BillingPage() {
                     });
                     queryClient.invalidateQueries({ queryKey: ["/api/billing/cash-pay"] });
                     toast({
-                      title: "Success",
-                      description: "Payment processed successfully",
+                      title: t("common.success"),
+                      description: t("billing.messages.paymentProcessedSuccess"),
                     });
                     setQuickActionModalOpen(false);
                   } catch (error: any) {
                     toast({
-                      title: "Error",
-                      description: error.message || "Error processing payment",
+                      title: t("common.error"),
+                      description: error.message || t("billing.messages.errorProcessingPayment"),
                       variant: "destructive",
                     });
                   }
                 } else if (quickActionType === 'refund') {
                   if (!selectedRecord.cloverChargeId) {
                     toast({
-                      title: "Error",
-                      description: "No payment processed to refund",
+                      title: t("common.error"),
+                      description: t("billing.messages.noPaymentToRefund"),
                       variant: "destructive",
                     });
                     return;
@@ -1350,8 +1350,8 @@ export default function BillingPage() {
                   const difference = Math.abs(parseFloat(selectedRecord.amountDifference || "0"));
                   if (difference <= 0) {
                     toast({
-                      title: "Error",
-                      description: "No amount to refund",
+                      title: t("common.error"),
+                      description: t("billing.messages.noAmountToRefund"),
                       variant: "destructive",
                     });
                     return;
@@ -1364,41 +1364,41 @@ export default function BillingPage() {
                     });
                     queryClient.invalidateQueries({ queryKey: ["/api/billing/cash-pay"] });
                     toast({
-                      title: "Success",
-                      description: "Refund processed successfully",
+                      title: t("common.success"),
+                      description: t("billing.messages.refundProcessedSuccess"),
                     });
                     setQuickActionModalOpen(false);
                   } catch (error: any) {
                     toast({
-                      title: "Error",
-                      description: error.message || "Error processing refund",
+                      title: t("common.error"),
+                      description: error.message || t("billing.messages.errorProcessingRefund"),
                       variant: "destructive",
                     });
                   }
                 } else if (quickActionType === 'notify') {
                   try {
                     await apiRequest("POST", `/api/billing/cash-pay/${selectedRecord.id}/notify`, {
-                      message: emailMessage || `Claim faltante para paciente ${selectedRecord.patientFirstName} ${selectedRecord.patientLastName}`,
+                      message: emailMessage || `${t("billing.quickActions.missingClaimForPatient")} ${selectedRecord.patientFirstName} ${selectedRecord.patientLastName}`,
                     });
                     toast({
-                      title: "Éxito",
-                      description: "Notificación enviada al departamento de billing",
+                      title: t("common.success"),
+                      description: t("billing.messages.notificationSent"),
                     });
                     setQuickActionModalOpen(false);
                     setEmailMessage("");
                   } catch (error: any) {
                     toast({
-                      title: "Error",
-                      description: error.message || "Error al enviar notificación",
+                      title: t("common.error"),
+                      description: error.message || t("billing.messages.errorSendingNotification"),
                       variant: "destructive",
                     });
                   }
                 }
               }}
             >
-              {quickActionType === 'collect' && 'Procesar Cobro'}
-              {quickActionType === 'refund' && 'Procesar Devolución'}
-              {quickActionType === 'notify' && 'Enviar Notificación'}
+              {quickActionType === 'collect' && t("billing.quickActions.processPayment")}
+              {quickActionType === 'refund' && t("billing.quickActions.processRefund")}
+              {quickActionType === 'notify' && t("billing.quickActions.sendNotification")}
             </Button>
           </DialogFooter>
         </DialogContent>
