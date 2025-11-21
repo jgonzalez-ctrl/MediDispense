@@ -43,22 +43,10 @@ import { Link } from "wouter";
 import { useAuth } from "@/hooks/useAuth";
 import { hasCapability } from "@/lib/capabilities";
 import { useQuery } from "@tanstack/react-query";
-
-// Medication navigation structure
-const medications = [
-  { name: "Apretude", id: "apretude" },
-  { name: "Cabenuva", id: "cabenuva" },
-  { name: "Yeztugo", id: "yeztugo" },
-  { name: "Sunlenca", id: "sunlenca" },
-];
-
-const medicationStatuses = [
-  { label: "Process", path: "process", status: "in_process" },
-  { label: "Ready to Schedule", path: "prepared", status: "prepared" },
-  { label: "Dispensed", path: "dispensed", status: "dispensed" },
-];
+import { useT } from "@/i18n/I18nContext";
 
 export function AppSidebar() {
+  const t = useT();
   const [location] = useLocation();
   const { user } = useAuth();
   const canViewAudit = hasCapability(user?.role, 'viewAudit');
@@ -77,6 +65,20 @@ export function AppSidebar() {
     queryKey: ['/api/statistics/medications'],
     refetchInterval: 30000, // Refetch every 30 seconds
   });
+
+  // Medication navigation structure
+  const medications = [
+    { name: t("nav.apretude"), id: "apretude" },
+    { name: t("nav.cabenuva"), id: "cabenuva" },
+    { name: t("nav.yeztugo"), id: "yeztugo" },
+    { name: t("nav.sunlenca"), id: "sunlenca" },
+  ];
+
+  const medicationStatuses = [
+    { label: t("nav.process"), path: "process", status: "in_process" },
+    { label: t("nav.readyToSchedule"), path: "prepared", status: "prepared" },
+    { label: t("nav.dispensed"), path: "dispensed", status: "dispensed" },
+  ];
 
   return (
     <Sidebar data-testid="sidebar-main">
@@ -105,7 +107,7 @@ export function AppSidebar() {
                 >
                   <Link href="/">
                     <Home className="h-4 w-4" />
-                    <span>Dashboard</span>
+                    <span>{t("nav.dashboard")}</span>
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>
@@ -115,7 +117,7 @@ export function AppSidebar() {
 
         {/* Medication Menus */}
         <SidebarGroup>
-          <SidebarGroupLabel>Medications</SidebarGroupLabel>
+          <SidebarGroupLabel>{t("nav.medications")}</SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
               {medications.map((medication) => (
@@ -167,7 +169,7 @@ export function AppSidebar() {
 
         {/* Additional Navigation */}
         <SidebarGroup>
-          <SidebarGroupLabel>System</SidebarGroupLabel>
+          <SidebarGroupLabel>{t("nav.system")}</SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
               {/* Always visible: Injection Schedules */}
@@ -179,7 +181,7 @@ export function AppSidebar() {
                 >
                   <Link href="/injections">
                     <Calendar className="h-4 w-4" />
-                    <span>Injection Schedules</span>
+                    <span>{t("nav.injectionSchedules")}</span>
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>
@@ -194,7 +196,7 @@ export function AppSidebar() {
                   >
                     <Link href="/care-manager">
                       <HeartHandshake className="h-4 w-4" />
-                      <span>Care Manager</span>
+                      <span>{t("nav.careManager")}</span>
                     </Link>
                   </SidebarMenuButton>
                 </SidebarMenuItem>
@@ -211,7 +213,7 @@ export function AppSidebar() {
                     >
                       <Link href="/front-desk">
                         <CheckSquare className="h-4 w-4" />
-                        <span>Front Desk Tasks</span>
+                        <span>{t("nav.frontDeskTasks")}</span>
                       </Link>
                     </SidebarMenuButton>
                   </SidebarMenuItem>
@@ -223,7 +225,7 @@ export function AppSidebar() {
                     >
                       <Link href="/billing">
                         <DollarSign className="h-4 w-4" />
-                        <span>Billing</span>
+                        <span>{t("nav.billing")}</span>
                       </Link>
                     </SidebarMenuButton>
                   </SidebarMenuItem>
@@ -235,7 +237,7 @@ export function AppSidebar() {
                     >
                       <Link href="/debt-collection">
                         <TrendingUp className="h-4 w-4" />
-                        <span>Deudas y Cobros</span>
+                        <span>{t("nav.debtCollection")}</span>
                       </Link>
                     </SidebarMenuButton>
                   </SidebarMenuItem>
@@ -251,7 +253,7 @@ export function AppSidebar() {
                 >
                   <Link href="/role-manual">
                     <BookOpen className="h-4 w-4" />
-                    <span>Role Manual</span>
+                    <span>{t("nav.roleManual")}</span>
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>
@@ -266,7 +268,7 @@ export function AppSidebar() {
                   >
                     <Link href="/inventory">
                       <Package className="h-4 w-4" />
-                      <span>Inventory</span>
+                      <span>{t("nav.inventory")}</span>
                     </Link>
                   </SidebarMenuButton>
                 </SidebarMenuItem>
@@ -282,7 +284,7 @@ export function AppSidebar() {
                   >
                     <Link href="/reports">
                       <BarChart3 className="h-4 w-4" />
-                      <span>Reports</span>
+                      <span>{t("nav.reports")}</span>
                     </Link>
                   </SidebarMenuButton>
                 </SidebarMenuItem>
@@ -298,7 +300,7 @@ export function AppSidebar() {
                   >
                     <Link href="/settings">
                       <Settings className="h-4 w-4" />
-                      <span>Settings</span>
+                      <span>{t("nav.settings")}</span>
                     </Link>
                   </SidebarMenuButton>
                 </SidebarMenuItem>
@@ -314,7 +316,7 @@ export function AppSidebar() {
                   >
                     <Link href="/audit-logs">
                       <Shield className="h-4 w-4" />
-                      <span>Audit Logs</span>
+                      <span>{t("nav.auditLogs")}</span>
                     </Link>
                   </SidebarMenuButton>
                 </SidebarMenuItem>
@@ -326,8 +328,8 @@ export function AppSidebar() {
 
       <SidebarFooter className="p-4">
         <div className="text-xs text-muted-foreground">
-          <p>Hybrid System</p>
-          <p className="text-green-600">PostgreSQL + Snowflake</p>
+          <p>{t("nav.hybridSystem")}</p>
+          <p className="text-green-600">{t("nav.postgresSnowflake")}</p>
         </div>
       </SidebarFooter>
     </Sidebar>
