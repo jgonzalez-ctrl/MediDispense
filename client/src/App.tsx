@@ -34,6 +34,7 @@ import Settings from "@/pages/Settings";
 import Training from "@/pages/Training";
 import CareManagerDashboard from "@/pages/CareManagerDashboard";
 import BillingPage from "@/pages/BillingPage";
+import BillingImportPage from "@/pages/BillingImportPage";
 import DebtCollectionPage from "@/pages/DebtCollectionPage";
 import TaskFrontDeskPage from "@/pages/TaskFrontDeskPage";
 import TasksCompletadosPage from "@/pages/TasksCompletadosPage";
@@ -81,6 +82,7 @@ function ProtectedRouter() {
       <Route path="/inventory" component={Inventory} />
       <Route path="/reports" component={Reports} />
       <Route path="/billing" component={BillingPage} />
+      <Route path="/billing/import" component={BillingImportPage} />
       <Route path="/debt-collection" component={DebtCollectionPage} />
       <Route path="/front-desk" component={TaskFrontDeskPage} />
       <Route path="/front-desk/completed" component={TasksCompletadosPage} />

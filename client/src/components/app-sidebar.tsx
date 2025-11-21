@@ -16,7 +16,8 @@ import {
   DollarSign,
   TrendingUp,
   CheckSquare,
-  CheckCircle
+  CheckCircle,
+  Upload
 } from "lucide-react";
 import {
   Sidebar,
@@ -242,6 +243,20 @@ export function AppSidebar() {
                       </Link>
                     </SidebarMenuButton>
                   </SidebarMenuItem>
+                  {(user.role === 'admin' || user.role === 'manager') && (
+                    <SidebarMenuItem>
+                      <SidebarMenuButton 
+                        asChild 
+                        className={location === "/billing/import" ? "bg-sidebar-accent" : ""}
+                        data-testid="nav-billing-import"
+                      >
+                        <Link href="/billing/import">
+                          <Upload className="h-4 w-4" />
+                          <span>Importar Billing</span>
+                        </Link>
+                      </SidebarMenuButton>
+                    </SidebarMenuItem>
+                  )}
                   <SidebarMenuItem>
                     <SidebarMenuButton 
                       asChild 

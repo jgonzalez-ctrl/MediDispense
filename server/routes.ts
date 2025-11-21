@@ -20,6 +20,8 @@ import {
 import { z } from "zod";
 import { requireAuth, requireRole, requireCapability, requireApiKey, CAPABILITIES } from "./auth-middleware";
 import { snowflakeClient } from "./snowflake-client";
+import multer from "multer";
+import { parse } from "csv-parse/sync";
 
 // Auth schemas
 const loginSchema = z.object({
@@ -2725,6 +2727,244 @@ export async function registerRoutes(app: Express): Promise<Server> {
         error: error instanceof Error ? error.message : "Failed to sync billing data"
       });
     }
+  });
+
+  // Import billing data from CSV file
+  const upload = multer({ 
+    storage: multer.memoryStorage(),
+    limits: {
+      fileSize: 10 * 1024 * 1024, // 10MB max
+    },
+    fileFilter: (req, file, cb) => {
+      if (file.mimetype !== 'text/csv' && !file.originalname.endsWith('.csv')) {
+        cb(new Error('Only CSV files are allowed'));
+        return;
+      }
+      cb(null, true);
+    }
+  });
+  
+  app.post("/api/billing/cash-pay/import", requireAuth, async (req, res, next) => {
+    // Check role BEFORE processing file
+    const user = req.user;
+    if (!user || (user.role !== USER_ROLE.ADMIN && user.role !== USER_ROLE.MANAGER)) {
+      return res.status(403).json({ error: "Forbidden: Only Admin and Manager can import billing data" });
+    }
+    
+    // Now allow multer to process
+    upload.single('file')(req, res, async (err) => {
+      if (err) {
+        if (err instanceof multer.MulterError) {
+          if (err.code === 'LIMIT_FILE_SIZE') {
+            return res.status(400).json({ error: "File too large. Maximum size is 10MB" });
+          }
+          return res.status(400).json({ error: `Upload error: ${err.message}` });
+        }
+        return res.status(400).json({ error: err.message });
+      }
+      
+      if (!req.file) {
+        return res.status(400).json({ error: "No file uploaded" });
+      }
+
+      console.log(`CSV import initiated by ${user.username} (${user.role})`);
+
+      try {
+
+      // Parse CSV
+      let records: any[];
+      try {
+        const fileContent = req.file.buffer.toString('utf-8');
+        records = parse(fileContent, {
+          columns: true,
+          skip_empty_lines: true,
+          trim: true,
+          relaxColumnCount: true,
+        });
+      } catch (parseError) {
+        return res.status(400).json({
+          success: false,
+          error: `CSV parse error: ${parseError instanceof Error ? parseError.message : 'Invalid CSV format'}`
+        });
+      }
+
+      if (!records || records.length === 0) {
+        return res.status(400).json({
+          success: false,
+          error: 'CSV file is empty or has no valid data rows'
+        });
+      }
+
+      let imported = 0;
+      let skipped = 0;
+      const errors: string[] = [];
+
+      for (let index = 0; index < records.length; index++) {
+        const row = records[index];
+        try {
+          // Skip header or empty rows
+          if (!row.DATE || row.DATE === 'DATE' || row.DATE === 'BLISS CARES PROGRAM LOG') {
+            skipped++;
+            continue;
+          }
+
+          // Parse date from M/D/YYYY format
+          const dateParts = row.DATE.trim().split('/');
+          if (dateParts.length !== 3) {
+            errors.push(`Row ${index + 1}: Invalid date format`);
+            skipped++;
+            continue;
+          }
+
+          const appointmentDate = new Date(
+            parseInt(dateParts[2]),
+            parseInt(dateParts[0]) - 1,
+            parseInt(dateParts[1])
+          );
+
+          if (isNaN(appointmentDate.getTime())) {
+            errors.push(`Row ${index + 1}: Invalid date`);
+            skipped++;
+            continue;
+          }
+
+          const patientId = row['PATIENT ID']?.trim();
+          if (!patientId) {
+            errors.push(`Row ${index + 1}: Missing patient ID`);
+            skipped++;
+            continue;
+          }
+
+          // Parse money values with validation
+          const parseMoney = (val: string): string | null => {
+            if (!val || val.trim() === '' || val === '-' || val === 'N/A' || val === '#N/A') {
+              return null;
+            }
+            let cleaned = val.replace(/\$/g, '').replace(/,/g, '').replace(/\s/g, '');
+            if (cleaned.startsWith('(') && cleaned.endsWith(')')) {
+              cleaned = '-' + cleaned.substring(1, cleaned.length - 1);
+            }
+            const num = parseFloat(cleaned);
+            if (isNaN(num) || !isFinite(num)) {
+              return null;
+            }
+            // Limit to reasonable range
+            if (Math.abs(num) > 999999.99) {
+              throw new Error('Amount exceeds maximum allowed value');
+            }
+            return num.toFixed(2);
+          };
+
+          const copay = parseMoney(row.COPAY || '');
+          const deductible = parseMoney(row.DEDUCTIBLE || '');
+          const coinsurance = parseMoney(row.COINSURANCE || '');
+          
+          // Use default only if CSV value is missing
+          const allowance = row.ALLOWANCE ? parseMoney(row.ALLOWANCE) : '150.00';
+          const balance = row.BALANCE ? parseMoney(row.BALANCE) : null;
+          
+          if (!allowance) {
+            errors.push(`Row ${index + 1}: Invalid allowance value`);
+            skipped++;
+            continue;
+          }
+
+          // Map status
+          let status = (row.STATUS || 'pending').trim().toLowerCase();
+          const statusMap: Record<string, string> = {
+            'collected': 'collected',
+            'to collect': 'pending',
+            'pending': 'pending',
+            'refunded': 'refunded',
+            'disputed': 'disputed'
+          };
+          status = statusMap[status] || 'pending';
+
+          const monthYear = `${appointmentDate.getFullYear()}-${String(appointmentDate.getMonth() + 1).padStart(2, '0')}`;
+
+          // Validate and sanitize text fields
+          const sanitizeText = (val: string | undefined, maxLength: number): string | null => {
+            if (!val || val.trim() === '') return null;
+            return val.trim().substring(0, maxLength);
+          };
+
+          // Validate using insertCashPaySchema
+          const recordData = {
+            appointmentDate,
+            patientId: sanitizeText(patientId, 50),
+            appointmentType: sanitizeText(row['APPT TYPE'], 100),
+            provider: sanitizeText(row.PROVIDER, 100),
+            insurance: sanitizeText(row.INSURANCE, 200),
+            copay,
+            deductible,
+            coinsurance,
+            allowance,
+            balance: balance || '0.00',
+            visitCount: 1,
+            monthYear,
+            initials: sanitizeText(row.INITIALS, 10),
+            notes: sanitizeText(row.NOTES, 1000),
+            status: status as any,
+            claimNumber: sanitizeText(row['Fee Schedule Claim #'] || row.CLAIM, 50),
+          };
+
+          // Validate with schema
+          const validationResult = insertCashPaySchema.safeParse(recordData);
+          if (!validationResult.success) {
+            errors.push(`Row ${index + 1}: Validation error - ${validationResult.error.errors[0].message}`);
+            skipped++;
+            continue;
+          }
+
+          // Create billing record
+          await storage.createCashPayRecord(validationResult.data);
+
+          imported++;
+        } catch (error) {
+          console.error(`Error processing row ${index + 1}:`, error);
+          errors.push(`Row ${index + 1}: ${error instanceof Error ? error.message : 'Processing error'}`);
+          skipped++;
+        }
+      }
+
+      // Determine overall success
+      const hasImports = imported > 0;
+      const hasFailures = skipped > 0 || errors.length > 0;
+      const overallSuccess = hasImports || (!hasImports && records.length === skipped);
+
+      // Create audit log
+      await createAuditLog(
+        req,
+        'billing_csv_import',
+        'cash_pay',
+        undefined,
+        { 
+          imported, 
+          skipped, 
+          totalRows: records.length,
+          errorCount: errors.length,
+          filename: req.file.originalname
+        }
+      );
+
+      res.json({
+        success: overallSuccess && hasImports,
+        imported,
+        skipped,
+        totalRows: records.length,
+        errors: errors.length > 0 ? errors.slice(0, 20) : undefined, // Limit errors to prevent large responses
+        message: hasImports 
+          ? `Successfully imported ${imported} records (${skipped} skipped)` 
+          : `No records imported (${skipped} rows skipped)`
+      });
+      } catch (error) {
+        console.error("Error importing CSV:", error);
+        res.status(500).json({
+          success: false,
+          error: error instanceof Error ? error.message : "Failed to import CSV"
+        });
+      }
+    });
   });
 
   // Update monthly allowances
