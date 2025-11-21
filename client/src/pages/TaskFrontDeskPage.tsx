@@ -1,0 +1,297 @@
+import { useState, useEffect } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { useToast } from "@/hooks/use-toast";
+import { Loader2, Calendar, Users, DollarSign } from "lucide-react";
+import { format, startOfWeek, endOfWeek, isWithinInterval } from "date-fns";
+import { useT } from "@/i18n/I18nContext";
+
+interface FrontDeskTask {
+  appointmentDate: string | Date;
+  patientId: string;
+  firstName: string;
+  lastName: string;
+  appointmentType: string | null;
+  provider: string | null;
+  insurance: string | null;
+  sigExpirationDate: string | null;
+  notes: string | null;
+  copay: number | null;
+  deductible: number | null;
+  coinsurance: number | null;
+}
+
+function formatDateLocal(dateInput: string | Date | null | undefined): string {
+  if (!dateInput) return "N/A";
+
+  try {
+    if (dateInput instanceof Date) {
+      if (isNaN(dateInput.getTime())) return "N/A";
+      return format(dateInput, "MM/dd/yyyy");
+    }
+
+    const normalizedDate = dateInput.includes("T")
+      ? dateInput
+      : dateInput.split(" ")[0] + "T12:00:00";
+
+    const date = new Date(normalizedDate);
+    if (isNaN(date.getTime())) return "N/A";
+
+    return format(date, "MM/dd/yyyy");
+  } catch {
+    return "N/A";
+  }
+}
+
+export default function TaskFrontDeskPage() {
+  const t = useT();
+  const { toast } = useToast();
+  const [selectedPaymentType, setSelectedPaymentType] = useState<string>("");
+  const [paymentAmounts, setPaymentAmounts] = useState<Record<string, { type: string; amount: string }>>({});
+
+  // Get this week's dates
+  const today = new Date();
+  const weekStart = startOfWeek(today, { weekStartsOn: 0 });
+  const weekEnd = endOfWeek(today, { weekStartsOn: 0 });
+
+  const { data: tasks = [], isLoading } = useQuery<FrontDeskTask[]>({
+    queryKey: ["/api/front-desk/tasks"],
+  });
+
+  // Filter tasks for this week
+  const weekTasks = tasks.filter((task) => {
+    try {
+      const dateStr =
+        typeof task.appointmentDate === "string"
+          ? task.appointmentDate
+          : task.appointmentDate.toString();
+      const normalizedDate = dateStr.includes("T")
+        ? dateStr
+        : dateStr.split(" ")[0] + "T12:00:00";
+      const taskDate = new Date(normalizedDate);
+      return isWithinInterval(taskDate, { start: weekStart, end: weekEnd });
+    } catch {
+      return false;
+    }
+  });
+
+  // Group by provider and date
+  const groupedTasks = weekTasks.reduce(
+    (acc, task) => {
+      const provider = task.provider || "Unknown";
+      const dateStr = formatDateLocal(task.appointmentDate);
+
+      if (!acc[provider]) {
+        acc[provider] = {};
+      }
+      if (!acc[provider][dateStr]) {
+        acc[provider][dateStr] = [];
+      }
+      acc[provider][dateStr].push(task);
+      return acc;
+    },
+    {} as Record<string, Record<string, FrontDeskTask[]>>
+  );
+
+  const handlePaymentTypeChange = (taskId: string, type: string) => {
+    setPaymentAmounts((prev) => ({
+      ...prev,
+      [taskId]: { ...prev[taskId], type },
+    }));
+  };
+
+  const handlePaymentAmountChange = (taskId: string, amount: string) => {
+    setPaymentAmounts((prev) => ({
+      ...prev,
+      [taskId]: { ...prev[taskId], amount },
+    }));
+  };
+
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center py-12">
+        <Loader2 className="h-8 w-8 animate-spin" />
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-6 p-6">
+      {/* Header */}
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-3xl font-bold flex items-center gap-2">
+            <Calendar className="h-8 w-8" />
+            Front Desk Tasks
+          </h1>
+          <p className="text-muted-foreground mt-1">
+            {format(weekStart, "MMM dd")} - {format(weekEnd, "MMM dd, yyyy")}
+          </p>
+        </div>
+        <Badge variant="outline" className="text-base py-2 px-3">
+          {weekTasks.length} Tasks
+        </Badge>
+      </div>
+
+      {weekTasks.length === 0 ? (
+        <Card>
+          <CardContent className="pt-6 text-center text-muted-foreground">
+            No tasks scheduled for this week
+          </CardContent>
+        </Card>
+      ) : (
+        /* Provider Groups */
+        <div className="space-y-6">
+          {Object.entries(groupedTasks).map(([provider, dateGroups]) => (
+            <div key={provider} className="space-y-4">
+              <div className="flex items-center gap-2 text-xl font-semibold border-b pb-2">
+                <Users className="h-5 w-5" />
+                {provider}
+              </div>
+
+              {/* Date Groups */}
+              {Object.entries(dateGroups).map(([date, tasksForDate]) => (
+                <Card key={`${provider}-${date}`}>
+                  <CardHeader>
+                    <CardTitle className="text-base">{date}</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="space-y-4">
+                      {tasksForDate.map((task) => {
+                        const isBlissCares =
+                          task.insurance?.toUpperCase().includes("BLISS") || false;
+                        const needsSignature =
+                          isBlissCares && task.sigExpirationDate
+                            ? new Date(task.sigExpirationDate) < new Date()
+                            : false;
+
+                        return (
+                          <div
+                            key={`${task.patientId}-${task.appointmentDate}`}
+                            className="border rounded-lg p-4 space-y-3"
+                          >
+                            {/* Patient Info */}
+                            <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                              <div>
+                                <span className="text-xs text-muted-foreground">ID</span>
+                                <p className="font-medium">{task.patientId}</p>
+                              </div>
+                              <div>
+                                <span className="text-xs text-muted-foreground">
+                                  Patient
+                                </span>
+                                <p className="font-medium">
+                                  {task.firstName} {task.lastName}
+                                </p>
+                              </div>
+                              <div>
+                                <span className="text-xs text-muted-foreground">
+                                  Type
+                                </span>
+                                <p className="font-medium">{task.appointmentType || "-"}</p>
+                              </div>
+                              <div>
+                                <span className="text-xs text-muted-foreground">
+                                  Insurance
+                                </span>
+                                <p className="font-medium">{task.insurance || "-"}</p>
+                              </div>
+                            </div>
+
+                            {/* BLISS CARES Warning */}
+                            {needsSignature && (
+                              <div className="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded p-2 text-sm text-red-700 dark:text-red-400">
+                                ⚠️ Signature Renewal Required
+                              </div>
+                            )}
+
+                            {/* Payment Info */}
+                            <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-3 border-t">
+                              <div>
+                                <Label className="text-xs">Payment Type</Label>
+                                <Select
+                                  value={paymentAmounts[task.patientId]?.type || ""}
+                                  onValueChange={(val) =>
+                                    handlePaymentTypeChange(task.patientId, val)
+                                  }
+                                >
+                                  <SelectTrigger>
+                                    <SelectValue placeholder="Select..." />
+                                  </SelectTrigger>
+                                  <SelectContent>
+                                    {task.copay && task.copay > 0 && (
+                                      <SelectItem value="copay">Copay</SelectItem>
+                                    )}
+                                    {task.deductible && task.deductible > 0 && (
+                                      <SelectItem value="deductible">
+                                        Deductible
+                                      </SelectItem>
+                                    )}
+                                    {task.coinsurance && task.coinsurance > 0 && (
+                                      <SelectItem value="coinsurance">
+                                        Coinsurance
+                                      </SelectItem>
+                                    )}
+                                  </SelectContent>
+                                </Select>
+                              </div>
+
+                              <div>
+                                <Label className="text-xs">Amount</Label>
+                                <Input
+                                  type="number"
+                                  placeholder="0.00"
+                                  step="0.01"
+                                  value={paymentAmounts[task.patientId]?.amount || ""}
+                                  onChange={(e) =>
+                                    handlePaymentAmountChange(task.patientId, e.target.value)
+                                  }
+                                />
+                              </div>
+
+                              <div className="flex items-end">
+                                <Button
+                                  className="w-full"
+                                  size="sm"
+                                  disabled={
+                                    !paymentAmounts[task.patientId]?.type ||
+                                    !paymentAmounts[task.patientId]?.amount
+                                  }
+                                >
+                                  <DollarSign className="h-4 w-4 mr-2" />
+                                  Process
+                                </Button>
+                              </div>
+                            </div>
+
+                            {/* Notes */}
+                            {task.notes && (
+                              <div className="text-xs text-muted-foreground bg-muted/50 p-2 rounded">
+                                📝 {task.notes}
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}

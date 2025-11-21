@@ -1403,6 +1403,73 @@ export class SnowflakeClient {
     }
   }
 
+  async getFrontDeskTasks(): Promise<any[]> {
+    const SQL_FRONT_DESK_TASKS = `
+WITH week_appts AS (
+  SELECT
+    a.APPOINTMENTID,
+    a.APPOINTMENTDATE,
+    a.PATIENTID,
+    p.FIRSTNAME,
+    p.LASTNAME,
+    atp.APPOINTMENTTYPENAME AS APPOINTMENTTYPE,
+    pr.SCHEDULINGNAME AS PROVIDER,
+    ip.NAME AS INSURANCE,
+    p.PATIENTSIGEXPIRATIONDATE,
+    pca.NOTE AS NOTES
+  FROM APPOINTMENT a
+  LEFT JOIN PATIENT p ON p.PATIENTID = a.PATIENTID
+  LEFT JOIN APPOINTMENTTYPE atp ON atp.APPOINTMENTTYPEID = a.APPOINTMENTTYPEID
+  LEFT JOIN PROVIDER pr ON pr.PROVIDERID = a.SCHEDULINGPROVIDERID
+  LEFT JOIN PATIENTINSURANCE pi ON pi.PATIENTID = a.PATIENTID AND pi.CANCELLATIONDATE IS NULL
+  LEFT JOIN INSURANCEPACKAGE ip ON ip.INSURANCEPACKAGEID = pi.INSURANCEPACKAGEID
+  LEFT JOIN (
+    SELECT patientid, note, ROW_NUMBER() OVER (PARTITION BY patientid ORDER BY createddatetime DESC) AS rn
+    FROM CLINICALENCOUNTER ce
+    JOIN CHARTALERT ca ON ca.CHARTID = ce.CHARTID
+  ) pca ON pca.PATIENTID = p.PATIENTID AND pca.rn = 1
+  WHERE DATE(a.APPOINTMENTDATE) >= CURRENT_DATE
+    AND DATE(a.APPOINTMENTDATE) < DATE_ADD('day', 7, CURRENT_DATE)
+    AND a.PATIENTID IS NOT NULL
+)
+SELECT DISTINCT
+  APPOINTMENTDATE AS DATE,
+  PATIENTID,
+  FIRSTNAME,
+  LASTNAME,
+  APPOINTMENTTYPE,
+  PROVIDER,
+  INSURANCE,
+  PATIENTSIGEXPIRATIONDATE,
+  NOTES
+FROM week_appts
+ORDER BY APPOINTMENTDATE, PROVIDER, PATIENTID`;
+
+    try {
+      console.log('Fetching Front Desk tasks from Snowflake');
+      const rows = await this.executeQuery(SQL_FRONT_DESK_TASKS);
+      console.log(`Fetched ${rows.length} front desk tasks from Snowflake`);
+      
+      return rows.map((row: any) => ({
+        appointmentDate: row.DATE ? new Date(row.DATE) : null,
+        patientId: String(row.PATIENTID || ''),
+        firstName: String(row.FIRSTNAME || ''),
+        lastName: String(row.LASTNAME || ''),
+        appointmentType: row.APPOINTMENTTYPE ? String(row.APPOINTMENTTYPE) : null,
+        provider: row.PROVIDER ? String(row.PROVIDER) : null,
+        insurance: row.INSURANCE ? String(row.INSURANCE) : null,
+        sigExpirationDate: row.PATIENTSIGEXPIRATIONDATE ? String(row.PATIENTSIGEXPIRATIONDATE) : null,
+        notes: row.NOTES ? String(row.NOTES) : null,
+        copay: null,
+        deductible: null,
+        coinsurance: null,
+      }));
+    } catch (error) {
+      console.error('Error fetching front desk tasks:', error);
+      throw error;
+    }
+  }
+
   async disconnect(): Promise<void> {
     if (this.connection) {
       return new Promise((resolve) => {

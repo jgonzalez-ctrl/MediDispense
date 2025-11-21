@@ -14,7 +14,8 @@ import {
   BookOpen,
   HeartHandshake,
   DollarSign,
-  TrendingUp
+  TrendingUp,
+  CheckSquare
 } from "lucide-react";
 import {
   Sidebar,

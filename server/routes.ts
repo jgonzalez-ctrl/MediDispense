@@ -19,6 +19,7 @@ import {
 } from "@shared/schema";
 import { z } from "zod";
 import { requireAuth, requireRole, requireCapability, requireApiKey, CAPABILITIES } from "./auth-middleware";
+import { snowflakeClient } from "./snowflake-client";
 
 // Auth schemas
 const loginSchema = z.object({
@@ -2954,6 +2955,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
       console.error("Error sending notification:", error);
       res.status(500).json({ 
         error: error instanceof Error ? error.message : "Failed to send notification"
+      });
+    }
+  });
+
+  // Front Desk Tasks endpoint
+  app.get("/api/front-desk/tasks", requireAuth, async (req, res) => {
+    try {
+      const tasks = await snowflakeClient.getFrontDeskTasks();
+      res.json(tasks);
+    } catch (error) {
+      console.error("Error fetching front desk tasks:", error);
+      res.status(500).json({ 
+        error: error instanceof Error ? error.message : "Failed to fetch tasks"
       });
     }
   });
