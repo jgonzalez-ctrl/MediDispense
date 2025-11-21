@@ -243,6 +243,8 @@ export const translations = {
       signatureRequired: "Signature Renewal Required",
       notes: "Notes",
       loading: "Loading...",
+      unknown: "Unknown",
+      blissCares: "BLISS CARES",
     },
 
     // Care Manager Dashboard
@@ -754,6 +756,8 @@ export const translations = {
       signatureRequired: "Renovación de Firma Requerida",
       notes: "Notas",
       loading: "Cargando...",
+      unknown: "Desconocido",
+      blissCares: "BLISS CARES",
     },
 
     // Care Manager Dashboard

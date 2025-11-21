@@ -88,7 +88,7 @@ export default function TaskFrontDeskPage() {
   // Group by provider and date
   const groupedTasks = weekTasks.reduce(
     (acc, task) => {
-      const provider = task.provider || "Unknown";
+      const provider = task.provider || t("frontDesk.unknown");
       const dateStr = formatDateLocal(task.appointmentDate);
 
       if (!acc[provider]) {
