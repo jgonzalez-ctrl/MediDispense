@@ -1272,14 +1272,14 @@ export default function BillingPage() {
                       <span className="font-medium">Sin Claim Asignado</span>
                     </div>
                     <p className="text-sm">
-                      Este registro no tiene un número de claim. No se puede verificar el monto correcto.
+                      This record does not have a claim number. Cannot verify the correct amount.
                     </p>
                   </div>
                   <div>
-                    <Label htmlFor="email-message">Mensaje para Billing (opcional)</Label>
+                    <Label htmlFor="email-message">Message for Billing (optional)</Label>
                     <Textarea
                       id="email-message"
-                      placeholder="Ingrese información adicional..."
+                      placeholder="Enter additional information..."
                       value={emailMessage}
                       onChange={(e) => setEmailMessage(e.target.value)}
                       rows={4}
@@ -1287,7 +1287,7 @@ export default function BillingPage() {
                     />
                   </div>
                   <p className="text-sm text-muted-foreground">
-                    Se enviará una notificación al departamento de billing para asignar el claim.
+                    A notification will be sent to the billing department to assign the claim.
                   </p>
                 </div>
               )}
@@ -1302,7 +1302,7 @@ export default function BillingPage() {
                 setEmailMessage("");
               }}
             >
-              Cancelar
+              Cancel
             </Button>
             <Button
               onClick={async () => {
@@ -1313,7 +1313,7 @@ export default function BillingPage() {
                   if (difference <= 0) {
                     toast({
                       title: "Error",
-                      description: "No hay monto para cobrar",
+                      description: "No amount to collect",
                       variant: "destructive",
                     });
                     return;
@@ -1326,14 +1326,14 @@ export default function BillingPage() {
                     });
                     queryClient.invalidateQueries({ queryKey: ["/api/billing/cash-pay"] });
                     toast({
-                      title: "Éxito",
-                      description: "Cobro procesado exitosamente",
+                      title: "Success",
+                      description: "Payment processed successfully",
                     });
                     setQuickActionModalOpen(false);
                   } catch (error: any) {
                     toast({
                       title: "Error",
-                      description: error.message || "Error al procesar cobro",
+                      description: error.message || "Error processing payment",
                       variant: "destructive",
                     });
                   }
@@ -1341,7 +1341,7 @@ export default function BillingPage() {
                   if (!selectedRecord.cloverChargeId) {
                     toast({
                       title: "Error",
-                      description: "No hay pago procesado para devolver",
+                      description: "No payment processed to refund",
                       variant: "destructive",
                     });
                     return;
@@ -1351,7 +1351,7 @@ export default function BillingPage() {
                   if (difference <= 0) {
                     toast({
                       title: "Error",
-                      description: "No hay monto para devolver",
+                      description: "No amount to refund",
                       variant: "destructive",
                     });
                     return;
@@ -1360,18 +1360,18 @@ export default function BillingPage() {
                   try {
                     await apiRequest("POST", `/api/billing/cash-pay/${selectedRecord.id}/refund`, {
                       amount: difference.toFixed(2),
-                      reason: "Sobrecobro detectado",
+                      reason: "Overcharge detected",
                     });
                     queryClient.invalidateQueries({ queryKey: ["/api/billing/cash-pay"] });
                     toast({
-                      title: "Éxito",
-                      description: "Devolución procesada exitosamente",
+                      title: "Success",
+                      description: "Refund processed successfully",
                     });
                     setQuickActionModalOpen(false);
                   } catch (error: any) {
                     toast({
                       title: "Error",
-                      description: error.message || "Error al procesar devolución",
+                      description: error.message || "Error processing refund",
                       variant: "destructive",
                     });
                   }

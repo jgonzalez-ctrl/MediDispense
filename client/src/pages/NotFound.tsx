@@ -13,16 +13,16 @@ export default function NotFound() {
               <Package className="h-8 w-8 text-muted-foreground" />
             </div>
           </div>
-          <CardTitle className="text-2xl">Página No Encontrada</CardTitle>
+          <CardTitle className="text-2xl">Page Not Found</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
           <p className="text-muted-foreground">
-            La página que buscas no existe en el sistema PharmDispense.
+            The page you are looking for does not exist in the PharmDispense system.
           </p>
           <Button asChild className="w-full" data-testid="button-go-home">
             <Link href="/">
               <Home className="h-4 w-4 mr-2" />
-              Volver al Dashboard
+              Back to Dashboard
             </Link>
           </Button>
         </CardContent>
