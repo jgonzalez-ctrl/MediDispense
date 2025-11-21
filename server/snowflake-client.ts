@@ -1355,13 +1355,34 @@ export class SnowflakeClient {
   private normalizeDateString(dateValue: any): string {
     if (!dateValue) return '';
     
+    // If it's a Date object, convert to ISO string first
+    if (dateValue instanceof Date) {
+      // Create local date components to avoid timezone issues
+      const year = dateValue.getFullYear();
+      const month = String(dateValue.getMonth() + 1).padStart(2, '0');
+      const day = String(dateValue.getDate()).padStart(2, '0');
+      return `${year}-${month}-${day}T12:00:00`;
+    }
+    
     const dateStr = String(dateValue);
+    
     // If it's already ISO format with time, return as-is
     if (dateStr.includes('T')) return dateStr;
     
     // If it's a date-only string (YYYY-MM-DD), add noon time to prevent timezone offset
     if (dateStr.match(/^\d{4}-\d{2}-\d{2}$/)) {
       return dateStr + 'T12:00:00';
+    }
+    
+    // If it's a JavaScript date string format (e.g., "Fri Oct 31 2025"), parse and convert
+    if (dateStr.match(/^[A-Z][a-z]{2}\s[A-Z][a-z]{2}\s\d{1,2}\s\d{4}/)) {
+      const parsedDate = new Date(dateStr);
+      if (!isNaN(parsedDate.getTime())) {
+        const year = parsedDate.getFullYear();
+        const month = String(parsedDate.getMonth() + 1).padStart(2, '0');
+        const day = String(parsedDate.getDate()).padStart(2, '0');
+        return `${year}-${month}-${day}T12:00:00`;
+      }
     }
     
     return dateStr;
