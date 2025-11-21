@@ -419,7 +419,8 @@ export default function TaskFrontDeskPage() {
                       <TableHead>{t("frontDesk.date")}</TableHead>
                       <TableHead>{t("frontDesk.patientId")}</TableHead>
                       <TableHead>{t("frontDesk.insurance")}</TableHead>
-                      <TableHead>{t("frontDesk.paymentType")}</TableHead>
+                      <TableHead>{t("frontDesk.appointmentType")}</TableHead>
+                      <TableHead>{t("frontDesk.payment")}</TableHead>
                       <TableHead>{t("frontDesk.signExpiration")}</TableHead>
                       <TableHead>{t("frontDesk.balance")}</TableHead>
                       <TableHead>{t("frontDesk.noShow")}</TableHead>
@@ -457,6 +458,12 @@ export default function TaskFrontDeskPage() {
                                   {t("frontDesk.insuranceVerifiedLabel")}
                                 </Badge>
                               )}
+                            </div>
+                          </TableCell>
+                          
+                          <TableCell>
+                            <div className="text-sm">
+                              {task.appointmentType || "-"}
                             </div>
                           </TableCell>
                           
