@@ -259,6 +259,7 @@ export interface IStorage {
   syncBillingCashPayData(): Promise<{ recordsProcessed: number; newRecordsCreated: number; existingRecordsUpdated: number }>;
   getCashPayRecords(monthYear?: string): Promise<CashPay[]>;
   getCashPayRecord(id: string): Promise<CashPay | undefined>;
+  getCashPayByPatient(patientId: string): Promise<CashPay[]>;
   createCashPayRecord(data: InsertCashPay): Promise<CashPay>;
   updateCashPayRecord(id: string, updates: Partial<InsertCashPay>, userId?: string): Promise<CashPay | undefined>;
   createCashPayHistoryEntry(history: InsertCashPayHistory): Promise<CashPayHistory>;
@@ -3066,6 +3067,14 @@ export class DatabaseStorage implements IStorage {
       .where(eq(cashPay.id, id))
       .limit(1);
     return record || undefined;
+  }
+
+  async getCashPayByPatient(patientId: string): Promise<CashPay[]> {
+    return await db
+      .select()
+      .from(cashPay)
+      .where(eq(cashPay.patientId, patientId))
+      .orderBy(asc(cashPay.appointmentDate));
   }
 
   async createCashPayRecord(data: InsertCashPay): Promise<CashPay> {
