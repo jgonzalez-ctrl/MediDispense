@@ -31,6 +31,19 @@ function flattenTranslations(
 export async function seedTranslations(): Promise<void> {
   console.log('[Translation Seeder] Starting translation seed...');
   
+  // Check if translations table exists by attempting a simple query
+  try {
+    await db.query.translations.findFirst();
+  } catch (error: any) {
+    // If table doesn't exist, skip seeding gracefully
+    if (error?.message?.includes('does not exist') || error?.code === '42P01') {
+      console.log('[Translation Seeder] Translations table does not exist yet, skipping seed. Will be created on next deployment.');
+      return;
+    }
+    // For other errors, log and continue to try seeding
+    console.warn('[Translation Seeder] Error checking translations table:', error);
+  }
+  
   const languages = ['en', 'es'] as const;
   let seeded = 0;
   let updated = 0;

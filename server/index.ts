@@ -74,21 +74,6 @@ app.use((req, res, next) => {
 (async () => {
   const server = await registerRoutes(app);
 
-  // Seed default users on startup (creates them if they don't exist)
-  await seedDefaultUsers();
-  
-  // Seed translations on startup (loads existing i18n into database)
-  await seedTranslations().catch(err => console.error('Failed to seed translations:', err));
-  
-  // Start injection notification service (checks every hour)
-  injectionNotificationService.start(60 * 60 * 1000);
-  
-  // Start Care Manager sync service (syncs patients from Snowflake every hour)
-  careManagerSyncService.start(60 * 60 * 1000);
-  
-  // Start AI error monitoring service (checks every minute)
-  startErrorMonitoring();
-
   app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
     const status = err.status || err.statusCode || 500;
     const message = err.message || "Internal Server Error";
@@ -117,5 +102,28 @@ app.use((req, res, next) => {
     reusePort: true,
   }, () => {
     log(`serving on port ${port}`);
+    
+    // Run seeding and background services AFTER server starts listening
+    // This ensures the port is available quickly and database operations don't block startup
+    setImmediate(async () => {
+      try {
+        // Seed default users (creates them if they don't exist)
+        await seedDefaultUsers();
+      } catch (err) {
+        console.error('Failed to seed default users:', err);
+      }
+      
+      try {
+        // Seed translations (loads existing i18n into database)
+        await seedTranslations();
+      } catch (err) {
+        console.error('Failed to seed translations:', err);
+      }
+      
+      // Start background services
+      injectionNotificationService.start(60 * 60 * 1000);
+      careManagerSyncService.start(60 * 60 * 1000);
+      startErrorMonitoring();
+    });
   });
 })();
