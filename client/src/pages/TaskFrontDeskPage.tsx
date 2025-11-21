@@ -54,14 +54,16 @@ function formatDateLocal(dateInput: string | Date | null | undefined): string {
       return format(dateInput, "MM/dd/yyyy");
     }
 
-    const normalizedDate = dateInput.includes("T")
-      ? dateInput
-      : dateInput.split(" ")[0] + "T12:00:00";
-
-    const date = new Date(normalizedDate);
-    if (isNaN(date.getTime())) return "N/A";
-
-    return format(date, "MM/dd/yyyy");
+    // Extract just the date part to avoid timezone conversion issues
+    // Input: "2025-11-21T12:00:00" or "2025-11-21 12:00:00" -> "2025-11-21"
+    const datePart = dateInput.split('T')[0].split(' ')[0];
+    
+    // Parse as local date components to avoid UTC conversion
+    const [year, month, day] = datePart.split('-').map(Number);
+    const localDate = new Date(year, month - 1, day);
+    
+    if (isNaN(localDate.getTime())) return "N/A";
+    return format(localDate, "MM/dd/yyyy");
   } catch {
     return "N/A";
   }

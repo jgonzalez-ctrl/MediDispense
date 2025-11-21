@@ -258,6 +258,7 @@ export interface IStorage {
   syncBillingCashPayData(): Promise<{ recordsProcessed: number; newRecordsCreated: number; existingRecordsUpdated: number }>;
   getCashPayRecords(monthYear?: string): Promise<CashPay[]>;
   getCashPayRecord(id: string): Promise<CashPay | undefined>;
+  createCashPayRecord(data: InsertCashPay): Promise<CashPay>;
   updateCashPayRecord(id: string, updates: Partial<InsertCashPay>, userId?: string): Promise<CashPay | undefined>;
   createCashPayHistoryEntry(history: InsertCashPayHistory): Promise<CashPayHistory>;
   getCashPayHistory(cashPayId: string): Promise<CashPayHistory[]>;
@@ -3024,6 +3025,42 @@ export class DatabaseStorage implements IStorage {
       .where(eq(cashPay.id, id))
       .limit(1);
     return record || undefined;
+  }
+
+  async createCashPayRecord(data: InsertCashPay): Promise<CashPay> {
+    // Convert appointmentDate string to Date object for Drizzle timestamp column
+    // IMPORTANT: Parse as local date to avoid timezone offset issues
+    let appointmentDateObj: Date;
+    if (typeof data.appointmentDate === 'string') {
+      // Extract date part (handles "YYYY-MM-DD", "YYYY-MM-DDTHH:mm:ss", or "YYYY-MM-DD HH:mm:ss")
+      const datePart = data.appointmentDate.split('T')[0].split(' ')[0];
+      const [year, month, day] = datePart.split('-').map(Number);
+      // Create local date at noon to avoid timezone issues
+      appointmentDateObj = new Date(year, month - 1, day, 12, 0, 0);
+    } else {
+      appointmentDateObj = data.appointmentDate as Date;
+    }
+
+    // Ensure required fields have values
+    const recordData = {
+      ...data,
+      appointmentDate: appointmentDateObj,
+      // Required fields with defaults if not provided
+      allowance: data.allowance ?? '150.00',
+      balance: data.balance ?? '-150.00',
+      visitCount: data.visitCount ?? 1,
+      status: data.status ?? 'pending',
+      // Boolean flags default to false
+      needsRefund: data.needsRefund ?? false,
+      needsCollection: data.needsCollection ?? false,
+      missingClaim: data.missingClaim ?? true, // true since manually entered payments don't have claims initially
+    };
+
+    const [record] = await db
+      .insert(cashPay)
+      .values(recordData)
+      .returning();
+    return record;
   }
 
   async updateCashPayRecord(id: string, updates: Partial<InsertCashPay>, userId?: string): Promise<CashPay | undefined> {
