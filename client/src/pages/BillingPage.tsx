@@ -972,7 +972,7 @@ export default function BillingPage() {
                     <th className="text-left px-2 py-2 font-semibold border-r border-border uppercase">{t("billing.table.eobReceived")}</th>
                     <th className="text-right px-2 py-2 font-semibold border-r border-border uppercase">{t("billing.table.eobBalance")}</th>
                     <th className="text-right px-2 py-2 font-semibold border-r border-border uppercase">{t("billing.table.payment")}</th>
-                    <th className="text-right px-2 py-2 font-semibold border-r border-border uppercase">DIFERENCIA</th>
+                    <th className="text-right px-2 py-2 font-semibold border-r border-border uppercase">{t("billing.table.difference")}</th>
                     <th className="text-center px-2 py-2 font-semibold uppercase">{t("billing.table.flags")}</th>
                   </tr>
                 </thead>
