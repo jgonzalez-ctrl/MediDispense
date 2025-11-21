@@ -123,7 +123,9 @@ app.use((req, res, next) => {
       // Start background services
       injectionNotificationService.start(60 * 60 * 1000);
       careManagerSyncService.start(60 * 60 * 1000);
-      startErrorMonitoring();
+      
+      // Start AI error monitoring (if enabled and tables exist)
+      await startErrorMonitoring();
     });
   });
 })();

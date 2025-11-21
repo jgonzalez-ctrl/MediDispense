@@ -1,6 +1,6 @@
 import { db } from './db';
 import { aiErrorLogs, aiMonitoringState } from '../shared/schema';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { analyzeError } from './ai-service';
 import { readFileSync, readdirSync, statSync } from 'fs';
 import { join } from 'path';
@@ -10,6 +10,30 @@ interface LogEntry {
   level: string;
   message: string;
   context?: any;
+}
+
+// Check if required AI monitoring tables exist
+async function checkAITablesExist(): Promise<boolean> {
+  try {
+    const result = await db.execute(sql`
+      SELECT EXISTS (
+        SELECT FROM information_schema.tables 
+        WHERE table_schema = 'public' 
+        AND table_name = 'ai_monitoring_state'
+      ) as ai_monitoring_exists,
+      EXISTS (
+        SELECT FROM information_schema.tables 
+        WHERE table_schema = 'public' 
+        AND table_name = 'ai_error_logs'
+      ) as ai_error_logs_exists
+    `);
+    
+    const row = result.rows[0] as { ai_monitoring_exists: boolean; ai_error_logs_exists: boolean };
+    return row.ai_monitoring_exists && row.ai_error_logs_exists;
+  } catch (error) {
+    console.error('[AI Monitor] Error checking table existence:', error);
+    return false;
+  }
 }
 
 async function parseLogs(): Promise<LogEntry[]> {
@@ -117,7 +141,7 @@ export async function monitorErrors(): Promise<void> {
           // Update occurrence count
           await db.update(aiErrorLogs)
             .set({
-              occurrenceCount: existing.occurrenceCount + 1,
+              occurrenceCount: (existing.occurrenceCount || 0) + 1,
               lastOccurrence: new Date(),
             })
             .where(eq(aiErrorLogs.id, existing.id));
@@ -187,9 +211,24 @@ export async function monitorErrors(): Promise<void> {
 // Start monitoring interval (every minute)
 let monitoringInterval: NodeJS.Timeout | null = null;
 
-export function startErrorMonitoring(): void {
+export async function startErrorMonitoring(): Promise<void> {
   if (monitoringInterval) {
     return; // Already running
+  }
+  
+  // Check if AI monitoring is enabled via environment variable
+  const isEnabled = process.env.AI_MONITORING_ENABLED === 'true';
+  if (!isEnabled) {
+    console.log('[AI Monitor] AI error monitoring is disabled (AI_MONITORING_ENABLED not set to "true")');
+    return;
+  }
+  
+  // Check if required tables exist
+  const tablesExist = await checkAITablesExist();
+  if (!tablesExist) {
+    console.warn('[AI Monitor] AI error monitoring disabled: required tables (ai_monitoring_state, ai_error_logs) do not exist in database.');
+    console.warn('[AI Monitor] To enable: 1) Run "npm run db:push" in production, 2) Set AI_MONITORING_ENABLED=true');
+    return;
   }
   
   console.log('[AI Monitor] Starting error monitoring service (runs every 1 minute)');
