@@ -14,8 +14,8 @@ import {
 } from "@/components/ui/select";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { useToast } from "@/hooks/use-toast";
-import { Loader2, Calendar, Users, DollarSign, Filter } from "lucide-react";
-import { format, startOfWeek, endOfWeek, isWithinInterval } from "date-fns";
+import { Loader2, Calendar, Users, DollarSign, Filter, AlertTriangle } from "lucide-react";
+import { format, startOfWeek, endOfWeek, isWithinInterval, parseISO, isBefore, isToday, startOfDay } from "date-fns";
 import { useT } from "@/i18n/I18nContext";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 
@@ -222,6 +222,21 @@ export default function TaskFrontDeskPage() {
     });
   };
 
+  // Check if signature has expired or expires today
+  const isSignatureExpired = (task: FrontDeskTask): boolean => {
+    if (task.insurance !== "BLISS CARES PROGRAM" || !task.sigExpirationDate) {
+      return false;
+    }
+    
+    try {
+      const expirationDate = parseISO(task.sigExpirationDate.split('T')[0]);
+      const today = startOfDay(new Date());
+      return isBefore(expirationDate, today) || isToday(expirationDate);
+    } catch (error) {
+      return false;
+    }
+  };
+
   if (isLoading) {
     return (
       <div className="flex items-center justify-center py-12">
@@ -317,18 +332,30 @@ export default function TaskFrontDeskPage() {
                     <CardContent>
                       <div className="space-y-4">
                         {tasksForDate.map((task) => {
-                        const isBlissCares =
-                          task.insurance?.toUpperCase().includes("BLISS") || false;
-                        const needsSignature =
-                          isBlissCares && task.sigExpirationDate
-                            ? new Date(task.sigExpirationDate) < new Date()
-                            : false;
+                        const needsSignatureRenewal = isSignatureExpired(task);
 
                         return (
                           <div
                             key={`${task.patientId}-${task.appointmentDate}`}
                             className="border rounded-lg p-4 space-y-3"
                           >
+                            {/* Signature Expiration Alert */}
+                            {needsSignatureRenewal && (
+                              <div className="flex items-center gap-2 p-3 bg-destructive/10 border border-destructive/30 rounded-md">
+                                <AlertTriangle className="h-5 w-5 text-destructive shrink-0" />
+                                <div className="flex-1">
+                                  <p className="text-sm text-destructive font-semibold">
+                                    {t("frontDesk.signatureExpired")}
+                                  </p>
+                                  {task.sigExpirationDate && (
+                                    <p className="text-xs text-destructive/80">
+                                      {t("frontDesk.expirationDate")}: {formatDateLocal(task.sigExpirationDate)}
+                                    </p>
+                                  )}
+                                </div>
+                              </div>
+                            )}
+
                             {/* Patient Info */}
                             <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
                               <div>
@@ -356,13 +383,6 @@ export default function TaskFrontDeskPage() {
                                 <p className="font-medium">{task.insurance || "-"}</p>
                               </div>
                             </div>
-
-                            {/* BLISS CARES Warning */}
-                            {needsSignature && (
-                              <div className="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded p-2 text-sm text-red-700 dark:text-red-400">
-                                ⚠️ {t("frontDesk.signatureRequired")}
-                              </div>
-                            )}
 
                             {/* Payment Info */}
                             <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-3 border-t">

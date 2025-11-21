@@ -272,6 +272,8 @@ export const translations = {
       paymentSuccess: "Payment saved successfully to billing",
       error: "Error",
       selectPaymentTypeAndAmount: "Please select payment type and amount",
+      signatureExpired: "Signature Renewal Required - Patient must re-sign consent",
+      expirationDate: "Expiration Date",
     },
 
     // Care Manager Dashboard
@@ -812,6 +814,8 @@ export const translations = {
       paymentSuccess: "Pago guardado exitosamente en facturación",
       error: "Error",
       selectPaymentTypeAndAmount: "Por favor seleccione tipo de pago y cantidad",
+      signatureExpired: "Renovación de Firma Requerida - Paciente debe volver a firmar consentimiento",
+      expirationDate: "Fecha de Expiración",
     },
 
     // Care Manager Dashboard
