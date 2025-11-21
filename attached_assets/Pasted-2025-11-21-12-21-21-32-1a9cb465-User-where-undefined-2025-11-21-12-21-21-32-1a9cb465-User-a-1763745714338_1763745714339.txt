@@ -1,0 +1,137 @@
+2025-11-21 12:21:21.32
+1a9cb465
+User
+where: undefined,
+2025-11-21 12:21:21.32
+1a9cb465
+User
+at async monitorErrors (file:///home/runner/workspace/dist/index.js:7741:7) {
+2025-11-21 12:21:21.32
+1a9cb465
+User
+schema: undefined,
+2025-11-21 12:21:21.32
+1a9cb465
+User
+position: '13',
+2025-11-21 12:21:21.32
+1a9cb465
+User
+internalQuery: undefined,
+2025-11-21 12:21:21.32
+1a9cb465
+User
+at file:///home/runner/workspace/node_modules/@neondatabase/serverless/index.mjs:1345:74
+2025-11-21 12:21:21.32
+1a9cb465
+User
+length: 118,
+2025-11-21 12:21:21.32
+1a9cb465
+User
+internalPosition: undefined,
+2025-11-21 12:21:21.32
+1a9cb465
+User
+severity: 'ERROR',
+2025-11-21 12:21:21.32
+1a9cb465
+User
+file: 'parse_relation.c',
+2025-11-21 12:21:21.32
+1a9cb465
+User
+routine: 'parserOpenTable'
+2025-11-21 12:21:21.32
+1a9cb465
+User
+hint: undefined,
+2025-11-21 12:21:21.99
+1a9cb465
+User
+at async monitorErrors (file:///home/runner/workspace/dist/index.js:7804:5) {
+2025-11-21 12:21:21.99
+1a9cb465
+User
+hint: undefined,
+2025-11-21 12:21:21.99
+1a9cb465
+User
+error: relation "ai_monitoring_state" does not exist
+2025-11-21 12:21:21.99
+1a9cb465
+User
+position: '13',
+2025-11-21 12:21:21.99
+1a9cb465
+User
+length: 118,
+2025-11-21 12:21:21.99
+1a9cb465
+User
+where: undefined,
+2025-11-21 12:21:21.99
+1a9cb465
+User
+schema: undefined,
+2025-11-21 12:21:21.99
+1a9cb465
+User
+routine: 'parserOpenTable'
+2025-11-21 12:21:21.99
+1a9cb465
+User
+line: '1449',
+2025-11-21 12:21:21.99
+1a9cb465
+User
+at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+2025-11-21 12:21:21.99
+1a9cb465
+User
+code: '42P01',
+2025-11-21 12:21:21.99
+1a9cb465
+User
+column: undefined,
+2025-11-21 12:21:21.99
+1a9cb465
+User
+table: undefined,
+2025-11-21 12:21:21.99
+1a9cb465
+User
+internalQuery: undefined,
+2025-11-21 12:21:21.99
+1a9cb465
+User
+constraint: undefined,
+2025-11-21 12:21:21.99
+1a9cb465
+User
+detail: undefined,
+2025-11-21 12:21:21.99
+1a9cb465
+User
+file: 'parse_relation.c',
+2025-11-21 12:21:21.99
+1a9cb465
+User
+internalPosition: undefined,
+2025-11-21 12:21:21.99
+1a9cb465
+User
+at file:///home/runner/workspace/node_modules/@neondatabase/serverless/index.mjs:1345:74
+2025-11-21 12:21:21.99
+1a9cb465
+User
+dataType: undefined,
+2025-11-21 12:21:21.99
+1a9cb465
+User
+severity: 'ERROR',
+
+2025-11-21 12:21:21.99
+1a9cb465
+User
+}
