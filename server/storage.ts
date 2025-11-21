@@ -3418,9 +3418,6 @@ export class DatabaseStorage implements IStorage {
           status: 'in_process',
           quantity: 1, // Default quantity
           refills: 0, // No refills for appointments
-          insuranceVerified: verified,
-          insuranceVerifiedBy: verified ? userId : null,
-          insuranceVerifiedAt: verified ? new Date() : null,
         })
         .returning();
 
@@ -3429,15 +3426,13 @@ export class DatabaseStorage implements IStorage {
     }
 
     // Update existing order
-    const [updatedOrder] = await db
-      .update(orders)
-      .set({ 
-        insuranceVerified: verified,
-        insuranceVerifiedBy: verified ? userId : null,
-        insuranceVerifiedAt: verified ? new Date() : null,
-      })
-      .where(eq(orders.id, orderId))
-      .returning();
+    // Note: Insurance verification feature was removed - this endpoint now does nothing
+    // but is kept for backwards compatibility
+    const rows = await db
+      .select()
+      .from(orders)
+      .where(eq(orders.id, orderId));
+    const updatedOrder = rows[0];
     
     if (updatedOrder) {
       console.log(`[Insurance Verification] Updated order ${updatedOrder.id}, verified: ${verified}`);
