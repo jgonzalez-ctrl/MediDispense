@@ -1634,7 +1634,7 @@ ORDER BY
             and(
               eq(orders.patientId, task.patientId),
               isNotNull(orders.appointmentDate),
-              sql`DATE(${orders.appointmentDate}) = DATE(${taskDatePart})`
+              sql`DATE(${orders.appointmentDate}) = ${taskDatePart}::date`
             )
           )
           .limit(1);
