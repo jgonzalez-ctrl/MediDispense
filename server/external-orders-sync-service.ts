@@ -42,9 +42,20 @@ export class ExternalOrdersSyncService {
     try {
       const result = await storage.syncExternalOrders();
       
-      console.log(`[EXTERNAL ORDERS SYNC] Successfully synced ${result.totalExternal} orders (${result.newOrdersCreated} new, ${result.medicationsCreated} medications, ${result.inventoryItemsCreated} inventory items)`);
+      if (result.newOrdersCreated >= 0 && result.totalExternal > 0) {
+        console.log(`[EXTERNAL ORDERS SYNC] Successfully synced ${result.totalExternal} orders (${result.newOrdersCreated} new, ${result.medicationsCreated} medications, ${result.inventoryItemsCreated} inventory items)`);
+      } else {
+        console.error(`[EXTERNAL ORDERS SYNC] Sync completed with unexpected results - newOrders:${result.newOrdersCreated}, total:${result.totalExternal}`);
+      }
     } catch (error) {
-      console.error("[EXTERNAL ORDERS SYNC] Error during sync:", error);
+      console.error("[EXTERNAL ORDERS SYNC] CRITICAL ERROR during sync:", error);
+      // Log structured error for monitoring
+      console.error({
+        service: 'external-orders-sync',
+        timestamp: new Date().toISOString(),
+        error: error instanceof Error ? error.message : 'Unknown error',
+        stack: error instanceof Error ? error.stack : undefined
+      });
     }
   }
 }
