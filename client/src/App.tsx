@@ -77,20 +77,20 @@ function ProtectedRouter() {
   return (
     <Switch>
       <Route path="/" component={DashboardRoute} />
-      <Route path="/:medication/:status" component={MedicationView} />
       <Route path="/injections" component={InjectionSchedules} />
       <Route path="/inventory" component={Inventory} />
       <Route path="/reports" component={Reports} />
-      <Route path="/billing" component={BillingPage} />
       <Route path="/billing/import" component={BillingImportPage} />
+      <Route path="/billing" component={BillingPage} />
       <Route path="/debt-collection" component={DebtCollectionPage} />
-      <Route path="/front-desk" component={TaskFrontDeskPage} />
       <Route path="/front-desk/completed" component={TasksCompletadosPage} />
+      <Route path="/front-desk" component={TaskFrontDeskPage} />
       <Route path="/care-manager" component={CareManagerDashboard} />
       <Route path="/role-manual" component={RoleManual} />
       <Route path="/audit-logs" component={AuditLogs} />
       <Route path="/settings" component={Settings} />
       <Route path="/training" component={Training} />
+      <Route path="/:medication/:status" component={MedicationView} />
       <Route component={NotFound} />
     </Switch>
   );
