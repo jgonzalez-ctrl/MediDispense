@@ -14,6 +14,17 @@ export default function BillingImportPage() {
   const { toast } = useToast();
   const { user } = useAuth();
   const [, setLocation] = useLocation();
+  const [file, setFile] = useState<File | null>(null);
+  const [uploading, setUploading] = useState(false);
+  const [result, setResult] = useState<{
+    success: boolean;
+    imported?: number;
+    skipped?: number;
+    totalRows?: number;
+    errors?: string[];
+    message?: string;
+    error?: string;
+  } | null>(null);
 
   // Role-based access control
   useEffect(() => {
@@ -26,17 +37,20 @@ export default function BillingImportPage() {
       setLocation('/billing');
     }
   }, [user, setLocation, toast]);
-  const [file, setFile] = useState<File | null>(null);
-  const [uploading, setUploading] = useState(false);
-  const [result, setResult] = useState<{
-    success: boolean;
-    imported?: number;
-    skipped?: number;
-    totalRows?: number;
-    errors?: string[];
-    message?: string;
-    error?: string;
-  } | null>(null);
+
+  // Show loading while checking permissions
+  if (!user) {
+    return (
+      <div className="container mx-auto p-6 flex justify-center items-center min-h-[400px]">
+        <Loader2 className="h-8 w-8 animate-spin" />
+      </div>
+    );
+  }
+
+  // This should not render if useEffect redirects, but just in case
+  if (user.role !== 'admin' && user.role !== 'manager') {
+    return null;
+  }
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const selectedFile = e.target.files?.[0];

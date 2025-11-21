@@ -3496,12 +3496,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
         : `${data.appointmentDate}T12:00:00`;
 
       // Find existing cash pay record for this patient/appointment
+      // Match by: patientId + appointmentDate + appointmentType + provider
       const existingRecords = await storage.getCashPayByPatient(data.patientId);
       const matchingRecord = existingRecords.find(record => {
         const recordDate = record.appointmentDate instanceof Date 
           ? record.appointmentDate.toISOString().split('T')[0]
           : record.appointmentDate.split('T')[0];
-        return recordDate === data.appointmentDate;
+        
+        const dateMatches = recordDate === data.appointmentDate;
+        const appointmentTypeMatches = (record.appointmentType || null) === (data.appointmentType || null);
+        const providerMatches = (record.provider || null) === (data.provider || null);
+        
+        return dateMatches && appointmentTypeMatches && providerMatches;
       });
 
       if (matchingRecord) {
