@@ -2857,7 +2857,13 @@ export class DatabaseStorage implements IStorage {
           continue;
         }
 
-        const key = `${record.patientId}_${record.appointmentDate.toISOString().split('T')[0]}`;
+        // appointmentDate MUST be a normalized string (YYYY-MM-DDT12:00:00) from snowflakeClient
+        if (typeof record.appointmentDate !== 'string') {
+          console.error(`Invalid appointmentDate type for patient ${record.patientId}:`, typeof record.appointmentDate);
+          throw new Error(`appointmentDate must be a string, got ${typeof record.appointmentDate}`);
+        }
+        const dateOnly = record.appointmentDate.split('T')[0];
+        const key = `${record.patientId}_${dateOnly}`;
         if (!recordGroups.has(key)) {
           recordGroups.set(key, []);
         }
@@ -2873,6 +2879,13 @@ export class DatabaseStorage implements IStorage {
           console.log(`[DEBUG] Patient 10288 sync data:`, JSON.stringify(claims, null, 2));
         }
 
+        // appointmentDate MUST be a normalized string (YYYY-MM-DDT12:00:00) from snowflakeClient
+        if (typeof firstClaim.appointmentDate !== 'string') {
+          console.error(`Invalid appointmentDate type for patient ${firstClaim.patientId}:`, typeof firstClaim.appointmentDate);
+          throw new Error(`appointmentDate must be a string, got ${typeof firstClaim.appointmentDate}`);
+        }
+        const claimDateOnly = firstClaim.appointmentDate.split('T')[0];
+
         // Check if record already exists (by patientId + appointmentDate)
         const existing = await db
           .select()
@@ -2880,7 +2893,7 @@ export class DatabaseStorage implements IStorage {
           .where(
             and(
               eq(cashPay.patientId, firstClaim.patientId),
-              sql`DATE(${cashPay.appointmentDate}) = DATE(${firstClaim.appointmentDate.toISOString()})`
+              sql`DATE(${cashPay.appointmentDate}) = DATE(${claimDateOnly})`
             )
           )
           .limit(1);
