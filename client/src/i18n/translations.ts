@@ -268,6 +268,10 @@ export const translations = {
       filterByProvider: "Filter by Provider",
       allDates: "All Dates",
       allProviders: "All Providers",
+      paymentProcessed: "Payment Processed",
+      paymentSuccess: "Payment saved successfully to billing",
+      error: "Error",
+      selectPaymentTypeAndAmount: "Please select payment type and amount",
     },
 
     // Care Manager Dashboard
@@ -804,6 +808,10 @@ export const translations = {
       filterByProvider: "Filtrar por Proveedor",
       allDates: "Todas las Fechas",
       allProviders: "Todos los Proveedores",
+      paymentProcessed: "Pago Procesado",
+      paymentSuccess: "Pago guardado exitosamente en facturación",
+      error: "Error",
+      selectPaymentTypeAndAmount: "Por favor seleccione tipo de pago y cantidad",
     },
 
     // Care Manager Dashboard

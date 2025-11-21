@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -17,6 +17,7 @@ import { useToast } from "@/hooks/use-toast";
 import { Loader2, Calendar, Users, DollarSign, Filter } from "lucide-react";
 import { format, startOfWeek, endOfWeek, isWithinInterval } from "date-fns";
 import { useT } from "@/i18n/I18nContext";
+import { queryClient, apiRequest } from "@/lib/queryClient";
 
 interface FrontDeskTask {
   appointmentDate: string | Date;
@@ -153,6 +154,72 @@ export default function TaskFrontDeskPage() {
       ...prev,
       [taskId]: { ...prev[taskId], amount },
     }));
+  };
+
+  const processPaymentMutation = useMutation({
+    mutationFn: async (data: {
+      task: FrontDeskTask;
+      paymentType: string;
+      amount: string;
+    }) => {
+      // Normalize appointmentDate to YYYY-MM-DD format
+      let normalizedDate: string;
+      if (typeof data.task.appointmentDate === 'string') {
+        // If it's already a string like "2025-11-17T12:00:00" or "2025-11-17"
+        normalizedDate = data.task.appointmentDate.split('T')[0];
+      } else {
+        // If it's a Date object, format to YYYY-MM-DD
+        const date = new Date(data.task.appointmentDate);
+        normalizedDate = format(date, 'yyyy-MM-dd');
+      }
+      
+      return await apiRequest("POST", "/api/front-desk/process-payment", {
+        patientId: data.task.patientId,
+        patientFirstName: data.task.firstName,
+        patientLastName: data.task.lastName,
+        appointmentDate: normalizedDate,
+        appointmentType: data.task.appointmentType,
+        provider: data.task.provider,
+        insurance: data.task.insurance,
+        paymentType: data.paymentType,
+        amount: data.amount,
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/front-desk/tasks"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/billing/cash-pay"] });
+      toast({
+        title: t("frontDesk.paymentProcessed") || "Payment Processed",
+        description: t("frontDesk.paymentSuccess") || "Payment saved successfully to billing",
+      });
+      // Clear the payment form
+      setPaymentAmounts({});
+    },
+    onError: (error: Error) => {
+      toast({
+        title: t("frontDesk.error") || "Error",
+        description: error.message || "Failed to process payment",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const handleProcessPayment = (task: FrontDeskTask) => {
+    const payment = paymentAmounts[task.patientId];
+    if (!payment?.type || !payment?.amount) {
+      toast({
+        title: t("frontDesk.error") || "Error",
+        description: t("frontDesk.selectPaymentTypeAndAmount") || "Please select payment type and amount",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    processPaymentMutation.mutate({
+      task,
+      paymentType: payment.type,
+      amount: payment.amount,
+    });
   };
 
   if (isLoading) {
@@ -311,19 +378,9 @@ export default function TaskFrontDeskPage() {
                                     <SelectValue placeholder={t("frontDesk.selectPaymentType")} />
                                   </SelectTrigger>
                                   <SelectContent>
-                                    {task.copay && task.copay > 0 && (
-                                      <SelectItem value="copay">{t("frontDesk.copay")}</SelectItem>
-                                    )}
-                                    {task.deductible && task.deductible > 0 && (
-                                      <SelectItem value="deductible">
-                                        {t("frontDesk.deductible")}
-                                      </SelectItem>
-                                    )}
-                                    {task.coinsurance && task.coinsurance > 0 && (
-                                      <SelectItem value="coinsurance">
-                                        {t("frontDesk.coinsurance")}
-                                      </SelectItem>
-                                    )}
+                                    <SelectItem value="copay">{t("frontDesk.copay")}</SelectItem>
+                                    <SelectItem value="deductible">{t("frontDesk.deductible")}</SelectItem>
+                                    <SelectItem value="coinsurance">{t("frontDesk.coinsurance")}</SelectItem>
                                   </SelectContent>
                                 </Select>
                               </div>
@@ -347,10 +404,18 @@ export default function TaskFrontDeskPage() {
                                   size="sm"
                                   disabled={
                                     !paymentAmounts[task.patientId]?.type ||
-                                    !paymentAmounts[task.patientId]?.amount
+                                    !paymentAmounts[task.patientId]?.amount ||
+                                    processPaymentMutation.isPending
                                   }
+                                  onClick={() => handleProcessPayment(task)}
+                                  data-testid={`button-process-payment-${task.patientId}`}
                                 >
-                                  <DollarSign className="h-4 w-4 mr-2" />
+                                  {processPaymentMutation.isPending && (
+                                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                                  )}
+                                  {!processPaymentMutation.isPending && (
+                                    <DollarSign className="h-4 w-4 mr-2" />
+                                  )}
                                   {t("frontDesk.process")}
                                 </Button>
                               </div>

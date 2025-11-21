@@ -2972,6 +2972,90 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Front Desk: Process payment and save to billing
+  const frontDeskPaymentSchema = z.object({
+    patientId: z.string().min(1, "Patient ID is required"),
+    patientFirstName: z.string(),
+    patientLastName: z.string(),
+    appointmentDate: z.string(),
+    appointmentType: z.string().nullable(),
+    provider: z.string().nullable(),
+    insurance: z.string().nullable(),
+    paymentType: z.enum(['copay', 'deductible', 'coinsurance']),
+    amount: z.string().refine(val => {
+      const num = parseFloat(val);
+      return !isNaN(num) && isFinite(num) && num > 0;
+    }, { message: "Amount must be a positive number" }),
+  });
+
+  app.post("/api/front-desk/process-payment", requireAuth, async (req, res) => {
+    try {
+      const data = frontDeskPaymentSchema.parse(req.body);
+      const user = req.user as User;
+
+      // Extract month-year from normalized appointment date (YYYY-MM-DD format)
+      // Input: "2025-11-17" -> Output: "2025-11"
+      const dateParts = data.appointmentDate.split('-');
+      const monthYear = `${dateParts[0]}-${dateParts[1]}`;
+      
+      // Normalize appointmentDate to include time component
+      const normalizedAppointmentDate = data.appointmentDate.includes('T') 
+        ? data.appointmentDate 
+        : `${data.appointmentDate}T12:00:00`;
+      
+      // Convert amount string to number for storage
+      const amountNumber = parseFloat(data.amount);
+      
+      // Prepare cash pay record data
+      const cashPayData: any = {
+        patientId: data.patientId,
+        patientFirstName: data.patientFirstName,
+        patientLastName: data.patientLastName,
+        appointmentDate: normalizedAppointmentDate,
+        appointmentType: data.appointmentType,
+        provider: data.provider,
+        insurance: data.insurance,
+        monthYear: monthYear,
+      };
+
+      // Set the appropriate payment type field as string (per schema definition)
+      if (data.paymentType === 'copay') {
+        cashPayData.copay = amountNumber.toFixed(2);
+      } else if (data.paymentType === 'deductible') {
+        cashPayData.deductible = amountNumber.toFixed(2);
+      } else if (data.paymentType === 'coinsurance') {
+        cashPayData.coinsurance = amountNumber.toFixed(2);
+      }
+
+      // Create or update cash pay record
+      const record = await storage.createCashPayRecord(cashPayData);
+
+      // Create audit log
+      await createAuditLog(
+        req,
+        "FRONT_DESK_PAYMENT",
+        "cash_pay",
+        record.id,
+        { paymentType: data.paymentType, amount: data.amount }
+      );
+
+      res.json({ 
+        success: true, 
+        recordId: record.id,
+        message: "Payment processed successfully"
+      });
+    } catch (error) {
+      console.error("Error processing front desk payment:", error);
+      if (error instanceof z.ZodError) {
+        res.status(400).json({ error: "Invalid payment data", details: error.errors });
+      } else {
+        res.status(500).json({ 
+          error: error instanceof Error ? error.message : "Failed to process payment"
+        });
+      }
+    }
+  });
+
   const httpServer = createServer(app);
 
   return httpServer;
