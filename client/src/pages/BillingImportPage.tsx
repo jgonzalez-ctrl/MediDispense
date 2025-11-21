@@ -13,7 +13,6 @@ export default function BillingImportPage() {
   const t = useT();
   const { toast } = useToast();
   const { user } = useAuth();
-  const [, setLocation] = useLocation();
   const [file, setFile] = useState<File | null>(null);
   const [uploading, setUploading] = useState(false);
   const [result, setResult] = useState<{
@@ -26,18 +25,6 @@ export default function BillingImportPage() {
     error?: string;
   } | null>(null);
 
-  // Role-based access control
-  useEffect(() => {
-    if (user && user.role !== 'admin' && user.role !== 'manager') {
-      toast({
-        title: t("common.error"),
-        description: "Only Admin and Manager users can import billing data",
-        variant: "destructive",
-      });
-      setLocation('/');
-    }
-  }, [user?.role, setLocation, toast, t]);
-
   // Show loading while checking permissions
   if (!user) {
     return (
@@ -47,9 +34,18 @@ export default function BillingImportPage() {
     );
   }
 
-  // This should not render if useEffect redirects, but just in case
+  // Check permissions and show access denied message
   if (user.role !== 'admin' && user.role !== 'manager') {
-    return null;
+    return (
+      <div className="container mx-auto p-6">
+        <Alert variant="destructive">
+          <AlertCircle className="h-4 w-4" />
+          <AlertDescription>
+            Only Admin and Manager users can import billing data. Please contact your administrator.
+          </AlertDescription>
+        </Alert>
+      </div>
+    );
   }
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
