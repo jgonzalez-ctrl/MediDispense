@@ -263,6 +263,11 @@ export const translations = {
       loading: "Loading...",
       unknown: "Unknown",
       blissCares: "BLISS CARES",
+      filters: "Filters",
+      filterByDate: "Filter by Date",
+      filterByProvider: "Filter by Provider",
+      allDates: "All Dates",
+      allProviders: "All Providers",
     },
 
     // Care Manager Dashboard
@@ -794,6 +799,11 @@ export const translations = {
       loading: "Cargando...",
       unknown: "Desconocido",
       blissCares: "BLISS CARES",
+      filters: "Filtros",
+      filterByDate: "Filtrar por Fecha",
+      filterByProvider: "Filtrar por Proveedor",
+      allDates: "Todas las Fechas",
+      allProviders: "Todos los Proveedores",
     },
 
     // Care Manager Dashboard

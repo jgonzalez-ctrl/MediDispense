@@ -12,8 +12,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { useToast } from "@/hooks/use-toast";
-import { Loader2, Calendar, Users, DollarSign } from "lucide-react";
+import { Loader2, Calendar, Users, DollarSign, Filter } from "lucide-react";
 import { format, startOfWeek, endOfWeek, isWithinInterval } from "date-fns";
 import { useT } from "@/i18n/I18nContext";
 
@@ -69,6 +70,8 @@ export default function TaskFrontDeskPage() {
   const t = useT();
   const { toast } = useToast();
   const [paymentAmounts, setPaymentAmounts] = useState<Record<string, { type: string; amount: string }>>({});
+  const [selectedDate, setSelectedDate] = useState<string>("all");
+  const [selectedProvider, setSelectedProvider] = useState<string>("all");
 
   // Get this week's dates
   const today = new Date();
@@ -80,9 +83,29 @@ export default function TaskFrontDeskPage() {
   });
 
   // Backend already filters for current week - no need to filter here
-  const weekTasks = tasks;
+  let weekTasks = tasks;
 
-  // Group by provider and date
+  // Apply date filter
+  if (selectedDate !== "all") {
+    weekTasks = weekTasks.filter(task => {
+      const taskDate = formatDateLocal(task.appointmentDate);
+      return taskDate === selectedDate;
+    });
+  }
+
+  // Apply provider filter
+  if (selectedProvider !== "all") {
+    weekTasks = weekTasks.filter(task => {
+      const provider = task.provider || t("frontDesk.unknown");
+      return provider === selectedProvider;
+    });
+  }
+
+  // Get unique dates and providers for filter dropdowns (from all tasks, not filtered)
+  const uniqueDates = Array.from(new Set(tasks.map(task => formatDateLocal(task.appointmentDate)))).sort();
+  const uniqueProviders = Array.from(new Set(tasks.map(task => task.provider || t("frontDesk.unknown")))).sort();
+
+  // Group by provider and date (using filtered weekTasks)
   const groupedTasks = weekTasks.reduce(
     (acc, task) => {
       const provider = task.provider || t("frontDesk.unknown");
@@ -99,6 +122,24 @@ export default function TaskFrontDeskPage() {
     },
     {} as Record<string, Record<string, FrontDeskTask[]>>
   );
+
+  // Filter out empty provider groups and empty date groups (when filters result in no tasks)
+  const filteredGroupedTasks = Object.entries(groupedTasks)
+    .reduce((acc, [provider, dateGroups]) => {
+      // Filter out empty date groups for this provider
+      const nonEmptyDateGroups = Object.entries(dateGroups)
+        .filter(([_, tasks]) => tasks.length > 0)
+        .reduce((dateAcc, [date, tasks]) => {
+          dateAcc[date] = tasks;
+          return dateAcc;
+        }, {} as Record<string, FrontDeskTask[]>);
+      
+      // Only include provider if it has at least one non-empty date group
+      if (Object.keys(nonEmptyDateGroups).length > 0) {
+        acc[provider] = nonEmptyDateGroups;
+      }
+      return acc;
+    }, {} as Record<string, Record<string, FrontDeskTask[]>>);
 
   const handlePaymentTypeChange = (taskId: string, type: string) => {
     setPaymentAmounts((prev) => ({
@@ -141,6 +182,48 @@ export default function TaskFrontDeskPage() {
         </Badge>
       </div>
 
+      {/* Filters */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base flex items-center gap-2">
+            <Filter className="h-4 w-4" />
+            {t("frontDesk.filters")}
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <Label htmlFor="date-filter">{t("frontDesk.filterByDate")}</Label>
+              <Select value={selectedDate} onValueChange={setSelectedDate}>
+                <SelectTrigger id="date-filter" data-testid="select-date-filter">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">{t("frontDesk.allDates")}</SelectItem>
+                  {uniqueDates.map(date => (
+                    <SelectItem key={date} value={date}>{date}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div>
+              <Label htmlFor="provider-filter">{t("frontDesk.filterByProvider")}</Label>
+              <Select value={selectedProvider} onValueChange={setSelectedProvider}>
+                <SelectTrigger id="provider-filter" data-testid="select-provider-filter">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">{t("frontDesk.allProviders")}</SelectItem>
+                  {uniqueProviders.map(provider => (
+                    <SelectItem key={provider} value={provider}>{provider}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
       {weekTasks.length === 0 ? (
         <Card>
           <CardContent className="pt-6 text-center text-muted-foreground">
@@ -148,24 +231,25 @@ export default function TaskFrontDeskPage() {
           </CardContent>
         </Card>
       ) : (
-        /* Provider Groups */
-        <div className="space-y-6">
-          {Object.entries(groupedTasks).map(([provider, dateGroups]) => (
-            <div key={provider} className="space-y-4">
-              <div className="flex items-center gap-2 text-xl font-semibold border-b pb-2">
-                <Users className="h-5 w-5" />
-                {provider}
-              </div>
+        /* Provider Groups with ScrollArea */
+        <ScrollArea className="h-[calc(100vh-450px)]">
+          <div className="space-y-6 pr-4">
+            {Object.entries(filteredGroupedTasks).map(([provider, dateGroups]) => (
+              <div key={provider} className="space-y-4">
+                <div className="flex items-center gap-2 text-xl font-semibold border-b pb-2">
+                  <Users className="h-5 w-5" />
+                  {provider}
+                </div>
 
-              {/* Date Groups */}
-              {Object.entries(dateGroups).map(([date, tasksForDate]) => (
-                <Card key={`${provider}-${date}`}>
-                  <CardHeader>
-                    <CardTitle className="text-base">{date}</CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <div className="space-y-4">
-                      {tasksForDate.map((task) => {
+                {/* Date Groups */}
+                {Object.entries(dateGroups).map(([date, tasksForDate]) => (
+                  <Card key={`${provider}-${date}`}>
+                    <CardHeader>
+                      <CardTitle className="text-base">{date}</CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                      <div className="space-y-4">
+                        {tasksForDate.map((task) => {
                         const isBlissCares =
                           task.insurance?.toUpperCase().includes("BLISS") || false;
                         const needsSignature =
@@ -287,7 +371,8 @@ export default function TaskFrontDeskPage() {
               ))}
             </div>
           ))}
-        </div>
+          </div>
+        </ScrollArea>
       )}
     </div>
   );

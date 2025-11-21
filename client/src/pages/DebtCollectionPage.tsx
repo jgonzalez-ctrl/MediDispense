@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import {
   Dialog,
   DialogContent,
@@ -193,45 +194,42 @@ export default function DebtCollectionPage() {
   };
 
   const renderTable = (data: CashPay[], type: FlagType) => {
-    if (isLoading) {
-      return <div className="text-center py-8 text-muted-foreground">Cargando...</div>;
-    }
-
-    if (data.length === 0) {
-      return (
-        <div className="text-center py-8 text-muted-foreground">
-          No hay registros en esta categoría
-        </div>
-      );
-    }
-
     return (
-      <div className="overflow-x-auto">
-        <table className="w-full border-collapse">
-          <thead>
-            <tr className="border-b">
-              <th className="text-left p-3 font-medium">Paciente</th>
-              <th className="text-left p-3 font-medium">Fecha</th>
-              <th className="text-left p-3 font-medium">Tipo</th>
-              <th className="text-left p-3 font-medium">Provider</th>
-              {type !== "missing" && (
-                <>
-                  <th className="text-right p-3 font-medium">Cobrado</th>
-                  <th className="text-right p-3 font-medium">Claim Amount</th>
-                  <th className="text-right p-3 font-medium">Diferencia</th>
-                </>
-              )}
-              {type === "missing" && (
-                <>
-                  <th className="text-right p-3 font-medium">Cobrado</th>
-                  <th className="text-left p-3 font-medium">Estado</th>
-                </>
-              )}
-              <th className="text-center p-3 font-medium">Acciones</th>
-            </tr>
-          </thead>
-          <tbody>
-            {data.map((record) => {
+      <ScrollArea className="h-[calc(100vh-550px)]">
+        <div className="pr-4">
+          {isLoading ? (
+            <div className="text-center py-8 text-muted-foreground">Cargando...</div>
+          ) : data.length === 0 ? (
+            <div className="text-center py-8 text-muted-foreground">
+              No hay registros en esta categoría
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full border-collapse">
+            <thead>
+              <tr className="border-b">
+                <th className="text-left p-3 font-medium">Paciente</th>
+                <th className="text-left p-3 font-medium">Fecha</th>
+                <th className="text-left p-3 font-medium">Tipo</th>
+                <th className="text-left p-3 font-medium">Provider</th>
+                {type !== "missing" && (
+                  <>
+                    <th className="text-right p-3 font-medium">Cobrado</th>
+                    <th className="text-right p-3 font-medium">Claim Amount</th>
+                    <th className="text-right p-3 font-medium">Diferencia</th>
+                  </>
+                )}
+                {type === "missing" && (
+                  <>
+                    <th className="text-right p-3 font-medium">Cobrado</th>
+                    <th className="text-left p-3 font-medium">Estado</th>
+                  </>
+                )}
+                <th className="text-center p-3 font-medium">Acciones</th>
+              </tr>
+            </thead>
+            <tbody>
+              {data.map((record) => {
               const collected = getCollectedAmount(record);
               const claimAmount = parseFloat(record.amount || "0");
               const difference = record.amountDifference ? parseFloat(record.amountDifference) : 0;
@@ -314,9 +312,12 @@ export default function DebtCollectionPage() {
                 </tr>
               );
             })}
-          </tbody>
-        </table>
-      </div>
+              </tbody>
+            </table>
+            </div>
+          )}
+        </div>
+      </ScrollArea>
     );
   };
 
