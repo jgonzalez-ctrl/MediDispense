@@ -6,6 +6,8 @@ import { setupVite, serveStatic, log } from "./vite";
 import { seedDefaultUsers } from "./seed";
 import { injectionNotificationService } from "./injection-notification-service";
 import { careManagerSyncService } from "./care-manager-sync-service";
+import { startErrorMonitoring } from "./ai-monitoring";
+import { seedTranslations } from "./translation-seeder";
 
 const app = express();
 
@@ -75,11 +77,17 @@ app.use((req, res, next) => {
   // Seed default users on startup (creates them if they don't exist)
   await seedDefaultUsers();
   
+  // Seed translations on startup (loads existing i18n into database)
+  await seedTranslations().catch(err => console.error('Failed to seed translations:', err));
+  
   // Start injection notification service (checks every hour)
   injectionNotificationService.start(60 * 60 * 1000);
   
   // Start Care Manager sync service (syncs patients from Snowflake every hour)
   careManagerSyncService.start(60 * 60 * 1000);
+  
+  // Start AI error monitoring service (checks every minute)
+  startErrorMonitoring();
 
   app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
     const status = err.status || err.statusCode || 500;

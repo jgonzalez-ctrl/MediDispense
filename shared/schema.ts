@@ -663,3 +663,106 @@ export type CashPayHistory = typeof cashPayHistory.$inferSelect;
 export type InsertCashPayHistory = z.infer<typeof insertCashPayHistorySchema>;
 export type CashPayClaim = typeof cashPayClaims.$inferSelect;
 export type InsertCashPayClaim = z.infer<typeof insertCashPayClaimSchema>;
+
+// AI Monitoring and Translation Management
+
+// AI Error Monitoring - Tracks errors detected by AI analysis
+export const aiErrorLogs = pgTable("ai_error_logs", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  errorType: text("error_type").notNull(), // 'runtime', 'lsp', 'database', 'api', etc.
+  severity: text("severity").notNull(), // 'low', 'medium', 'high', 'critical'
+  message: text("message").notNull(),
+  stackTrace: text("stack_trace"),
+  context: text("context"), // JSON string with additional context
+  aiAnalysis: text("ai_analysis"), // OpenAI's analysis of the error
+  aiSuggestion: text("ai_suggestion"), // OpenAI's suggestion for fixing
+  isResolved: boolean("is_resolved").default(false),
+  resolvedBy: varchar("resolved_by").references(() => users.id),
+  resolvedAt: timestamp("resolved_at"),
+  occurrenceCount: integer("occurrence_count").default(1),
+  firstOccurrence: timestamp("first_occurrence").notNull().defaultNow(),
+  lastOccurrence: timestamp("last_occurrence").notNull().defaultNow(),
+});
+
+// AI Translation Management - Stores translations for multiple languages
+export const SUPPORTED_LANGUAGES = {
+  EN: 'en',
+  ES: 'es',
+  FR: 'fr',
+  PT: 'pt',
+  ZH: 'zh',
+  AR: 'ar',
+} as const;
+
+export type SupportedLanguage = typeof SUPPORTED_LANGUAGES[keyof typeof SUPPORTED_LANGUAGES];
+
+export const languageEnum = pgEnum('language', ['en', 'es', 'fr', 'pt', 'zh', 'ar']);
+
+export const translations = pgTable("translations", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  key: text("key").notNull(), // Translation key (e.g., 'dashboard.title')
+  language: languageEnum("language").notNull(),
+  value: text("value").notNull(),
+  category: text("category"), // 'ui', 'billing', 'medical', 'notifications', etc.
+  context: text("context"), // Additional context for translators
+  aiReviewed: boolean("ai_reviewed").default(false),
+  aiSuggestion: text("ai_suggestion"), // AI's suggested improvement
+  aiQualityScore: decimal("ai_quality_score", { precision: 3, scale: 2 }), // 0.00 to 10.00
+  reviewedBy: varchar("reviewed_by").references(() => users.id),
+  reviewedAt: timestamp("reviewed_at"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+// AI Translation Suggestions - Stores AI-generated translation improvements
+export const translationSuggestions = pgTable("translation_suggestions", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  translationId: varchar("translation_id").references(() => translations.id, { onDelete: 'cascade' }).notNull(),
+  suggestedValue: text("suggested_value").notNull(),
+  reason: text("reason"), // Why AI suggests this change
+  confidence: decimal("confidence", { precision: 3, scale: 2 }), // 0.00 to 1.00
+  status: text("status").notNull().default('pending'), // 'pending', 'accepted', 'rejected'
+  reviewedBy: varchar("reviewed_by").references(() => users.id),
+  reviewedAt: timestamp("reviewed_at"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+// AI Monitoring State - Tracks last AI monitoring run
+export const aiMonitoringState = pgTable("ai_monitoring_state", {
+  id: varchar("id").primaryKey().default('singleton'), // Single row table
+  lastErrorCheckAt: timestamp("last_error_check_at"),
+  lastTranslationCheckAt: timestamp("last_translation_check_at"),
+  errorCheckStatus: text("error_check_status"), // 'success', 'error'
+  translationCheckStatus: text("translation_check_status"),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+export const insertAiErrorLogSchema = createInsertSchema(aiErrorLogs).omit({
+  id: true,
+  firstOccurrence: true,
+  lastOccurrence: true,
+});
+
+export const insertTranslationSchema = createInsertSchema(translations).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertTranslationSuggestionSchema = createInsertSchema(translationSuggestions).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const insertAiMonitoringStateSchema = createInsertSchema(aiMonitoringState).omit({
+  updatedAt: true,
+});
+
+export type AiErrorLog = typeof aiErrorLogs.$inferSelect;
+export type InsertAiErrorLog = z.infer<typeof insertAiErrorLogSchema>;
+export type Translation = typeof translations.$inferSelect;
+export type InsertTranslation = z.infer<typeof insertTranslationSchema>;
+export type TranslationSuggestion = typeof translationSuggestions.$inferSelect;
+export type InsertTranslationSuggestion = z.infer<typeof insertTranslationSuggestionSchema>;
+export type AiMonitoringState = typeof aiMonitoringState.$inferSelect;
+export type InsertAiMonitoringState = z.infer<typeof insertAiMonitoringStateSchema>;
