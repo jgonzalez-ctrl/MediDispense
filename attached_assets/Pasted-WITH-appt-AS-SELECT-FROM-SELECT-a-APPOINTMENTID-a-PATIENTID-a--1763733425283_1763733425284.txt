@@ -1,0 +1,169 @@
+WITH appt AS (
+  SELECT
+    *
+  FROM (
+    SELECT
+      a.APPOINTMENTID,
+      a.PATIENTID,
+      a.APPOINTMENTTYPEID,
+      a.SCHEDULINGPROVIDER,
+      a.SCHEDULINGPROVIDERID,
+      a.APPOINTMENTDATE,
+      a.APPOINTMENTSTARTTIME,
+      a.STARTCHECKINDATETIME,
+      ROW_NUMBER() OVER (
+        PARTITION BY a.PATIENTID, DATE(a.APPOINTMENTDATE)
+        ORDER BY a.APPOINTMENTSTARTTIME
+      ) AS rn
+    FROM APPOINTMENT a
+    WHERE a.SCHEDULINGPROVIDER IN (
+        'efoster24','wnunez1','~LAB','Luz_Acosta','ORTIZ_R','~NURSE_VISITS','Jean_Torres_Davila'
+      )
+      -- SOLO SEPTIEMBRE Y OCTUBRE DEL AÑO ACTUAL
+      AND a.APPOINTMENTDATE >= DATE_FROM_PARTS(YEAR(CURRENT_DATE), 9, 1)
+      AND a.APPOINTMENTDATE <  DATE_FROM_PARTS(YEAR(CURRENT_DATE), 11, 1)
+      AND a.PATIENTID IS NOT NULL
+  )
+  WHERE rn = 1   -- solo 1 appointment por paciente y día
+),
+
+ins_ranked AS (
+  SELECT
+    pi.patientid,
+    pi.insurancepackageid,
+    pi.issuedate,
+    pi.expirationdate,
+    ROW_NUMBER() OVER (
+      PARTITION BY pi.patientid
+      ORDER BY COALESCE(pi.eligibilityservicedate, TO_DATE('1900-01-01')) DESC,
+               pi.insurancepackageid
+    ) AS rn
+  FROM PATIENTINSURANCE pi
+  WHERE pi.cancellationdate IS NULL
+    AND pi.insurancepackageid <> '-100'
+),
+
+ins_named AS (
+  SELECT
+    ir.patientid,
+    ir.rn,
+    ip.NAME AS insurance_name,
+    ir.issuedate,
+    ir.expirationdate
+  FROM ins_ranked ir
+  LEFT JOIN INSURANCEPACKAGE ip
+    ON ip.insurancepackageid = ir.insurancepackageid
+),
+
+patient_chartalert AS (
+  SELECT
+    patientid,
+    note,
+    createddatetime
+  FROM (
+    SELECT
+      p.patientid,
+      ca.note,
+      ca.createddatetime,
+      ROW_NUMBER() OVER (
+        PARTITION BY p.patientid
+        ORDER BY ca.createddatetime DESC
+      ) AS rn
+    FROM PATIENT p
+    JOIN CLINICALENCOUNTER ce
+      ON ce.patientid = p.patientid
+    JOIN CHARTALERT ca
+      ON ca.chartid = ce.chartid
+  )
+  WHERE rn = 1
+),
+
+/* TRANSFEROUT / PAYMENT */
+transfers_by_appt AS (
+  SELECT
+    c.patientid,
+    c.claimservicedate,
+    MIN(c.claimid) AS claimid_representative,
+    MAX(CASE WHEN t.amount >= 0 THEN t.amount END) AS amount_positive,
+    MIN(CASE WHEN t.amount <  0 THEN t.amount END) AS amount_negative,
+    MAX(CASE WHEN t.amount >= 0 THEN t.transactiontype   END) AS type_positive,
+    MAX(CASE WHEN t.amount >= 0 THEN t.transactionreason END) AS reason_positive,
+    MAX(CASE WHEN t.amount <  0 THEN t.transactiontype   END) AS type_negative,
+    MAX(CASE WHEN t.amount <  0 THEN t.transactionreason END) AS reason_negative
+  FROM claim c
+  JOIN transaction t
+    ON t.claimid = c.claimid
+  WHERE
+    (
+      t.transactiontype = 'PAYMENT'
+      AND t.transactionmethod ILIKE '%MC/VISA%'   -- PAYMENT solo MC/VISA
+    )
+    OR t.transactiontype = 'TRANSFEROUT'          -- todos los TRANSFEROUT
+  GROUP BY
+    c.patientid,
+    c.claimservicedate
+)
+
+/* FINAL */
+SELECT
+  ap.APPOINTMENTDATE                      AS "DATE",
+  ap.PATIENTID                            AS "PATIENT ID",
+  atp.APPOINTMENTTYPENAME                 AS "APPT TYPE",
+  COALESCE(pr.schedulingname, ap.SCHEDULINGPROVIDER) AS "PROVIDER",
+  in1.insurance_name                      AS "INSURANCE",
+
+  -- 🔹 Campos de firma que vienen de PATIENT
+  p.patientsigeffectivedate               AS "SIG EFFECTIVE DATE",
+  p.patientsigexpirationdate              AS "SIG EXPIRATION DATE",
+
+  NULL                                    AS "COPAY",
+  NULL                                    AS "DEDUCTIBLE",
+  NULL                                    AS "COINSURANCE",
+  NULL                                    AS "ALLOWANCE",
+  NULL                                    AS "BALANCE",
+  NULL                                    AS "INITIALS",
+
+  pca.note                                AS "NOTES",
+  NULL                                    AS "STATUS",
+
+  ta.claimid_representative               AS "Fee Schedule Claim #",
+  NULL                                    AS "STATUS CLAIM",
+
+  CASE
+    WHEN ta.amount_positive IS NOT NULL THEN ta.amount_positive
+    ELSE ta.amount_negative
+  END                                     AS "Amount",
+
+  COALESCE(ta.type_positive, ta.type_negative)       AS "Type",
+  COALESCE(ta.reason_positive, ta.reason_negative)   AS "Type duplicated",
+
+  CASE
+    WHEN ta.amount_positive IS NOT NULL
+     AND ta.amount_negative IS NOT NULL
+    THEN ta.amount_negative
+    ELSE NULL
+  END                                     AS "Amount duplicated"
+
+FROM appt ap
+LEFT JOIN APPOINTMENTTYPE atp
+  ON atp.APPOINTMENTTYPEID = ap.APPOINTMENTTYPEID
+LEFT JOIN provider pr
+  ON pr.providerid = ap.SCHEDULINGPROVIDERID
+LEFT JOIN ins_named in1
+  ON in1.patientid = ap.PATIENTID
+ AND in1.rn = 1
+LEFT JOIN patient_chartalert pca
+  ON pca.patientid = ap.PATIENTID
+LEFT JOIN PATIENT p
+  ON p.patientid = ap.PATIENTID           -- 🔹 aquí traemos los campos de firma
+LEFT JOIN transfers_by_appt ta
+  ON ta.patientid        = ap.PATIENTID
+ AND ta.claimservicedate = DATE(ap.APPOINTMENTDATE)
+WHERE
+  (
+    COALESCE(ta.reason_positive, ta.reason_negative, '') NOT ILIKE '%ACH%'
+    OR ta.claimid_representative IS NULL
+  )
+ORDER BY
+  ap.APPOINTMENTDATE DESC,
+  ap.PATIENTID;
