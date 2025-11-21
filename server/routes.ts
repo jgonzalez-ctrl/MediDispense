@@ -2973,21 +2973,51 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Front Desk: Update insurance verification status
+  const insuranceVerificationSchema = z.object({
+    verified: z.boolean(),
+    taskData: z.object({
+      patientId: z.string().min(1),
+      firstName: z.string().min(1),
+      lastName: z.string().min(1),
+      appointmentDate: z.string().regex(/^\d{4}-\d{2}-\d{2}/),
+      insurance: z.string().nullable(),
+    }).optional(),
+  });
+
   app.patch("/api/front-desk/verify-insurance/:orderId", requireAuth, async (req, res) => {
     try {
       const { orderId } = req.params;
-      const { verified } = req.body;
       const user = req.user as User;
 
-      if (typeof verified !== 'boolean') {
-        return res.status(400).json({ error: "verified must be a boolean" });
+      // Validate request body
+      const validation = insuranceVerificationSchema.safeParse(req.body);
+      if (!validation.success) {
+        return res.status(400).json({ 
+          error: "Invalid request data", 
+          details: validation.error.errors 
+        });
       }
 
-      const result = await storage.updateInsuranceVerification(orderId, verified, user.id);
+      const { verified, taskData } = validation.data;
+
+      const result = await storage.updateInsuranceVerification(orderId, verified, user.id, taskData);
       
       if (!result) {
-        return res.status(404).json({ error: "Order not found" });
+        return res.status(500).json({ error: "Failed to update insurance verification" });
       }
+
+      // Create audit log for insurance verification
+      await createAuditLog(
+        req,
+        verified ? "INSURANCE_VERIFIED" : "INSURANCE_UNVERIFIED",
+        "order",
+        result.id,
+        { 
+          orderId: result.id,
+          patientId: result.patientId,
+          insurance: result.insurancePrimary,
+        }
+      );
 
       res.json(result);
     } catch (error) {

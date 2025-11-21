@@ -277,7 +277,7 @@ export interface IStorage {
   updateTranslation(id: string, value: string): Promise<{ success: boolean; updated: boolean }>;
   
   // Front Desk Insurance Verification
-  updateInsuranceVerification(orderId: string, verified: boolean, userId: string): Promise<Order | undefined>;
+  updateInsuranceVerification(orderId: string, verified: boolean, userId: string, taskData?: any): Promise<Order | undefined>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -3321,7 +3321,73 @@ export class DatabaseStorage implements IStorage {
   }
   
   // Front Desk Insurance Verification
-  async updateInsuranceVerification(orderId: string, verified: boolean, userId: string): Promise<Order | undefined> {
+  async updateInsuranceVerification(orderId: string, verified: boolean, userId: string, taskData?: any): Promise<Order | undefined> {
+    // Check if this is a temporary ID (format: temp-patientId-date)
+    if (orderId.startsWith('temp-')) {
+      // This is a temporary ID, meaning no order exists yet
+      // Create a minimal order record to persist the verification status
+      if (!taskData) {
+        console.error('[Insurance Verification] No task data provided for temporary order ID');
+        return undefined;
+      }
+
+      // Validate required fields
+      if (!taskData.patientId || !taskData.firstName || !taskData.lastName || !taskData.appointmentDate) {
+        console.error('[Insurance Verification] Missing required fields in task data:', taskData);
+        return undefined;
+      }
+
+      // Parse appointmentDate to ensure it's in the correct format
+      let appointmentDate: Date;
+      try {
+        if (typeof taskData.appointmentDate === 'string') {
+          const datePart = taskData.appointmentDate.split('T')[0];
+          const [year, month, day] = datePart.split('-').map(Number);
+          
+          // Validate date components
+          if (!year || !month || !day || month < 1 || month > 12 || day < 1 || day > 31) {
+            throw new Error(`Invalid date components: ${year}-${month}-${day}`);
+          }
+          
+          appointmentDate = new Date(year, month - 1, day, 12, 0, 0);
+        } else {
+          appointmentDate = new Date(taskData.appointmentDate);
+        }
+        
+        // Validate resulting date
+        if (isNaN(appointmentDate.getTime())) {
+          throw new Error('Invalid date object created');
+        }
+      } catch (error) {
+        console.error('[Insurance Verification] Error parsing appointment date:', error, taskData.appointmentDate);
+        return undefined;
+      }
+
+      console.log(`[Insurance Verification] Creating new order for front desk appointment: ${taskData.patientId}`);
+
+      const [newOrder] = await db
+        .insert(orders)
+        .values({
+          patientId: taskData.patientId,
+          firstName: taskData.firstName,
+          lastName: taskData.lastName,
+          vaccineName: 'FRONT_DESK_APPOINTMENT', // Placeholder for front desk appointments
+          insurancePrimary: taskData.insurance,
+          appointmentDate: appointmentDate,
+          status: 'in_process',
+          quantity: 1, // Default quantity
+          refills: 0, // No refills for appointments
+          insuranceVerified: verified,
+          insuranceVerifiedBy: verified ? userId : null,
+          insuranceVerifiedAt: verified ? new Date() : null,
+        })
+        .returning();
+
+      console.log(`[Insurance Verification] Created order ${newOrder.id} for patient ${taskData.patientId}`);
+      return newOrder;
+    }
+
+    // Update existing order
     const [updatedOrder] = await db
       .update(orders)
       .set({ 
@@ -3331,6 +3397,12 @@ export class DatabaseStorage implements IStorage {
       })
       .where(eq(orders.id, orderId))
       .returning();
+    
+    if (updatedOrder) {
+      console.log(`[Insurance Verification] Updated order ${updatedOrder.id}, verified: ${verified}`);
+    } else {
+      console.warn(`[Insurance Verification] No order found with ID: ${orderId}`);
+    }
     
     return updatedOrder;
   }

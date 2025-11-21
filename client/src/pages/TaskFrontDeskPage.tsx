@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Select,
   SelectContent,
@@ -43,6 +44,8 @@ interface FrontDeskTask {
   transactionType: string | null;
   typeDuplicated: string | null;
   amountDuplicated: number | null;
+  insuranceVerified: boolean;
+  orderId: string;
 }
 
 function formatDateLocal(dateInput: string | Date | null | undefined): string {
@@ -206,6 +209,39 @@ export default function TaskFrontDeskPage() {
     },
   });
 
+  const updateInsuranceVerificationMutation = useMutation({
+    mutationFn: async (data: { orderId: string; verified: boolean; task: FrontDeskTask }) => {
+      return await apiRequest("PATCH", `/api/front-desk/verify-insurance/${data.orderId}`, {
+        verified: data.verified,
+        taskData: {
+          patientId: data.task.patientId,
+          firstName: data.task.firstName,
+          lastName: data.task.lastName,
+          appointmentDate: data.task.appointmentDate,
+          insurance: data.task.insurance,
+        },
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/front-desk/tasks"] });
+      toast({
+        title: t("frontDesk.insuranceVerified") || "Insurance Verified",
+        description: t("frontDesk.insuranceVerificationUpdated") || "Insurance verification status updated successfully",
+      });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: t("frontDesk.error") || "Error",
+        description: error.message || "Failed to update insurance verification",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const handleInsuranceVerificationChange = (task: FrontDeskTask, verified: boolean) => {
+    updateInsuranceVerificationMutation.mutate({ orderId: task.orderId, verified, task });
+  };
+
   const handleProcessPayment = (task: FrontDeskTask) => {
     const payment = paymentAmounts[task.patientId];
     if (!payment?.type || !payment?.amount) {
@@ -345,31 +381,57 @@ export default function TaskFrontDeskPage() {
                             key={`${task.patientId}-${task.appointmentDate}`}
                             className="border rounded-lg p-4 space-y-3"
                           >
-                            {/* BLISS CARES PROGRAM - Signature Status */}
+                            {/* BLISS CARES PROGRAM - Signature Status & Insurance Verification */}
                             {task.insurance === "BLISS CARES PROGRAM" && (
-                              needsSignatureRenewal ? (
-                                <div className="flex items-center gap-2 p-3 bg-destructive/10 border border-destructive/30 rounded-md">
-                                  <AlertTriangle className="h-5 w-5 text-destructive shrink-0" />
-                                  <div className="flex-1">
-                                    <p className="text-sm text-destructive font-semibold">
-                                      {t("frontDesk.signatureExpired")}
-                                    </p>
-                                    {task.sigExpirationDate && (
-                                      <p className="text-xs text-destructive/80">
-                                        {t("frontDesk.expirationDate")}: {formatDateLocal(task.sigExpirationDate)}
+                              <div className="space-y-2">
+                                {needsSignatureRenewal ? (
+                                  <div className="flex items-center gap-2 p-3 bg-destructive/10 border border-destructive/30 rounded-md">
+                                    <AlertTriangle className="h-5 w-5 text-destructive shrink-0" />
+                                    <div className="flex-1">
+                                      <p className="text-sm text-destructive font-semibold">
+                                        {t("frontDesk.signatureExpired")}
                                       </p>
+                                      {task.sigExpirationDate && (
+                                        <p className="text-xs text-destructive/80">
+                                          {t("frontDesk.expirationDate")}: {formatDateLocal(task.sigExpirationDate)}
+                                        </p>
+                                      )}
+                                    </div>
+                                  </div>
+                                ) : (
+                                  <div className="flex items-center gap-2 p-3 bg-green-50 dark:bg-green-950 border border-green-300 dark:border-green-800 rounded-md">
+                                    <div className="flex-1">
+                                      <p className="text-sm text-green-800 dark:text-green-300 font-semibold">
+                                        {t("frontDesk.patientSigned")}
+                                      </p>
+                                    </div>
+                                  </div>
+                                )}
+                                
+                                {/* Insurance Verification Checkbox */}
+                                <div className="flex items-center gap-2 p-3 border rounded-md">
+                                  <Checkbox
+                                    id={`insurance-verified-${task.orderId}`}
+                                    checked={task.insuranceVerified}
+                                    disabled={updateInsuranceVerificationMutation.isPending}
+                                    onCheckedChange={(checked) => 
+                                      handleInsuranceVerificationChange(task, checked === true)
+                                    }
+                                    data-testid={`checkbox-insurance-verified-${task.patientId}`}
+                                  />
+                                  <Label 
+                                    htmlFor={`insurance-verified-${task.orderId}`}
+                                    className="text-sm font-medium cursor-pointer"
+                                  >
+                                    {t("frontDesk.insuranceVerifiedLabel") || "Seguro verificado"}
+                                    {needsSignatureRenewal && (
+                                      <span className="ml-2 text-xs text-destructive">
+                                        ({t("frontDesk.signatureExpiredNote") || "Firma expirada"})
+                                      </span>
                                     )}
-                                  </div>
+                                  </Label>
                                 </div>
-                              ) : (
-                                <div className="flex items-center gap-2 p-3 bg-green-50 dark:bg-green-950 border border-green-300 dark:border-green-800 rounded-md">
-                                  <div className="flex-1">
-                                    <p className="text-sm text-green-800 dark:text-green-300 font-semibold">
-                                      {t("frontDesk.patientSigned")}
-                                    </p>
-                                  </div>
-                                </div>
-                              )
+                              </div>
                             )}
 
                             {/* Patient Info */}

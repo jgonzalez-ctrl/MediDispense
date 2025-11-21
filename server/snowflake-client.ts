@@ -1588,7 +1588,7 @@ ORDER BY
       const rows = await this.executeQuery(SQL_FRONT_DESK_TASKS);
       console.log(`Fetched ${rows.length} front desk tasks from Snowflake`);
       
-      return rows.map((row: any) => ({
+      const tasks = rows.map((row: any) => ({
         appointmentDate: this.normalizeDateString(row.DATE),
         patientId: String(row.PATIENT_ID || ''),
         firstName: String(row.FIRST_NAME || ''),
@@ -1613,6 +1613,49 @@ ORDER BY
         typeDuplicated: row.TYPE_DUPLICATED ? String(row.TYPE_DUPLICATED) : null,
         amountDuplicated: row.AMOUNT_DUPLICATED ? Number(row.AMOUNT_DUPLICATED) : null,
       }));
+
+      // Enrich with local database information (insuranceVerified, orderId)
+      const { db } = await import('./db');
+      const { orders } = await import('@shared/schema');
+      const { eq, and, sql, isNotNull } = await import('drizzle-orm');
+
+      const enrichedTasks = await Promise.all(tasks.map(async (task: any) => {
+        // Try to find a matching order by patientId and appointmentDate
+        // Safely extract date part and create proper comparison
+        const taskDatePart = task.appointmentDate.split('T')[0]; // YYYY-MM-DD
+        
+        const matchingOrders = await db
+          .select({
+            id: orders.id,
+            insuranceVerified: orders.insuranceVerified,
+          })
+          .from(orders)
+          .where(
+            and(
+              eq(orders.patientId, task.patientId),
+              isNotNull(orders.appointmentDate),
+              sql`DATE(${orders.appointmentDate}) = DATE(${taskDatePart})`
+            )
+          )
+          .limit(1);
+
+        if (matchingOrders.length > 0) {
+          return {
+            ...task,
+            orderId: matchingOrders[0].id,
+            insuranceVerified: matchingOrders[0].insuranceVerified || false,
+          };
+        } else {
+          // No matching order - create a temporary ID
+          return {
+            ...task,
+            orderId: `temp-${task.patientId}-${task.appointmentDate.replace(/[^0-9]/g, '')}`,
+            insuranceVerified: false,
+          };
+        }
+      }));
+
+      return enrichedTasks;
     } catch (error) {
       console.error('Error fetching front desk tasks:', error);
       throw error;
