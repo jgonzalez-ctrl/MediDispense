@@ -2972,6 +2972,32 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Front Desk: Update insurance verification status
+  app.patch("/api/front-desk/verify-insurance/:orderId", requireAuth, async (req, res) => {
+    try {
+      const { orderId } = req.params;
+      const { verified } = req.body;
+      const user = req.user as User;
+
+      if (typeof verified !== 'boolean') {
+        return res.status(400).json({ error: "verified must be a boolean" });
+      }
+
+      const result = await storage.updateInsuranceVerification(orderId, verified, user.id);
+      
+      if (!result) {
+        return res.status(404).json({ error: "Order not found" });
+      }
+
+      res.json(result);
+    } catch (error) {
+      console.error("Error updating insurance verification:", error);
+      res.status(500).json({ 
+        error: error instanceof Error ? error.message : "Failed to update insurance verification"
+      });
+    }
+  });
+
   // Front Desk: Process payment and save to billing
   const frontDeskPaymentSchema = z.object({
     patientId: z.string().min(1, "Patient ID is required"),

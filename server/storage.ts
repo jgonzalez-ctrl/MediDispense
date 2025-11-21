@@ -275,6 +275,9 @@ export interface IStorage {
   getTranslationsByLanguage(language: string): Promise<Array<{ id: string; key: string; value: string; language: string }>>;
   getAllTranslations(): Promise<Array<{ id: string; key: string; value: string; language: string }>>;
   updateTranslation(id: string, value: string): Promise<{ success: boolean; updated: boolean }>;
+  
+  // Front Desk Insurance Verification
+  updateInsuranceVerification(orderId: string, verified: boolean, userId: string): Promise<Order | undefined>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -3315,6 +3318,21 @@ export class DatabaseStorage implements IStorage {
       success: true,
       updated: result.length > 0,
     };
+  }
+  
+  // Front Desk Insurance Verification
+  async updateInsuranceVerification(orderId: string, verified: boolean, userId: string): Promise<Order | undefined> {
+    const [updatedOrder] = await db
+      .update(orders)
+      .set({ 
+        insuranceVerified: verified,
+        insuranceVerifiedBy: verified ? userId : null,
+        insuranceVerifiedAt: verified ? new Date() : null,
+      })
+      .where(eq(orders.id, orderId))
+      .returning();
+    
+    return updatedOrder;
   }
 }
 
