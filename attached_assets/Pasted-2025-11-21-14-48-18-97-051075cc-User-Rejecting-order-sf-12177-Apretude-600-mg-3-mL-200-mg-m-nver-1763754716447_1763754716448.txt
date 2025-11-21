@@ -1,0 +1,136 @@
+2025-11-21 14:48:18.97
+051075cc
+User
+Rejecting order sf-12177-Apretude_600_mg_3_mL__200_mg_m-nvera4-544825792-1763465185000 - missing patient name (firstName: , lastName: )
+2025-11-21 14:48:18.97
+051075cc
+User
+Rejecting order sf-11527-Apretude_600_mg_3_mL__200_mg_m-wnunez1-1368293484-1763129797000 - missing patient name (firstName: , lastName: )
+2025-11-21 14:48:18.97
+051075cc
+User
+Rejecting order sf-9425-Apretude_600_mg_3_mL__200_mg_m-jtirado6-1819894508-1763375293000 - missing patient name (firstName: , lastName: )
+2025-11-21 14:48:18.97
+051075cc
+User
+Rejecting order sf-717-Cabenuva_600_mg_3_mL_900_mg_3_-wnunez1-1126750793-1763547938000 - missing patient name (firstName: , lastName: )
+2025-11-21 14:48:18.97
+051075cc
+User
+Rejecting order sf-13751-Apretude_600_mg_3_mL__200_mg_m-wnunez1-258787390-1763390539000 - missing patient name (firstName: , lastName: )
+2025-11-21 14:48:18.97
+051075cc
+User
+Rejecting order sf-5476-Apretude_600_mg_3_mL__200_mg_m-wnunez1-1593605266-1763398806000 - missing patient name (firstName: , lastName: )
+2025-11-21 14:48:18.97
+051075cc
+User
+Rejecting order sf-12490-Apretude_600_mg_3_mL__200_mg_m-jtirado6-177672505-1763649899000 - missing patient name (firstName: , lastName: )
+2025-11-21 14:48:18.97
+051075cc
+User
+Rejecting order sf-8951-Apretude_600_mg_3_mL__200_mg_m-efoster24-1827548108-1763659113000 - missing patient name (firstName: , lastName: )
+2025-11-21 14:48:18.97
+051075cc
+User
+Rejecting order sf-13048-Apretude_600_mg_3_mL__200_mg_m-aguerrero195-281210716-1763377755000 - missing patient name (firstName: , lastName: )
+2025-11-21 14:48:18.97
+051075cc
+User
+Rejecting order sf-12147-Apretude_600_mg_3_mL__200_mg_m-efoster24-1883562946-1763548355000 - missing patient name (firstName: , lastName: )
+2025-11-21 14:48:18.97
+051075cc
+User
+Rejecting order sf-10333-Cabenuva_600_mg_3_mL_900_mg_3_-iramirez50-521409139-1763644246000 - missing patient name (firstName: , lastName: )
+2025-11-21 14:48:18.97
+051075cc
+User
+Rejecting order sf-3863-Apretude_600_mg_3_mL__200_mg_m-wnunez1-483115642-1763135726000 - missing patient name (firstName: , lastName: )
+2025-11-21 14:48:18.97
+051075cc
+User
+Rejecting order sf-1256-Cabenuva_600_mg_3_mL_900_mg_3_-aguerrero195-119493148-1763380609000 - missing patient name (firstName: , lastName: )
+2025-11-21 14:48:18.97
+051075cc
+User
+Rejecting order sf-9480-Cabenuva_600_mg_3_mL_900_mg_3_-iramirez50-1391173080-1763457489000 - missing patient name (firstName: , lastName: )
+2025-11-21 14:48:18.97
+051075cc
+User
+Rejecting order sf-2004-Cabenuva_600_mg_3_mL_900_mg_3_-nvera4-747548351-1763383985000 - missing patient name (firstName: , lastName: )
+2025-11-21 14:48:18.97
+051075cc
+User
+Rejecting order sf-11148-Apretude_600_mg_3_mL__200_mg_m-aguerrero195-1529162469-1763567140000 - missing patient name (firstName: , lastName: )
+2025-11-21 14:48:18.97
+051075cc
+User
+Rejecting order sf-7393-Apretude_600_mg_3_mL__200_mg_m-wnunez1-937445464-1763396080000 - missing patient name (firstName: , lastName: )
+2025-11-21 14:48:18.97
+051075cc
+User
+Rejecting order sf-12262-Apretude_600_mg_3_mL__200_mg_m-lmoreno106-1292232813-1763627896000 - missing patient name (firstName: , lastName: )
+2025-11-21 14:48:18.97
+051075cc
+User
+Rejecting order sf-13566-Apretude_600_mg_3_mL__200_mg_m-efoster24-1307812608-1763554536000 - missing patient name (firstName: , lastName: )
+2025-11-21 14:48:18.97
+051075cc
+User
+Rejecting order sf-9242-Apretude_600_mg_3_mL__200_mg_m-lacosta88-317531093-1763395782000 - missing patient name (firstName: , lastName: )
+2025-11-21 14:48:18.97
+051075cc
+User
+Rejecting order sf-3027-Yeztugo_309_mg_mL_subcutaneous-efoster24-461941337-1763466798000 - missing patient name (firstName: , lastName: )
+2025-11-21 14:48:18.97
+051075cc
+User
+Rejecting order sf-11616-Apretude_600_mg_3_mL__200_mg_m-aguerrero195-555794753-1763111127000 - missing patient name (firstName: , lastName: )
+2025-11-21 14:48:18.97
+051075cc
+User
+Rejecting order sf-3453-Cabenuva_600_mg_3_mL_900_mg_3_-iramirez50-1741223883-1763650704000 - missing patient name (firstName: , lastName: )
+2025-11-21 14:48:18.97
+051075cc
+User
+Rejecting order sf-11360-Apretude_600_mg_3_mL__200_mg_m-jtirado6-1535136836-1763564306000 - missing patient name (firstName: , lastName: )
+2025-11-21 14:48:18.97
+051075cc
+User
+Rejecting order sf-12124-Apretude_600_mg_3_mL__200_mg_m-efoster24-1055194643-1763486500000 - missing patient name (firstName: , lastName: )
+2025-11-21 14:48:18.97
+051075cc
+User
+Rejecting order sf-12530-Apretude_600_mg_3_mL__200_mg_m-nvera4-1473188519-1763480979000 - missing patient name (firstName: , lastName: )
+2025-11-21 14:48:18.97
+051075cc
+User
+Rejecting order sf-13217-Yeztugo_309_mg_mL_subcutaneous-wnunez1-979134234-1763051927000 - missing patient name (firstName: , lastName: )
+2025-11-21 14:48:18.97
+051075cc
+User
+Rejecting order sf-999-Cabenuva_600_mg_3_mL_900_mg_3_-nvera4-1583593824-1763110662000 - missing patient name (firstName: , lastName: )
+2025-11-21 14:48:18.97
+051075cc
+User
+Rejecting order sf-13683-Apretude_600_mg_3_mL__200_mg_m-nvera4-860100768-1763032201000 - missing patient name (firstName: , lastName: )
+2025-11-21 14:48:18.97
+051075cc
+User
+Rejecting order sf-10835-Apretude_600_mg_3_mL__200_mg_m-lacosta88-1594220881-1763108377000 - missing patient name (firstName: , lastName: )
+2025-11-21 14:48:19.47
+051075cc
+User
+line: '1066',
+2025-11-21 14:48:19.51
+051075cc
+User
+at file:///home/runner/workspace/node_modules/@neondatabase/serverless/index.mjs:1345:74
+2025-11-21 14:48:19.51
+051075cc
+User
+Error fetching medication statistics: error: column "insurance_verified" does not exist
+2025-11-21 14:51:16.43
+051075cc
+User
+7:51:16 PM [express] GET /api/injection-schedules/patient-status 304 in 137ms :: {}

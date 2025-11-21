@@ -37,7 +37,7 @@ interface FrontDeskTask {
   provider: string | null;
   insurance: string | null;
   sigEffectiveDate: string | null;
-  sigExpirationDate: string | null;
+  sigExpirationDate: string | Date | null;
   copay: number | null;
   deductible: number | null;
   coinsurance: number | null;
@@ -52,7 +52,6 @@ interface FrontDeskTask {
   transactionType: string | null;
   typeDuplicated: string | null;
   amountDuplicated: number | null;
-  insuranceVerified: boolean;
   orderId: string;
 }
 
@@ -380,7 +379,18 @@ export default function TaskFrontDeskPage() {
     }
     
     try {
-      const expirationDate = startOfDay(parseISO(task.sigExpirationDate.split('T')[0]));
+      let expirationDate: Date;
+      
+      // Handle both string and Date types
+      if (task.sigExpirationDate instanceof Date) {
+        expirationDate = startOfDay(task.sigExpirationDate);
+      } else if (typeof task.sigExpirationDate === 'string') {
+        const datePart = task.sigExpirationDate.split('T')[0].split(' ')[0];
+        expirationDate = startOfDay(parseISO(datePart));
+      } else {
+        return false;
+      }
+      
       const today = startOfDay(new Date());
       const oneMonthFromNow = startOfDay(new Date(today));
       oneMonthFromNow.setMonth(oneMonthFromNow.getMonth() + 1);
@@ -547,15 +557,7 @@ export default function TaskFrontDeskPage() {
                           </TableCell>
                           
                           <TableCell>
-                            <div>
-                              <div className="font-medium">{task.insurance || "-"}</div>
-                              {task.insurance === "BLISS CARES PROGRAM" && task.insuranceVerified && (
-                                <Badge variant="outline" className="mt-1 text-xs">
-                                  <CheckCircle className="h-3 w-3 mr-1" />
-                                  {t("frontDesk.insuranceVerifiedLabel")}
-                                </Badge>
-                              )}
-                            </div>
+                            <div className="font-medium">{task.insurance || "-"}</div>
                           </TableCell>
                           
                           <TableCell>
