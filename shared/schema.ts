@@ -94,6 +94,11 @@ export const orders = pgTable("orders", {
   insuranceVerified: boolean("insurance_verified").default(false), // For BLISS CARES PROGRAM insurance verification
   insuranceVerifiedBy: varchar("insurance_verified_by").references(() => users.id),
   insuranceVerifiedAt: timestamp("insurance_verified_at"),
+  taskCompleted: boolean("task_completed").default(false), // Front Desk task completion flag
+  taskCompletedBy: varchar("task_completed_by").references(() => users.id),
+  taskCompletedAt: timestamp("task_completed_at"),
+  taskCompletedNotes: text("task_completed_notes"), // Optional notes when completing task
+  taskProvider: text("task_provider"), // Provider for the completed task (from Snowflake)
 });
 
 // Entry method enum for scan logs

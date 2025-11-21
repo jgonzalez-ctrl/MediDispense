@@ -16,6 +16,7 @@ export const translations = {
       injectionSchedules: "Injection Schedules",
       careManager: "Care Manager",
       frontDeskTasks: "Front Desk Tasks",
+      completedTasks: "Completed Tasks",
       billing: "Billing",
       debtCollection: "Debt Collection",
       roleManual: "Role Manual",
@@ -275,6 +276,28 @@ export const translations = {
       signatureExpired: "Signature Renewal Required - Patient must re-sign consent",
       expirationDate: "Expiration Date",
       patientSigned: "Patient Signed",
+      insuranceVerified: "Insurance Verified",
+      insuranceVerification: "Insurance Verification",
+      insuranceVerificationUpdated: "Insurance verification status updated successfully",
+      markAsCompleted: "Mark as Completed",
+      taskCompleted: "Task Completed",
+      taskMarkedAsCompleted: "Task has been marked as completed successfully",
+    },
+
+    // Completed Tasks
+    completedTasks: {
+      title: "Completed Tasks",
+      description: "View all completed front desk tasks grouped by provider",
+      noTasks: "No completed tasks found",
+      noProvider: "No Provider",
+      task: "task",
+      tasks: "tasks",
+      tasksFor: "Completed tasks for",
+      completed: "Completed",
+      appointmentDate: "Appointment",
+      completedBy: "Completed By",
+      completedDate: "Completed On",
+      notes: "Notes",
     },
 
     // Care Manager Dashboard
@@ -818,6 +841,28 @@ export const translations = {
       signatureExpired: "Renovación de Firma Requerida - Paciente debe volver a firmar consentimiento",
       expirationDate: "Fecha de Expiración",
       patientSigned: "Paciente Firmado",
+      insuranceVerified: "Seguro Verificado",
+      insuranceVerification: "Verificación de Seguro",
+      insuranceVerificationUpdated: "Estado de verificación de seguro actualizado exitosamente",
+      markAsCompleted: "Marcar como Completado",
+      taskCompleted: "Tarea Completada",
+      taskMarkedAsCompleted: "La tarea ha sido marcada como completada exitosamente",
+    },
+
+    // Completed Tasks
+    completedTasks: {
+      title: "Tareas Completadas",
+      description: "Ver todas las tareas completadas de recepción agrupadas por proveedor",
+      noTasks: "No se encontraron tareas completadas",
+      noProvider: "Sin Proveedor",
+      task: "tarea",
+      tasks: "tareas",
+      tasksFor: "Tareas completadas para",
+      completed: "Completada",
+      appointmentDate: "Cita",
+      completedBy: "Completado Por",
+      completedDate: "Completado El",
+      notes: "Notas",
     },
 
     // Care Manager Dashboard

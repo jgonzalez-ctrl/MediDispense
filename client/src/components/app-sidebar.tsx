@@ -220,6 +220,18 @@ export function AppSidebar() {
                   <SidebarMenuItem>
                     <SidebarMenuButton 
                       asChild 
+                      className={location === "/front-desk/completed" ? "bg-sidebar-accent" : ""}
+                      data-testid="nav-completed-tasks"
+                    >
+                      <Link href="/front-desk/completed">
+                        <CheckCircle className="h-4 w-4" />
+                        <span>{t("nav.completedTasks")}</span>
+                      </Link>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                  <SidebarMenuItem>
+                    <SidebarMenuButton 
+                      asChild 
                       className={location === "/billing" ? "bg-sidebar-accent" : ""}
                       data-testid="nav-billing"
                     >

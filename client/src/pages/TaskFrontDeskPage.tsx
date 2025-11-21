@@ -247,6 +247,47 @@ export default function TaskFrontDeskPage() {
     updateInsuranceVerificationMutation.mutate({ orderId: task.orderId, verified, task });
   };
 
+  const completeTaskMutation = useMutation({
+    mutationFn: async (task: FrontDeskTask) => {
+      // Normalize appointmentDate to YYYY-MM-DD format for backend validation
+      const normalizedDate = typeof task.appointmentDate === 'string' 
+        ? task.appointmentDate.split('T')[0] 
+        : new Date(task.appointmentDate).toISOString().split('T')[0];
+
+      return await apiRequest("PATCH", `/api/front-desk/complete-task/${task.orderId}`, {
+        provider: task.provider,
+        taskData: {
+          patientId: task.patientId,
+          firstName: task.firstName,
+          lastName: task.lastName,
+          appointmentDate: normalizedDate,
+          insurance: task.insurance,
+          appointmentType: task.appointmentType,
+          provider: task.provider,
+        },
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/front-desk/tasks"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/front-desk/completed-tasks"] });
+      toast({
+        title: t("frontDesk.taskCompleted") || "Task Completed",
+        description: t("frontDesk.taskMarkedAsCompleted") || "Task has been marked as completed successfully",
+      });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: t("frontDesk.error") || "Error",
+        description: error.message || "Failed to mark task as completed",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const handleCompleteTask = (task: FrontDeskTask) => {
+    completeTaskMutation.mutate(task);
+  };
+
   const handleProcessPayment = (task: FrontDeskTask) => {
     const payment = paymentAmounts[task.patientId];
     if (!payment?.type || !payment?.amount) {
@@ -532,6 +573,26 @@ export default function TaskFrontDeskPage() {
                                 📝 {task.notes}
                               </div>
                             )}
+
+                            {/* Mark as Completed Button */}
+                            <div className="pt-3 border-t">
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                className="w-full"
+                                disabled={completeTaskMutation.isPending}
+                                onClick={() => handleCompleteTask(task)}
+                                data-testid={`button-complete-task-${task.patientId}`}
+                              >
+                                {completeTaskMutation.isPending && (
+                                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                                )}
+                                {!completeTaskMutation.isPending && (
+                                  <CheckCircle className="h-4 w-4 mr-2" />
+                                )}
+                                {t("frontDesk.markAsCompleted")}
+                              </Button>
+                            </div>
                           </div>
                         );
                       })}

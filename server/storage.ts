@@ -278,6 +278,19 @@ export interface IStorage {
   
   // Front Desk Insurance Verification
   updateInsuranceVerification(orderId: string, verified: boolean, userId: string, taskData?: any): Promise<Order | undefined>;
+  markTaskCompleted(orderId: string, userId: string, notes?: string, provider?: string, taskData?: any): Promise<Order | undefined>;
+  getCompletedTasks(): Promise<Array<{
+    id: string;
+    patientId: string;
+    firstName: string | null;
+    lastName: string | null;
+    appointmentDate: Date | null;
+    provider: string | null;
+    taskCompletedAt: Date | null;
+    taskCompletedBy: string | null;
+    taskCompletedByUser: string | null;
+    taskCompletedNotes: string | null;
+  }>>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -3424,6 +3437,131 @@ export class DatabaseStorage implements IStorage {
     }
     
     return updatedOrder;
+  }
+
+  // Front Desk: Mark task as completed
+  async markTaskCompleted(orderId: string, userId: string, notes?: string, provider?: string, taskData?: any): Promise<Order | undefined> {
+    // Check if this is a temporary ID (format: temp-patientId-date)
+    if (orderId.startsWith('temp-')) {
+      // This is a temporary ID, meaning no order exists yet
+      // Create a minimal order record to persist the completion status
+      if (!taskData) {
+        console.error('[Task Completion] No task data provided for temporary order ID');
+        return undefined;
+      }
+
+      // Validate required fields
+      if (!taskData.patientId || !taskData.firstName || !taskData.lastName || !taskData.appointmentDate) {
+        console.error('[Task Completion] Missing required fields in task data:', taskData);
+        return undefined;
+      }
+
+      // Parse appointmentDate to ensure it's in the correct format
+      let appointmentDate: Date;
+      try {
+        if (typeof taskData.appointmentDate === 'string') {
+          const datePart = taskData.appointmentDate.split('T')[0];
+          const [year, month, day] = datePart.split('-').map(Number);
+          
+          // Validate date components
+          if (!year || !month || !day || month < 1 || month > 12 || day < 1 || day > 31) {
+            throw new Error(`Invalid date components: ${year}-${month}-${day}`);
+          }
+          
+          appointmentDate = new Date(year, month - 1, day, 12, 0, 0);
+        } else {
+          appointmentDate = new Date(taskData.appointmentDate);
+        }
+        
+        // Validate resulting date
+        if (isNaN(appointmentDate.getTime())) {
+          throw new Error('Invalid date object created');
+        }
+      } catch (error) {
+        console.error('[Task Completion] Error parsing appointment date:', error, taskData.appointmentDate);
+        return undefined;
+      }
+
+      console.log(`[Task Completion] Creating new order for completed front desk appointment: ${taskData.patientId}`);
+
+      const [newOrder] = await db
+        .insert(orders)
+        .values({
+          patientId: taskData.patientId,
+          firstName: taskData.firstName,
+          lastName: taskData.lastName,
+          vaccineName: 'FRONT_DESK_APPOINTMENT', // Placeholder for front desk appointments
+          insurancePrimary: taskData.insurance,
+          appointmentDate: appointmentDate,
+          status: 'in_process',
+          quantity: 1, // Default quantity
+          refills: 0, // No refills for appointments
+          taskCompleted: true,
+          taskCompletedBy: userId,
+          taskCompletedAt: new Date(),
+          taskCompletedNotes: notes || null,
+          taskProvider: provider || taskData.provider || null,
+        })
+        .returning();
+
+      console.log(`[Task Completion] Created completed order ${newOrder.id} for patient ${taskData.patientId}`);
+      return newOrder;
+    }
+
+    // Update existing order
+    const [updatedOrder] = await db
+      .update(orders)
+      .set({ 
+        taskCompleted: true,
+        taskCompletedBy: userId,
+        taskCompletedAt: new Date(),
+        taskCompletedNotes: notes || null,
+        taskProvider: provider || null,
+      })
+      .where(eq(orders.id, orderId))
+      .returning();
+    
+    if (updatedOrder) {
+      console.log(`[Task Completion] Marked task ${updatedOrder.id} as completed by user ${userId}`);
+    } else {
+      console.warn(`[Task Completion] No order found with ID: ${orderId}`);
+    }
+    
+    return updatedOrder;
+  }
+
+  // Front Desk: Get completed tasks grouped by provider
+  async getCompletedTasks(): Promise<Array<{
+    id: string;
+    patientId: string;
+    firstName: string | null;
+    lastName: string | null;
+    appointmentDate: Date | null;
+    provider: string | null;
+    taskCompletedAt: Date | null;
+    taskCompletedBy: string | null;
+    taskCompletedByUser: string | null;
+    taskCompletedNotes: string | null;
+  }>> {
+    const completedTasks = await db
+      .select({
+        id: orders.id,
+        patientId: orders.patientId,
+        firstName: orders.firstName,
+        lastName: orders.lastName,
+        appointmentDate: orders.appointmentDate,
+        provider: orders.taskProvider,
+        taskCompletedAt: orders.taskCompletedAt,
+        taskCompletedBy: orders.taskCompletedBy,
+        taskCompletedByUser: users.username,
+        taskCompletedNotes: orders.taskCompletedNotes,
+      })
+      .from(orders)
+      .leftJoin(users, eq(orders.taskCompletedBy, users.id))
+      .where(eq(orders.taskCompleted, true))
+      .orderBy(desc(orders.taskCompletedAt));
+    
+    return completedTasks;
   }
 }
 

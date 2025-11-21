@@ -1653,6 +1653,7 @@ ORDER BY
           .select({
             id: orders.id,
             insuranceVerified: orders.insuranceVerified,
+            taskCompleted: orders.taskCompleted,
           })
           .from(orders)
           .where(
@@ -1669,6 +1670,7 @@ ORDER BY
             ...task,
             orderId: matchingOrders[0].id,
             insuranceVerified: matchingOrders[0].insuranceVerified || false,
+            taskCompleted: matchingOrders[0].taskCompleted || false,
           };
         } else {
           // No matching order - create a temporary ID
@@ -1676,11 +1678,15 @@ ORDER BY
             ...task,
             orderId: `temp-${task.patientId}-${task.appointmentDate.replace(/[^0-9]/g, '')}`,
             insuranceVerified: false,
+            taskCompleted: false,
           };
         }
       }));
 
-      return enrichedTasks;
+      // Filter out completed tasks
+      const activeTasks = enrichedTasks.filter((task: any) => !task.taskCompleted);
+
+      return activeTasks;
     } catch (error) {
       console.error('Error fetching front desk tasks:', error);
       throw error;

@@ -3028,6 +3028,79 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Front Desk: Get completed tasks
+  app.get("/api/front-desk/completed-tasks", requireAuth, async (req, res) => {
+    try {
+      const completedTasks = await storage.getCompletedTasks();
+      res.json(completedTasks);
+    } catch (error) {
+      console.error("Error fetching completed tasks:", error);
+      res.status(500).json({ 
+        error: error instanceof Error ? error.message : "Failed to fetch completed tasks"
+      });
+    }
+  });
+
+  // Front Desk: Mark task as completed
+  const completeTaskSchema = z.object({
+    notes: z.string().optional(),
+    provider: z.string().optional(),
+    taskData: z.object({
+      patientId: z.string().min(1),
+      firstName: z.string().min(1),
+      lastName: z.string().min(1),
+      appointmentDate: z.string().regex(/^\d{4}-\d{2}-\d{2}/),
+      insurance: z.string().nullable(),
+      appointmentType: z.string().nullable(),
+      provider: z.string().nullable(),
+    }).optional(),
+  });
+
+  app.patch("/api/front-desk/complete-task/:orderId", requireAuth, async (req, res) => {
+    try {
+      const { orderId } = req.params;
+      const user = req.user as User;
+
+      // Validate request body
+      const validation = completeTaskSchema.safeParse(req.body);
+      if (!validation.success) {
+        return res.status(400).json({ 
+          error: "Invalid request data", 
+          details: validation.error.errors 
+        });
+      }
+
+      const { notes, provider, taskData } = validation.data;
+
+      const result = await storage.markTaskCompleted(orderId, user.id, notes, provider, taskData);
+      
+      if (!result) {
+        return res.status(404).json({ error: "Task not found" });
+      }
+
+      // Create audit log for task completion
+      await createAuditLog(
+        req,
+        "TASK_COMPLETED",
+        "order",
+        result.id,
+        { 
+          orderId: result.id,
+          patientId: result.patientId,
+          provider: provider,
+          notes: notes,
+        }
+      );
+
+      res.json(result);
+    } catch (error) {
+      console.error("Error marking task as completed:", error);
+      res.status(500).json({ 
+        error: error instanceof Error ? error.message : "Failed to mark task as completed"
+      });
+    }
+  });
+
   // Front Desk: Process payment and save to billing
   const frontDeskPaymentSchema = z.object({
     patientId: z.string().min(1, "Patient ID is required"),
