@@ -15,7 +15,8 @@ import {
   HeartHandshake,
   DollarSign,
   TrendingUp,
-  CheckSquare
+  CheckSquare,
+  CheckCircle
 } from "lucide-react";
 import {
   Sidebar,

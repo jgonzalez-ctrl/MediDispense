@@ -406,7 +406,6 @@ transfers_by_appt AS (
     c.patientid,
     c.claimservicedate,
     c.claimid AS claimid_representative,
-    MAX(c.claimpostdate) AS claim_post_date,
     MAX(CASE WHEN t.amount >= 0 AND t.transactiontype = 'TRANSFEROUT' THEN t.amount END) AS amount_positive,
     MIN(CASE WHEN t.amount <  0 AND t.transactiontype = 'TRANSFEROUT' THEN t.amount END) AS amount_negative,
     MAX(CASE WHEN t.amount >= 0 AND t.transactiontype = 'TRANSFEROUT' THEN t.transactiontype   END) AS type_positive,
@@ -479,7 +478,7 @@ SELECT
 
   ta.claimid_representative               AS "CLAIM_NUMBER",
   NULL                                    AS "STATUS_CLAIM",
-  ta.claim_post_date                      AS "EOB_RECEIVED",
+  NULL                                    AS "EOB_RECEIVED",
 
   CASE
     WHEN ta.amount_positive IS NOT NULL THEN ta.amount_positive
