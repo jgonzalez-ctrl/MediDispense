@@ -3056,6 +3056,57 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // AI Translation routes
+  app.get("/api/translations/:language", async (req, res) => {
+    try {
+      const { language } = req.params;
+      
+      // Validate language code
+      const validLanguages = ['en', 'es', 'fr', 'pt', 'zh', 'ar'];
+      if (!validLanguages.includes(language)) {
+        return res.status(400).json({ message: "Invalid language code" });
+      }
+      
+      const translationsData = await storage.getTranslationsByLanguage(language);
+      res.json(translationsData);
+    } catch (error: any) {
+      console.error("Error fetching translations:", error);
+      res.status(500).json({ message: "Failed to fetch translations" });
+    }
+  });
+  
+  app.get("/api/translations", async (req, res) => {
+    try {
+      const allTranslations = await storage.getAllTranslations();
+      res.json(allTranslations);
+    } catch (error: any) {
+      console.error("Error fetching all translations:", error);
+      res.status(500).json({ message: "Failed to fetch translations" });
+    }
+  });
+  
+  app.patch("/api/translations/:id", requireAuth, async (req, res) => {
+    try {
+      const { id } = req.params;
+      const { value } = req.body;
+      
+      if (!value || typeof value !== 'string') {
+        return res.status(400).json({ message: "Valid value string is required" });
+      }
+      
+      const result = await storage.updateTranslation(id, value);
+      
+      if (!result.updated) {
+        return res.status(404).json({ message: "Translation not found" });
+      }
+      
+      res.json({ success: true, message: "Translation updated successfully" });
+    } catch (error: any) {
+      console.error("Error updating translation:", error);
+      res.status(500).json({ message: "Failed to update translation" });
+    }
+  });
+
   const httpServer = createServer(app);
 
   return httpServer;

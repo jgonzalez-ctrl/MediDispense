@@ -17,6 +17,7 @@ import {
   cashPay,
   cashPayClaims,
   cashPayHistory,
+  translations,
   ENTRY_METHOD,
   INJECTION_STATUS,
   NOTIFICATION_TYPE,
@@ -269,6 +270,11 @@ export interface IStorage {
   getCashPayClaimsByRecordId(recordId: string): Promise<CashPayClaim[]>;
   updateCashPayClaim(id: string, updates: Partial<InsertCashPayClaim>): Promise<CashPayClaim | undefined>;
   setSelectedClaim(recordId: string, claimId: string): Promise<void>;
+  
+  // AI Translation methods
+  getTranslationsByLanguage(language: string): Promise<Array<{ id: string; key: string; value: string; language: string }>>;
+  getAllTranslations(): Promise<Array<{ id: string; key: string; value: string; language: string }>>;
+  updateTranslation(id: string, value: string): Promise<{ success: boolean; updated: boolean }>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -3266,6 +3272,49 @@ export class DatabaseStorage implements IStorage {
         throw new Error(`Consistency violation: ${selectedCount[0].count} claims selected for record ${recordId}, expected exactly 1`);
       }
     });
+  }
+  
+  // AI Translation methods implementation
+  async getTranslationsByLanguage(language: string): Promise<Array<{ id: string; key: string; value: string; language: string }>> {
+    const langTranslations = await db
+      .select({
+        id: translations.id,
+        key: translations.key,
+        value: translations.value,
+        language: translations.language,
+      })
+      .from(translations)
+      .where(eq(translations.language, language as any))
+      .orderBy(asc(translations.key));
+    
+    return langTranslations;
+  }
+  
+  async getAllTranslations(): Promise<Array<{ id: string; key: string; value: string; language: string }>> {
+    const allTranslations = await db
+      .select({
+        id: translations.id,
+        key: translations.key,
+        value: translations.value,
+        language: translations.language,
+      })
+      .from(translations)
+      .orderBy(asc(translations.language), asc(translations.key));
+    
+    return allTranslations;
+  }
+  
+  async updateTranslation(id: string, value: string): Promise<{ success: boolean; updated: boolean }> {
+    const result = await db
+      .update(translations)
+      .set({ value, updatedAt: new Date() })
+      .where(eq(translations.id, id))
+      .returning();
+    
+    return {
+      success: true,
+      updated: result.length > 0,
+    };
   }
 }
 

@@ -6,6 +6,28 @@ import { translateToMultipleLanguages } from './ai-service';
 // Import existing translations
 import { translations as existingTranslations } from '../client/src/i18n/translations';
 
+// Flatten nested translation objects into dot-notation keys
+function flattenTranslations(
+  obj: any,
+  prefix = ''
+): Record<string, string> {
+  const result: Record<string, string> = {};
+  
+  for (const [key, value] of Object.entries(obj)) {
+    const fullKey = prefix ? `${prefix}.${key}` : key;
+    
+    if (typeof value === 'string') {
+      result[fullKey] = value;
+    } else if (typeof value === 'object' && value !== null) {
+      // Recursively flatten nested objects
+      const nested = flattenTranslations(value, fullKey);
+      Object.assign(result, nested);
+    }
+  }
+  
+  return result;
+}
+
 export async function seedTranslations(): Promise<void> {
   console.log('[Translation Seeder] Starting translation seed...');
   
@@ -16,9 +38,10 @@ export async function seedTranslations(): Promise<void> {
   for (const lang of languages) {
     const langTranslations = existingTranslations[lang];
     
-    for (const [key, value] of Object.entries(langTranslations)) {
-      if (typeof value !== 'string') continue;
-      
+    // Flatten the nested structure
+    const flattened = flattenTranslations(langTranslations);
+    
+    for (const [key, value] of Object.entries(flattened)) {
       try {
         // Check if translation exists
         const existing = await db.query.translations.findFirst({
