@@ -200,9 +200,21 @@ export function AppSidebar() {
                 </SidebarMenuItem>
               )}
               
-              {/* Visible to Front Desk, Manager, and Admin: Billing */}
+              {/* Visible to Front Desk, Manager, and Admin: Front Desk Tasks & Billing */}
               {user && (user.role === 'front_desk' || user.role === 'manager' || user.role === 'admin') && (
                 <>
+                  <SidebarMenuItem>
+                    <SidebarMenuButton 
+                      asChild 
+                      className={location === "/front-desk" ? "bg-sidebar-accent" : ""}
+                      data-testid="nav-front-desk"
+                    >
+                      <Link href="/front-desk">
+                        <CheckSquare className="h-4 w-4" />
+                        <span>Front Desk Tasks</span>
+                      </Link>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
                   <SidebarMenuItem>
                     <SidebarMenuButton 
                       asChild 

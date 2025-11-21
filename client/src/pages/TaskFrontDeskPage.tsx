@@ -57,7 +57,6 @@ function formatDateLocal(dateInput: string | Date | null | undefined): string {
 export default function TaskFrontDeskPage() {
   const t = useT();
   const { toast } = useToast();
-  const [selectedPaymentType, setSelectedPaymentType] = useState<string>("");
   const [paymentAmounts, setPaymentAmounts] = useState<Record<string, { type: string; amount: string }>>({});
 
   // Get this week's dates
@@ -122,6 +121,7 @@ export default function TaskFrontDeskPage() {
     return (
       <div className="flex items-center justify-center py-12">
         <Loader2 className="h-8 w-8 animate-spin" />
+        <span className="ml-2">{t("frontDesk.loading")}</span>
       </div>
     );
   }
@@ -133,21 +133,21 @@ export default function TaskFrontDeskPage() {
         <div>
           <h1 className="text-3xl font-bold flex items-center gap-2">
             <Calendar className="h-8 w-8" />
-            Front Desk Tasks
+            {t("frontDesk.title")}
           </h1>
           <p className="text-muted-foreground mt-1">
-            {format(weekStart, "MMM dd")} - {format(weekEnd, "MMM dd, yyyy")}
+            {t("frontDesk.weekOf")} {format(weekStart, "MMM dd")} - {format(weekEnd, "MMM dd, yyyy")}
           </p>
         </div>
         <Badge variant="outline" className="text-base py-2 px-3">
-          {weekTasks.length} Tasks
+          {weekTasks.length} {t("frontDesk.tasks")}
         </Badge>
       </div>
 
       {weekTasks.length === 0 ? (
         <Card>
           <CardContent className="pt-6 text-center text-muted-foreground">
-            No tasks scheduled for this week
+            {t("frontDesk.noTasksThisWeek")}
           </CardContent>
         </Card>
       ) : (
@@ -184,12 +184,12 @@ export default function TaskFrontDeskPage() {
                             {/* Patient Info */}
                             <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
                               <div>
-                                <span className="text-xs text-muted-foreground">ID</span>
+                                <span className="text-xs text-muted-foreground">{t("frontDesk.patientId")}</span>
                                 <p className="font-medium">{task.patientId}</p>
                               </div>
                               <div>
                                 <span className="text-xs text-muted-foreground">
-                                  Patient
+                                  {t("frontDesk.patient")}
                                 </span>
                                 <p className="font-medium">
                                   {task.firstName} {task.lastName}
@@ -197,13 +197,13 @@ export default function TaskFrontDeskPage() {
                               </div>
                               <div>
                                 <span className="text-xs text-muted-foreground">
-                                  Type
+                                  {t("frontDesk.type")}
                                 </span>
                                 <p className="font-medium">{task.appointmentType || "-"}</p>
                               </div>
                               <div>
                                 <span className="text-xs text-muted-foreground">
-                                  Insurance
+                                  {t("frontDesk.insurance")}
                                 </span>
                                 <p className="font-medium">{task.insurance || "-"}</p>
                               </div>
@@ -212,14 +212,14 @@ export default function TaskFrontDeskPage() {
                             {/* BLISS CARES Warning */}
                             {needsSignature && (
                               <div className="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded p-2 text-sm text-red-700 dark:text-red-400">
-                                ⚠️ Signature Renewal Required
+                                ⚠️ {t("frontDesk.signatureRequired")}
                               </div>
                             )}
 
                             {/* Payment Info */}
                             <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-3 border-t">
                               <div>
-                                <Label className="text-xs">Payment Type</Label>
+                                <Label className="text-xs">{t("frontDesk.paymentType")}</Label>
                                 <Select
                                   value={paymentAmounts[task.patientId]?.type || ""}
                                   onValueChange={(val) =>
@@ -227,20 +227,20 @@ export default function TaskFrontDeskPage() {
                                   }
                                 >
                                   <SelectTrigger>
-                                    <SelectValue placeholder="Select..." />
+                                    <SelectValue placeholder={t("frontDesk.selectPaymentType")} />
                                   </SelectTrigger>
                                   <SelectContent>
                                     {task.copay && task.copay > 0 && (
-                                      <SelectItem value="copay">Copay</SelectItem>
+                                      <SelectItem value="copay">{t("frontDesk.copay")}</SelectItem>
                                     )}
                                     {task.deductible && task.deductible > 0 && (
                                       <SelectItem value="deductible">
-                                        Deductible
+                                        {t("frontDesk.deductible")}
                                       </SelectItem>
                                     )}
                                     {task.coinsurance && task.coinsurance > 0 && (
                                       <SelectItem value="coinsurance">
-                                        Coinsurance
+                                        {t("frontDesk.coinsurance")}
                                       </SelectItem>
                                     )}
                                   </SelectContent>
@@ -248,7 +248,7 @@ export default function TaskFrontDeskPage() {
                               </div>
 
                               <div>
-                                <Label className="text-xs">Amount</Label>
+                                <Label className="text-xs">{t("frontDesk.amount")}</Label>
                                 <Input
                                   type="number"
                                   placeholder="0.00"
@@ -270,7 +270,7 @@ export default function TaskFrontDeskPage() {
                                   }
                                 >
                                   <DollarSign className="h-4 w-4 mr-2" />
-                                  Process
+                                  {t("frontDesk.process")}
                                 </Button>
                               </div>
                             </div>

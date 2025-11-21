@@ -222,6 +222,29 @@ export const translations = {
       },
     },
     
+    // Front Desk Tasks
+    frontDesk: {
+      title: "Front Desk Tasks",
+      weekOf: "Week of",
+      tasks: "Tasks",
+      noTasksThisWeek: "No tasks scheduled for this week",
+      provider: "Provider",
+      patientId: "Patient ID",
+      patient: "Patient",
+      type: "Type",
+      insurance: "Insurance",
+      paymentType: "Payment Type",
+      selectPaymentType: "Select...",
+      copay: "Copay",
+      deductible: "Deductible",
+      coinsurance: "Coinsurance",
+      amount: "Amount",
+      process: "Process",
+      signatureRequired: "Signature Renewal Required",
+      notes: "Notes",
+      loading: "Loading...",
+    },
+
     // Care Manager Dashboard
     careManager: {
       title: "Patient Care Management",
@@ -710,6 +733,29 @@ export const translations = {
       },
     },
     
+    // Front Desk Tasks
+    frontDesk: {
+      title: "Tareas de Recepción",
+      weekOf: "Semana del",
+      tasks: "Tareas",
+      noTasksThisWeek: "No hay tareas programadas para esta semana",
+      provider: "Proveedor",
+      patientId: "ID Paciente",
+      patient: "Paciente",
+      type: "Tipo",
+      insurance: "Seguro",
+      paymentType: "Tipo de Pago",
+      selectPaymentType: "Seleccionar...",
+      copay: "Copago",
+      deductible: "Deducible",
+      coinsurance: "Coaseguro",
+      amount: "Cantidad",
+      process: "Procesar",
+      signatureRequired: "Renovación de Firma Requerida",
+      notes: "Notas",
+      loading: "Cargando...",
+    },
+
     // Care Manager Dashboard
     careManager: {
       title: "Gestión de Cuidado de Pacientes",
