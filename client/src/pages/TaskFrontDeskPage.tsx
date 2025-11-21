@@ -15,7 +15,7 @@ import {
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { useToast } from "@/hooks/use-toast";
 import { Loader2, Calendar, Users, DollarSign, Filter, AlertTriangle } from "lucide-react";
-import { format, startOfWeek, endOfWeek, isWithinInterval, parseISO, isBefore, isToday, startOfDay } from "date-fns";
+import { format, startOfWeek, endOfWeek, isWithinInterval, parseISO, isBefore, isAfter, isToday, startOfDay } from "date-fns";
 import { useT } from "@/i18n/I18nContext";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 
@@ -224,16 +224,20 @@ export default function TaskFrontDeskPage() {
     });
   };
 
-  // Check if signature has expired or expires today
+  // Check if signature has expired, expires today, or will expire within next month
   const isSignatureExpired = (task: FrontDeskTask): boolean => {
     if (task.insurance !== "BLISS CARES PROGRAM" || !task.sigExpirationDate) {
       return false;
     }
     
     try {
-      const expirationDate = parseISO(task.sigExpirationDate.split('T')[0]);
+      const expirationDate = startOfDay(parseISO(task.sigExpirationDate.split('T')[0]));
       const today = startOfDay(new Date());
-      return isBefore(expirationDate, today) || isToday(expirationDate);
+      const oneMonthFromNow = startOfDay(new Date(today));
+      oneMonthFromNow.setMonth(oneMonthFromNow.getMonth() + 1);
+      
+      // Returns true if expired or will expire within next month (inclusive)
+      return !isAfter(expirationDate, oneMonthFromNow);
     } catch (error) {
       return false;
     }
@@ -341,21 +345,31 @@ export default function TaskFrontDeskPage() {
                             key={`${task.patientId}-${task.appointmentDate}`}
                             className="border rounded-lg p-4 space-y-3"
                           >
-                            {/* Signature Expiration Alert */}
-                            {needsSignatureRenewal && (
-                              <div className="flex items-center gap-2 p-3 bg-destructive/10 border border-destructive/30 rounded-md">
-                                <AlertTriangle className="h-5 w-5 text-destructive shrink-0" />
-                                <div className="flex-1">
-                                  <p className="text-sm text-destructive font-semibold">
-                                    {t("frontDesk.signatureExpired")}
-                                  </p>
-                                  {task.sigExpirationDate && (
-                                    <p className="text-xs text-destructive/80">
-                                      {t("frontDesk.expirationDate")}: {formatDateLocal(task.sigExpirationDate)}
+                            {/* BLISS CARES PROGRAM - Signature Status */}
+                            {task.insurance === "BLISS CARES PROGRAM" && (
+                              needsSignatureRenewal ? (
+                                <div className="flex items-center gap-2 p-3 bg-destructive/10 border border-destructive/30 rounded-md">
+                                  <AlertTriangle className="h-5 w-5 text-destructive shrink-0" />
+                                  <div className="flex-1">
+                                    <p className="text-sm text-destructive font-semibold">
+                                      {t("frontDesk.signatureExpired")}
                                     </p>
-                                  )}
+                                    {task.sigExpirationDate && (
+                                      <p className="text-xs text-destructive/80">
+                                        {t("frontDesk.expirationDate")}: {formatDateLocal(task.sigExpirationDate)}
+                                      </p>
+                                    )}
+                                  </div>
                                 </div>
-                              </div>
+                              ) : (
+                                <div className="flex items-center gap-2 p-3 bg-green-50 dark:bg-green-950 border border-green-300 dark:border-green-800 rounded-md">
+                                  <div className="flex-1">
+                                    <p className="text-sm text-green-800 dark:text-green-300 font-semibold">
+                                      {t("frontDesk.patientSigned")}
+                                    </p>
+                                  </div>
+                                </div>
+                              )
                             )}
 
                             {/* Patient Info */}
@@ -386,62 +400,64 @@ export default function TaskFrontDeskPage() {
                               </div>
                             </div>
 
-                            {/* Payment Info */}
-                            <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-3 border-t">
-                              <div>
-                                <Label className="text-xs">{t("frontDesk.paymentType")}</Label>
-                                <Select
-                                  value={paymentAmounts[task.patientId]?.type || ""}
-                                  onValueChange={(val) =>
-                                    handlePaymentTypeChange(task.patientId, val)
-                                  }
-                                >
-                                  <SelectTrigger>
-                                    <SelectValue placeholder={t("frontDesk.selectPaymentType")} />
-                                  </SelectTrigger>
-                                  <SelectContent>
-                                    <SelectItem value="copay">{t("frontDesk.copay")}</SelectItem>
-                                    <SelectItem value="deductible">{t("frontDesk.deductible")}</SelectItem>
-                                    <SelectItem value="coinsurance">{t("frontDesk.coinsurance")}</SelectItem>
-                                  </SelectContent>
-                                </Select>
-                              </div>
+                            {/* Payment Info - Only show for non-BLISS CARES patients */}
+                            {task.insurance !== "BLISS CARES PROGRAM" && (
+                              <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-3 border-t">
+                                <div>
+                                  <Label className="text-xs">{t("frontDesk.paymentType")}</Label>
+                                  <Select
+                                    value={paymentAmounts[task.patientId]?.type || ""}
+                                    onValueChange={(val) =>
+                                      handlePaymentTypeChange(task.patientId, val)
+                                    }
+                                  >
+                                    <SelectTrigger>
+                                      <SelectValue placeholder={t("frontDesk.selectPaymentType")} />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                      <SelectItem value="copay">{t("frontDesk.copay")}</SelectItem>
+                                      <SelectItem value="deductible">{t("frontDesk.deductible")}</SelectItem>
+                                      <SelectItem value="coinsurance">{t("frontDesk.coinsurance")}</SelectItem>
+                                    </SelectContent>
+                                  </Select>
+                                </div>
 
-                              <div>
-                                <Label className="text-xs">{t("frontDesk.amount")}</Label>
-                                <Input
-                                  type="number"
-                                  placeholder="0.00"
-                                  step="0.01"
-                                  value={paymentAmounts[task.patientId]?.amount || ""}
-                                  onChange={(e) =>
-                                    handlePaymentAmountChange(task.patientId, e.target.value)
-                                  }
-                                />
-                              </div>
+                                <div>
+                                  <Label className="text-xs">{t("frontDesk.amount")}</Label>
+                                  <Input
+                                    type="number"
+                                    placeholder="0.00"
+                                    step="0.01"
+                                    value={paymentAmounts[task.patientId]?.amount || ""}
+                                    onChange={(e) =>
+                                      handlePaymentAmountChange(task.patientId, e.target.value)
+                                    }
+                                  />
+                                </div>
 
-                              <div className="flex items-end">
-                                <Button
-                                  className="w-full"
-                                  size="sm"
-                                  disabled={
-                                    !paymentAmounts[task.patientId]?.type ||
-                                    !paymentAmounts[task.patientId]?.amount ||
-                                    processPaymentMutation.isPending
-                                  }
-                                  onClick={() => handleProcessPayment(task)}
-                                  data-testid={`button-process-payment-${task.patientId}`}
-                                >
-                                  {processPaymentMutation.isPending && (
-                                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                                  )}
-                                  {!processPaymentMutation.isPending && (
-                                    <DollarSign className="h-4 w-4 mr-2" />
-                                  )}
-                                  {t("frontDesk.process")}
-                                </Button>
+                                <div className="flex items-end">
+                                  <Button
+                                    className="w-full"
+                                    size="sm"
+                                    disabled={
+                                      !paymentAmounts[task.patientId]?.type ||
+                                      !paymentAmounts[task.patientId]?.amount ||
+                                      processPaymentMutation.isPending
+                                    }
+                                    onClick={() => handleProcessPayment(task)}
+                                    data-testid={`button-process-payment-${task.patientId}`}
+                                  >
+                                    {processPaymentMutation.isPending && (
+                                      <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                                    )}
+                                    {!processPaymentMutation.isPending && (
+                                      <DollarSign className="h-4 w-4 mr-2" />
+                                    )}
+                                    {t("frontDesk.process")}
+                                  </Button>
+                                </div>
                               </div>
-                            </div>
+                            )}
 
                             {/* Notes */}
                             {task.notes && (

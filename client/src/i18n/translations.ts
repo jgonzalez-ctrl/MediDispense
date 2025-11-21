@@ -274,6 +274,7 @@ export const translations = {
       selectPaymentTypeAndAmount: "Please select payment type and amount",
       signatureExpired: "Signature Renewal Required - Patient must re-sign consent",
       expirationDate: "Expiration Date",
+      patientSigned: "Patient Signed",
     },
 
     // Care Manager Dashboard
@@ -816,6 +817,7 @@ export const translations = {
       selectPaymentTypeAndAmount: "Por favor seleccione tipo de pago y cantidad",
       signatureExpired: "Renovación de Firma Requerida - Paciente debe volver a firmar consentimiento",
       expirationDate: "Fecha de Expiración",
+      patientSigned: "Paciente Firmado",
     },
 
     // Care Manager Dashboard
