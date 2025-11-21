@@ -1351,9 +1351,25 @@ export class SnowflakeClient {
     }
   }
 
+  // Helper function to normalize date strings for JavaScript parsing
+  private normalizeDateString(dateValue: any): string {
+    if (!dateValue) return '';
+    
+    const dateStr = String(dateValue);
+    // If it's already ISO format with time, return as-is
+    if (dateStr.includes('T')) return dateStr;
+    
+    // If it's a date-only string (YYYY-MM-DD), add noon time to prevent timezone offset
+    if (dateStr.match(/^\d{4}-\d{2}-\d{2}$/)) {
+      return dateStr + 'T12:00:00';
+    }
+    
+    return dateStr;
+  }
+
   // Fetch billing cash-pay patient data
   async fetchBillingCashPayData(): Promise<Array<{
-    appointmentDate: Date;
+    appointmentDate: string;
     patientId: string;
     firstName: string;
     lastName: string;
@@ -1378,7 +1394,7 @@ export class SnowflakeClient {
       console.log(`Fetched ${rows.length} billing records from Snowflake`);
       
       return rows.map((row: any) => ({
-        appointmentDate: new Date(row.DATE),
+        appointmentDate: this.normalizeDateString(row.DATE),
         patientId: String(row.PATIENT_ID || ''),
         firstName: String(row.FIRST_NAME || ''),
         lastName: String(row.LAST_NAME || ''),
