@@ -2963,7 +2963,42 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/front-desk/tasks", requireAuth, async (req, res) => {
     try {
       const tasks = await snowflakeClient.getFrontDeskTasks();
-      res.json(tasks);
+      
+      // Enrich tasks with payment data from cash_pay table
+      const enrichedTasks = await Promise.all(tasks.map(async (task: any) => {
+        try {
+          // Normalize appointment date to match format in cash_pay table
+          const appointmentDate = typeof task.appointmentDate === 'string' 
+            ? task.appointmentDate.split('T')[0] 
+            : new Date(task.appointmentDate).toISOString().split('T')[0];
+          
+          // Find matching cash pay record for this patient/appointment
+          const cashPayRecords = await storage.getCashPayByPatient(task.patientId);
+          const matchingRecord = cashPayRecords.find((record: any) => {
+            const recordDate = record.appointmentDate instanceof Date 
+              ? record.appointmentDate.toISOString().split('T')[0]
+              : record.appointmentDate.split('T')[0];
+            return recordDate === appointmentDate;
+          });
+          
+          // If we have a matching cash pay record, merge its payment data
+          if (matchingRecord) {
+            return {
+              ...task,
+              copay: matchingRecord.copay,
+              deductible: matchingRecord.deductible,
+              coinsurance: matchingRecord.coinsurance,
+            };
+          }
+          
+          return task;
+        } catch (error) {
+          console.error(`Error enriching task for patient ${task.patientId}:`, error);
+          return task; // Return original task if enrichment fails
+        }
+      }));
+      
+      res.json(enrichedTasks);
     } catch (error) {
       console.error("Error fetching front desk tasks:", error);
       res.status(500).json({ 
