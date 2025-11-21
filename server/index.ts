@@ -6,6 +6,7 @@ import { setupVite, serveStatic, log } from "./vite";
 import { seedDefaultUsers } from "./seed";
 import { injectionNotificationService } from "./injection-notification-service";
 import { careManagerSyncService } from "./care-manager-sync-service";
+import { externalOrdersSyncService } from "./external-orders-sync-service";
 import { startErrorMonitoring } from "./ai-monitoring";
 import { seedTranslations } from "./translation-seeder";
 
@@ -123,6 +124,7 @@ app.use((req, res, next) => {
       // Start background services
       injectionNotificationService.start(60 * 60 * 1000);
       careManagerSyncService.start(60 * 60 * 1000);
+      externalOrdersSyncService.start(60 * 60 * 1000);
       
       // Start AI error monitoring (if enabled and tables exist)
       try {
