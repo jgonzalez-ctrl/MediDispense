@@ -216,7 +216,51 @@ export default function TaskFrontDeskPage() {
     },
   });
 
-  const handleCompleteTask = (task: FrontDeskTask) => {
+  const handleCompleteTask = async (task: FrontDeskTask) => {
+    const taskKey = `${task.patientId}-${task.appointmentDate}`;
+    const payment = paymentUpdates[taskKey];
+    const currentPaymentType = getCurrentPaymentType(task);
+    const currentPaymentAmount = getCurrentPaymentAmount(task);
+    
+    // Check if there's a payment update pending for non-BLISS CARES patients
+    if (task.insurance !== "BLISS CARES PROGRAM" && payment && (payment.type || payment.amount)) {
+      const typeToUse = payment.type || currentPaymentType;
+      const amountToUse = payment.amount || (currentPaymentAmount >= 0 ? currentPaymentAmount.toString() : "");
+      
+      // If both type and amount are present, update payment first
+      if (typeToUse && amountToUse) {
+        const normalizedDate = typeof task.appointmentDate === 'string' 
+          ? task.appointmentDate.split('T')[0] 
+          : new Date(task.appointmentDate).toISOString().split('T')[0];
+        
+        try {
+          // Use the mutation to ensure cache invalidation and proper error handling
+          await updatePaymentTypeMutation.mutateAsync({
+            orderId: task.orderId,
+            patientId: task.patientId,
+            appointmentDate: normalizedDate,
+            paymentType: typeToUse,
+            amount: amountToUse,
+            taskKey: taskKey,
+          });
+          
+          // Note: success toast already shown by mutation's onSuccess callback
+        } catch (error: any) {
+          // If payment update fails, show error and don't complete task
+          const errorMessage = error?.response?.data?.error || error?.message || "Failed to update payment type";
+          const isNotFound = error?.response?.status === 404;
+          
+          toast({
+            title: isNotFound ? "Billing Record Not Found" : "Payment Update Failed",
+            description: errorMessage + ". Please update payment separately.",
+            variant: "destructive",
+          });
+          return; // Don't complete task if payment update fails
+        }
+      }
+    }
+    
+    // Complete the task
     completeTaskMutation.mutate(task);
   };
 
