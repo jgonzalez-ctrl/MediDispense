@@ -282,6 +282,13 @@ export const translations = {
       markAsCompleted: "Mark as Completed",
       taskCompleted: "Task Completed",
       taskMarkedAsCompleted: "Task has been marked as completed successfully",
+      date: "Date",
+      signExpiration: "Sign Expiration",
+      balance: "Balance",
+      noShow: "No Show",
+      completeTask: "Complete Task",
+      insuranceVerifiedLabel: "Insurance Verified",
+      signatureExpiredNote: "Signature Expired",
     },
 
     // Completed Tasks
@@ -847,6 +854,13 @@ export const translations = {
       markAsCompleted: "Marcar como Completado",
       taskCompleted: "Tarea Completada",
       taskMarkedAsCompleted: "La tarea ha sido marcada como completada exitosamente",
+      date: "Fecha",
+      signExpiration: "Exp. Firma",
+      balance: "Balance",
+      noShow: "No Show",
+      completeTask: "Completar Tarea",
+      insuranceVerifiedLabel: "Seguro Verificado",
+      signatureExpiredNote: "Firma Expirada",
     },
 
     // Completed Tasks
