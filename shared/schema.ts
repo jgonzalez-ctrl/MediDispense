@@ -91,6 +91,9 @@ export const orders = pgTable("orders", {
   diagnosisB20: boolean("diagnosis_b20").default(false), // HIV with symptomatic disease (ICD-10: B20)
   diagnosisB20UpdatedAt: timestamp("diagnosis_b20_updated_at"),
   snowflakePatientId: text("snowflake_patient_id"), // Nullable link to snowflake_patients for enriched patient data
+  insuranceVerified: boolean("insurance_verified").default(false), // For BLISS CARES PROGRAM insurance verification
+  insuranceVerifiedBy: varchar("insurance_verified_by").references(() => users.id),
+  insuranceVerifiedAt: timestamp("insurance_verified_at"),
 });
 
 // Entry method enum for scan logs
