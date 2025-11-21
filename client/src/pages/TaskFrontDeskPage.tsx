@@ -15,7 +15,7 @@ import {
 } from "@/components/ui/select";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { useToast } from "@/hooks/use-toast";
-import { Loader2, Calendar, Users, DollarSign, Filter, AlertTriangle } from "lucide-react";
+import { Loader2, Calendar, Users, DollarSign, Filter, AlertTriangle, CheckCircle } from "lucide-react";
 import { format, startOfWeek, endOfWeek, isWithinInterval, parseISO, isBefore, isAfter, isToday, startOfDay } from "date-fns";
 import { useT } from "@/i18n/I18nContext";
 import { queryClient, apiRequest } from "@/lib/queryClient";
