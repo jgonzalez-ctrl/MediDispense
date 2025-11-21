@@ -291,6 +291,7 @@ export const translations = {
       completeTask: "Complete Task",
       insuranceVerifiedLabel: "Insurance Verified",
       signatureExpiredNote: "Signature Expired",
+      patientNeedSignatures: "Patient need signatures",
     },
 
     // Completed Tasks
@@ -865,6 +866,7 @@ export const translations = {
       completeTask: "Completar Tarea",
       insuranceVerifiedLabel: "Seguro Verificado",
       signatureExpiredNote: "Firma Expirada",
+      patientNeedSignatures: "Paciente necesita firmar",
     },
 
     // Completed Tasks

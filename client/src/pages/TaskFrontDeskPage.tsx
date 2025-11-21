@@ -328,6 +328,38 @@ export default function TaskFrontDeskPage() {
     });
   };
 
+  const needsSignature = (task: FrontDeskTask): boolean => {
+    // Patient needs signature if:
+    // 1. No expiration date exists, OR
+    // 2. Expiration date has passed
+    if (!task.sigExpirationDate) {
+      return true;
+    }
+    
+    try {
+      let expirationDate: Date;
+      
+      // Handle both string and Date types
+      if (task.sigExpirationDate instanceof Date) {
+        expirationDate = startOfDay(task.sigExpirationDate);
+      } else if (typeof task.sigExpirationDate === 'string') {
+        // Handle both 'T' and space-delimited timestamps (e.g., "2025-12-01T00:00:00" and "2025-12-01 00:00:00")
+        const datePart = task.sigExpirationDate.split('T')[0].split(' ')[0];
+        expirationDate = startOfDay(parseISO(datePart));
+      } else {
+        return true; // Unknown type, assume signature needed
+      }
+      
+      const today = startOfDay(new Date());
+      
+      // Check if expiration date is in the past (has passed)
+      // Returns true if expiration is before or equal to today
+      return !isAfter(expirationDate, today);
+    } catch (error) {
+      return true; // If date parsing fails, assume signature is needed
+    }
+  };
+
   const isSignatureExpired = (task: FrontDeskTask): boolean => {
     if (task.insurance !== "BLISS CARES PROGRAM" || !task.sigExpirationDate) {
       return false;
@@ -474,6 +506,7 @@ export default function TaskFrontDeskPage() {
                   <TableBody>
                     {filteredTasks.map((task) => {
                       const needsSignatureRenewal = isSignatureExpired(task);
+                      const patientNeedsSignature = needsSignature(task);
                       const taskKey = `${task.patientId}-${task.appointmentDate}`;
                       const currentPaymentType = getCurrentPaymentType(task);
                       const currentPaymentAmount = getCurrentPaymentAmount(task);
@@ -490,6 +523,12 @@ export default function TaskFrontDeskPage() {
                               <div className="text-xs text-muted-foreground">
                                 {task.firstName} {task.lastName}
                               </div>
+                              {patientNeedsSignature && (
+                                <Badge variant="destructive" className="mt-1 text-xs">
+                                  <AlertTriangle className="h-3 w-3 mr-1" />
+                                  {t("frontDesk.patientNeedSignatures")}
+                                </Badge>
+                              )}
                             </div>
                           </TableCell>
                           
