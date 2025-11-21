@@ -211,13 +211,18 @@ export default function TaskFrontDeskPage() {
 
   const updateInsuranceVerificationMutation = useMutation({
     mutationFn: async (data: { orderId: string; verified: boolean; task: FrontDeskTask }) => {
+      // Normalize appointmentDate to YYYY-MM-DD format for backend validation
+      const normalizedDate = typeof data.task.appointmentDate === 'string' 
+        ? data.task.appointmentDate.split('T')[0] 
+        : new Date(data.task.appointmentDate).toISOString().split('T')[0];
+
       return await apiRequest("PATCH", `/api/front-desk/verify-insurance/${data.orderId}`, {
         verified: data.verified,
         taskData: {
           patientId: data.task.patientId,
           firstName: data.task.firstName,
           lastName: data.task.lastName,
-          appointmentDate: data.task.appointmentDate,
+          appointmentDate: normalizedDate,
           insurance: data.task.insurance,
         },
       });
