@@ -125,7 +125,11 @@ app.use((req, res, next) => {
       careManagerSyncService.start(60 * 60 * 1000);
       
       // Start AI error monitoring (if enabled and tables exist)
-      await startErrorMonitoring();
+      try {
+        await startErrorMonitoring();
+      } catch (err) {
+        console.error('Failed to start AI error monitoring:', err);
+      }
     });
   });
 })();
