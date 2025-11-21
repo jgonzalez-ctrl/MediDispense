@@ -171,22 +171,35 @@ export default function TaskFrontDeskPage() {
       paymentType: string;
       amount: string;
       taskKey: string;
+      patientFirstName?: string;
+      patientLastName?: string;
+      insurance?: string | null;
+      appointmentType?: string | null;
+      provider?: string | null;
     }) => {
       return await apiRequest("PATCH", `/api/front-desk/update-payment-type/${data.orderId}`, {
         patientId: data.patientId,
         appointmentDate: data.appointmentDate,
         paymentType: data.paymentType,
         amount: data.amount,
+        patientFirstName: data.patientFirstName,
+        patientLastName: data.patientLastName,
+        insurance: data.insurance,
+        appointmentType: data.appointmentType,
+        provider: data.provider,
       });
     },
-    onSuccess: (response, variables) => {
+    onSuccess: (response: any, variables) => {
       // Invalidate both billing and front desk tasks to refresh data
       queryClient.invalidateQueries({ queryKey: ["/api/billing/cash-pay"] });
       queryClient.invalidateQueries({ queryKey: ["/api/front-desk/tasks"] });
       
+      // Show different message based on whether record was created or updated
+      const message = response?.message || "Payment type updated successfully";
+      
       toast({
-        title: "Payment Type Updated",
-        description: "Payment type has been updated in billing module successfully",
+        title: message.includes("created") ? "Payment Created" : "Payment Updated",
+        description: message,
       });
       
       // Clear only the edited task's payment update state, keeping others intact
@@ -199,17 +212,13 @@ export default function TaskFrontDeskPage() {
     onError: (error: any) => {
       // Extract server error message if available
       const errorMessage = error?.response?.data?.error || error?.message || "Failed to update payment type";
-      const isNotFound = error?.response?.status === 404;
       
-      // For 404 errors, don't invalidate queries or clear state - keep user's edits
-      if (!isNotFound) {
-        // Only invalidate on non-404 errors
-        queryClient.invalidateQueries({ queryKey: ["/api/billing/cash-pay"] });
-        queryClient.invalidateQueries({ queryKey: ["/api/front-desk/tasks"] });
-      }
+      // Invalidate queries on error to refresh state
+      queryClient.invalidateQueries({ queryKey: ["/api/billing/cash-pay"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/front-desk/tasks"] });
       
       toast({
-        title: isNotFound ? "Billing Record Not Found" : (t("frontDesk.error") || "Error"),
+        title: t("frontDesk.error") || "Error",
         description: errorMessage,
         variant: "destructive",
       });
@@ -242,6 +251,11 @@ export default function TaskFrontDeskPage() {
             paymentType: typeToUse,
             amount: amountToUse,
             taskKey: taskKey,
+            patientFirstName: task.firstName,
+            patientLastName: task.lastName,
+            insurance: task.insurance,
+            appointmentType: task.appointmentType,
+            provider: task.provider,
           });
           
           // Note: success toast already shown by mutation's onSuccess callback

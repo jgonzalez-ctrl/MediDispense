@@ -3185,7 +3185,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Front Desk: Update payment type for existing task
+  // Front Desk: Update payment type for existing task (or create if not exists)
   const updatePaymentTypeSchema = z.object({
     paymentType: z.enum(['copay', 'deductible', 'coinsurance']),
     amount: z.string().refine(val => {
@@ -3194,6 +3194,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }, { message: "Amount must be a valid number (0 or greater)" }),
     patientId: z.string().min(1),
     appointmentDate: z.string().regex(/^\d{4}-\d{2}-\d{2}/),
+    // Optional fields for creating new record if it doesn't exist
+    patientFirstName: z.string().optional(),
+    patientLastName: z.string().optional(),
+    insurance: z.string().nullable().optional(),
+    appointmentType: z.string().nullable().optional(),
+    provider: z.string().nullable().optional(),
   });
 
   app.patch("/api/front-desk/update-payment-type/:orderId", requireAuth, async (req, res) => {
@@ -3263,12 +3269,54 @@ export async function registerRoutes(app: Express): Promise<Server> {
           }
         });
       } else {
-        // No existing record - user needs to create a billing record first
-        res.status(404).json({ 
-          error: "No billing record found for this patient/appointment. Please process a payment first using the billing module.",
-          details: {
-            patientId: data.patientId,
-            appointmentDate: data.appointmentDate
+        // No existing record - create a new one
+        const cashPayData: any = {
+          patientId: data.patientId,
+          patientFirstName: data.patientFirstName || '',
+          patientLastName: data.patientLastName || '',
+          appointmentDate: normalizedAppointmentDate,
+          appointmentType: data.appointmentType || null,
+          provider: data.provider || null,
+          insurance: data.insurance || null,
+          monthYear,
+          allowance: '150.00',
+          balance: '-150.00',
+          visitCount: 1,
+          status: 'pending',
+          needsRefund: false,
+          needsCollection: false,
+          missingClaim: true,
+        };
+
+        // Set the payment type
+        if (data.paymentType === 'copay') {
+          cashPayData.copay = amountNumber.toFixed(2);
+        } else if (data.paymentType === 'deductible') {
+          cashPayData.deductible = amountNumber.toFixed(2);
+        } else if (data.paymentType === 'coinsurance') {
+          cashPayData.coinsurance = amountNumber.toFixed(2);
+        }
+
+        const newRecord = await storage.createCashPayRecord(cashPayData);
+
+        // Create audit log
+        await createAuditLog(
+          req,
+          "CREATE_PAYMENT_FROM_INLINE_EDIT",
+          "cash_pay",
+          newRecord.id,
+          { paymentType: data.paymentType, amount: data.amount }
+        );
+
+        // Return created record values
+        res.json({ 
+          success: true, 
+          recordId: newRecord.id,
+          message: "Payment record created successfully",
+          updatedPayment: {
+            copay: newRecord.copay || null,
+            deductible: newRecord.deductible || null,
+            coinsurance: newRecord.coinsurance || null,
           }
         });
       }
