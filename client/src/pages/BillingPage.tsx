@@ -189,16 +189,24 @@ function BillingDetailModal({ record, isOpen, onClose }: BillingDetailModalProps
   });
 
   const handleProcessPayment = () => {
-    if (!totalDebt || totalDebt <= 0) {
+    // Calculate balance: what patient owes after applying allowance
+    const totalDebt = parseFloat(copay || "0") + 
+                      parseFloat(deductible || "0") + 
+                      parseFloat(coinsurance || "0");
+    const allowance = parseFloat(record?.allowance || "0");
+    const balance = Math.max(0, totalDebt - allowance);
+    
+    if (balance <= 0) {
       toast({
         title: t("common.error"),
-        description: "No amount to collect",
+        description: "No amount to collect - allowance covers the total debt",
         variant: "destructive",
       });
       return;
     }
+    
     paymentMutation.mutate({ 
-      amount: totalDebt.toFixed(2), 
+      amount: balance.toFixed(2), 
       paymentType: 'cash' 
     });
   };
@@ -250,7 +258,10 @@ function BillingDetailModal({ record, isOpen, onClose }: BillingDetailModalProps
     parseFloat(deductible || "0") +
     parseFloat(coinsurance || "0");
   const allowance = parseFloat(record.allowance || "0");
-  const balance = allowance - totalDebt;
+  // Balance = MAX(0, Total Debt - Allowance)
+  // If allowance covers all debt, balance = 0
+  // If debt > allowance, balance = what patient owes
+  const balance = Math.max(0, totalDebt - allowance);
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
@@ -482,7 +493,7 @@ function BillingDetailModal({ record, isOpen, onClose }: BillingDetailModalProps
                 </div>
                 <div className="flex justify-between text-base font-bold border-t pt-2">
                   <span>{t("billing.modal.balance")}</span>
-                  <span className={balance > 0 ? "text-green-600" : "text-red-600"}>
+                  <span className={balance > 0 ? "text-red-600 dark:text-red-400" : "text-green-600 dark:text-green-400"}>
                     ${balance.toFixed(2)}
                   </span>
                 </div>
@@ -592,8 +603,8 @@ function BillingDetailModal({ record, isOpen, onClose }: BillingDetailModalProps
 
         <DialogFooter className="flex-col sm:flex-row gap-2">
           <div className="flex gap-2 w-full sm:w-auto">
-            {/* Show Collect button when there's a negative balance (money owed to clinic) */}
-            {balance < 0 && !record.cloverChargeId && (
+            {/* Show Collect button when patient owes money (positive balance) */}
+            {balance > 0 && !record.cloverChargeId && (
               <Button
                 variant="default"
                 onClick={handleProcessPayment}
@@ -606,7 +617,7 @@ function BillingDetailModal({ record, isOpen, onClose }: BillingDetailModalProps
                 ) : (
                   <CreditCard className="w-4 h-4 mr-2" />
                 )}
-                Collect ${Math.abs(balance).toFixed(2)}
+                Collect ${balance.toFixed(2)}
               </Button>
             )}
             {/* Show Refund button when payment has been processed via Clover */}
@@ -1036,14 +1047,14 @@ export default function BillingPage() {
                           ${parseFloat(record.allowance || "0").toFixed(2)}
                         </td>
                         <td className="px-2 py-1.5 text-right border-r border-border font-semibold">
-                          <span className={balance < 0 ? "text-red-600 dark:text-red-400" : "text-green-600 dark:text-green-400"}>
+                          <span className={balance > 0 ? "text-red-600 dark:text-red-400" : "text-green-600 dark:text-green-400"}>
                             ${balance.toFixed(2)}
                           </span>
                         </td>
                         <td className="px-2 py-1.5 text-right border-r border-border">
-                          {balance < 0 ? (
+                          {balance > 0 ? (
                             <span className="font-semibold text-red-600 dark:text-red-400">
-                              ${Math.abs(balance).toFixed(2)}
+                              ${balance.toFixed(2)}
                             </span>
                           ) : (
                             <span className="text-muted-foreground">-</span>
