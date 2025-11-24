@@ -1467,9 +1467,9 @@ WITH appt AS (
     WHERE a.SCHEDULINGPROVIDER IN (
         'efoster24','wnunez1','~LAB','Luz_Acosta','ORTIZ_R','~NURSE_VISITS','Jean_Torres_Davila'
       )
-      -- SOLO SEMANA ACTUAL (domingo a sábado)
-      AND a.APPOINTMENTDATE >= DATE_TRUNC('week', CURRENT_DATE)
-      AND a.APPOINTMENTDATE < DATE_TRUNC('week', CURRENT_DATE) + INTERVAL '7 days'
+      -- Últimos 30 días + próximos 7 días
+      AND a.APPOINTMENTDATE >= DATEADD(day, -30, CURRENT_DATE)
+      AND a.APPOINTMENTDATE < DATEADD(day, 7, CURRENT_DATE)
       AND a.PATIENTID IS NOT NULL
   )
   WHERE rn = 1
