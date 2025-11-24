@@ -485,6 +485,35 @@ export default function Settings() {
     setNewPassword("");
     setPasswordDialogOpen(true);
   };
+  
+  const openModulesDialog = (user: Omit<User, 'password'>) => {
+    setSelectedUser(user as User);
+    setModulesDialogOpen(true);
+    
+    // Wait for the query to load user modules, then set selectedModules
+    setTimeout(() => {
+      const currentModuleIds = userModules.map(m => m.id);
+      setSelectedModules(currentModuleIds);
+    }, 100);
+  };
+  
+  const handleToggleModule = (moduleId: string) => {
+    setSelectedModules(prev => {
+      if (prev.includes(moduleId)) {
+        return prev.filter(id => id !== moduleId);
+      } else {
+        return [...prev, moduleId];
+      }
+    });
+  };
+  
+  const handleSaveModules = () => {
+    if (!selectedUser) return;
+    assignModulesMutation.mutate({
+      userId: selectedUser.id,
+      moduleIds: selectedModules,
+    });
+  };
 
   const getRoleBadgeVariant = (role: string) => {
     switch (role) {
@@ -615,6 +644,14 @@ export default function Settings() {
                           data-testid={`button-password-${user.id}`}
                         >
                           <Key className="h-4 w-4" />
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => openModulesDialog(user)}
+                          data-testid={`button-modules-${user.id}`}
+                        >
+                          <LayoutGrid className="h-4 w-4" />
                         </Button>
                       </TableCell>
                     </TableRow>
@@ -970,6 +1007,85 @@ export default function Settings() {
               </Button>
             </DialogFooter>
           </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Manage Modules Dialog */}
+      <Dialog open={modulesDialogOpen} onOpenChange={setModulesDialogOpen}>
+        <DialogContent data-testid="dialog-manage-modules">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <LayoutGrid className="h-5 w-5" />
+              Manage Modules
+            </DialogTitle>
+            <DialogDescription>
+              Select which modules {selectedUser?.username} can access
+            </DialogDescription>
+          </DialogHeader>
+          
+          <div className="space-y-4 py-4">
+            {allModules.length === 0 ? (
+              <div className="text-center text-muted-foreground py-4">
+                No modules available
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {allModules.map((module) => (
+                  <div 
+                    key={module.id} 
+                    className="flex items-center space-x-3 p-3 border rounded-lg hover-elevate"
+                    data-testid={`module-item-${module.id}`}
+                  >
+                    <Checkbox
+                      id={`module-${module.id}`}
+                      checked={selectedModules.includes(module.id)}
+                      onCheckedChange={() => handleToggleModule(module.id)}
+                      data-testid={`checkbox-module-${module.id}`}
+                    />
+                    <Label 
+                      htmlFor={`module-${module.id}`}
+                      className="flex-1 cursor-pointer"
+                    >
+                      <div className="font-medium">{module.name}</div>
+                      {module.description && (
+                        <div className="text-sm text-muted-foreground">
+                          {module.description}
+                        </div>
+                      )}
+                    </Label>
+                  </div>
+                ))}
+              </div>
+            )}
+            
+            <div className="pt-4 border-t">
+              <p className="text-sm text-muted-foreground">
+                Selected: <span className="font-medium">{selectedModules.length}</span> of {allModules.length} modules
+              </p>
+            </div>
+          </div>
+          
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => {
+                setModulesDialogOpen(false);
+                setSelectedUser(null);
+                setSelectedModules([]);
+              }}
+              data-testid="button-cancel-modules"
+            >
+              Cancel
+            </Button>
+            <Button
+              onClick={handleSaveModules}
+              disabled={assignModulesMutation.isPending}
+              data-testid="button-save-modules"
+            >
+              {assignModulesMutation.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+              Save Modules
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
 
