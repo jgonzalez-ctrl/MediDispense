@@ -7,6 +7,7 @@ import { seedDefaultUsers } from "./seed";
 import { injectionNotificationService } from "./injection-notification-service";
 import { careManagerSyncService } from "./care-manager-sync-service";
 import { externalOrdersSyncService } from "./external-orders-sync-service";
+import { frontDeskSyncService } from "./front-desk-sync-service";
 import { startErrorMonitoring } from "./ai-monitoring";
 import { seedTranslations } from "./translation-seeder";
 
@@ -125,6 +126,7 @@ app.use((req, res, next) => {
       injectionNotificationService.start(60 * 60 * 1000);
       careManagerSyncService.start(60 * 60 * 1000);
       externalOrdersSyncService.start(60 * 60 * 1000);
+      frontDeskSyncService.start(10 * 60 * 1000); // Every 10 minutes
       
       // Start AI error monitoring (if enabled and tables exist)
       try {

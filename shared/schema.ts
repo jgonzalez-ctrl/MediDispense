@@ -101,6 +101,61 @@ export const orders = pgTable("orders", {
   taskProvider: text("task_provider"), // Provider for the completed task (from Snowflake)
 });
 
+// Front Desk Tasks - Stored locally from Snowflake sync
+export const frontDeskTasks = pgTable("front_desk_tasks", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  
+  // Snowflake data
+  appointmentDate: timestamp("appointment_date").notNull(),
+  appointmentCheckInDateTime: timestamp("appointment_check_in_datetime"),
+  patientId: text("patient_id").notNull(),
+  firstName: text("first_name"),
+  lastName: text("last_name"),
+  appointmentType: text("appointment_type"),
+  provider: text("provider"),
+  insurance: text("insurance"),
+  
+  // Signature dates
+  sigEffectiveDate: timestamp("sig_effective_date"),
+  sigExpirationDate: timestamp("sig_expiration_date"),
+  
+  // Financial data
+  copay: decimal("copay", { precision: 10, scale: 2 }),
+  deductible: decimal("deductible", { precision: 10, scale: 2 }),
+  coinsurance: decimal("coinsurance", { precision: 10, scale: 2 }),
+  allowance: decimal("allowance", { precision: 10, scale: 2 }),
+  balance: decimal("balance", { precision: 10, scale: 2 }),
+  
+  // Additional info
+  initials: text("initials"),
+  notes: text("notes"),
+  status: text("status"),
+  
+  // Claim information
+  claimNumber: text("claim_number"),
+  statusClaim: text("status_claim"),
+  amount: decimal("amount", { precision: 10, scale: 2 }),
+  transactionType: text("transaction_type"),
+  typeDuplicated: text("type_duplicated"),
+  amountDuplicated: decimal("amount_duplicated", { precision: 10, scale: 2 }),
+  
+  // Task completion
+  taskCompleted: boolean("task_completed").default(false).notNull(),
+  taskCompletedBy: varchar("task_completed_by").references(() => users.id),
+  taskCompletedAt: timestamp("task_completed_at"),
+  taskCompletedNotes: text("task_completed_notes"),
+  
+  // Insurance verification (for BLISS CARES)
+  insuranceVerified: boolean("insurance_verified").default(false),
+  insuranceVerifiedBy: varchar("insurance_verified_by").references(() => users.id),
+  insuranceVerifiedAt: timestamp("insurance_verified_at"),
+  
+  // Sync tracking
+  snowflakeSyncedAt: timestamp("snowflake_synced_at").notNull().defaultNow(),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
 // Entry method enum for scan logs
 export const ENTRY_METHOD = {
   SCAN: 'scan',
@@ -185,6 +240,13 @@ export const insertUserSchema = createInsertSchema(users).omit({
 export const insertOrderSchema = createInsertSchema(orders).omit({
   id: true,
   orderDate: true,
+});
+
+export const insertFrontDeskTaskSchema = createInsertSchema(frontDeskTasks).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+  snowflakeSyncedAt: true,
 });
 
 export const insertScanLogSchema = createInsertSchema(scanLogs).omit({
@@ -317,6 +379,8 @@ export type InsertUser = z.infer<typeof insertUserSchema>;
 export type User = typeof users.$inferSelect;
 export type Order = typeof orders.$inferSelect;
 export type InsertOrder = z.infer<typeof insertOrderSchema>;
+export type FrontDeskTask = typeof frontDeskTasks.$inferSelect;
+export type InsertFrontDeskTask = z.infer<typeof insertFrontDeskTaskSchema>;
 export type ScanLog = typeof scanLogs.$inferSelect;
 export type InsertScanLog = z.infer<typeof insertScanLogSchema>;
 export type ManualNdcEntry = z.infer<typeof manualNdcEntrySchema>;

@@ -29,6 +29,7 @@ import { useT } from "@/i18n/I18nContext";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 
 interface FrontDeskTask {
+  id: string;
   appointmentDate: string | Date;
   appointmentCheckInDateTime: string | null;
   patientId: string;
@@ -39,21 +40,30 @@ interface FrontDeskTask {
   insurance: string | null;
   sigEffectiveDate: string | null;
   sigExpirationDate: string | Date | null;
-  copay: number | null;
-  deductible: number | null;
-  coinsurance: number | null;
-  allowance: number | null;
-  balance: number | null;
+  copay: string | null;
+  deductible: string | null;
+  coinsurance: string | null;
+  allowance: string | null;
+  balance: string | null;
   initials: string | null;
   notes: string | null;
   status: string | null;
   claimNumber: string | null;
   statusClaim: string | null;
-  amount: number | null;
+  amount: string | null;
   transactionType: string | null;
   typeDuplicated: string | null;
-  amountDuplicated: number | null;
-  orderId: string;
+  amountDuplicated: string | null;
+  taskCompleted: boolean;
+  taskCompletedBy: string | null;
+  taskCompletedAt: string | Date | null;
+  taskCompletedNotes: string | null;
+  insuranceVerified: boolean;
+  insuranceVerifiedBy: string | null;
+  insuranceVerifiedAt: string | Date | null;
+  snowflakeSyncedAt: string | Date | null;
+  createdAt: string | Date;
+  updatedAt: string | Date;
 }
 
 interface CompletedTask {
@@ -164,22 +174,7 @@ export default function TaskFrontDeskPage() {
 
   const completeTaskMutation = useMutation({
     mutationFn: async (task: FrontDeskTask) => {
-      const normalizedDate = typeof task.appointmentDate === 'string' 
-        ? task.appointmentDate.split('T')[0] 
-        : new Date(task.appointmentDate).toISOString().split('T')[0];
-
-      return await apiRequest("PATCH", `/api/front-desk/complete-task/${task.orderId}`, {
-        provider: task.provider,
-        taskData: {
-          patientId: task.patientId,
-          firstName: task.firstName,
-          lastName: task.lastName,
-          appointmentDate: normalizedDate,
-          insurance: task.insurance,
-          appointmentType: task.appointmentType,
-          provider: task.provider,
-        },
-      });
+      return await apiRequest("PATCH", `/api/front-desk/complete-task/${task.id}`, {});
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/front-desk/tasks"] });
@@ -200,7 +195,7 @@ export default function TaskFrontDeskPage() {
 
   const updatePaymentTypeMutation = useMutation({
     mutationFn: async (data: {
-      orderId: string;
+      taskId: string;
       patientId: string;
       appointmentDate: string;
       paymentType: string;
@@ -212,7 +207,7 @@ export default function TaskFrontDeskPage() {
       appointmentType?: string | null;
       provider?: string | null;
     }) => {
-      return await apiRequest("PATCH", `/api/front-desk/update-payment-type/${data.orderId}`, {
+      return await apiRequest("POST", "/api/front-desk/process-payment", {
         patientId: data.patientId,
         appointmentDate: data.appointmentDate,
         paymentType: data.paymentType,
@@ -280,7 +275,7 @@ export default function TaskFrontDeskPage() {
         try {
           // Use the mutation to ensure cache invalidation and proper error handling
           await updatePaymentTypeMutation.mutateAsync({
-            orderId: task.orderId,
+            taskId: task.id,
             patientId: task.patientId,
             appointmentDate: normalizedDate,
             paymentType: typeToUse,
@@ -368,12 +363,17 @@ export default function TaskFrontDeskPage() {
       : new Date(task.appointmentDate).toISOString().split('T')[0];
 
     updatePaymentTypeMutation.mutate({
-      orderId: task.orderId,
+      taskId: task.id,
       patientId: task.patientId,
       appointmentDate: normalizedDate,
       paymentType: typeToUse,
       amount: amountToUse,
       taskKey: taskKey,
+      patientFirstName: task.firstName,
+      patientLastName: task.lastName,
+      insurance: task.insurance,
+      appointmentType: task.appointmentType,
+      provider: task.provider,
     });
   };
 
@@ -438,16 +438,24 @@ export default function TaskFrontDeskPage() {
   };
 
   const getCurrentPaymentType = (task: FrontDeskTask): string => {
-    if (task.copay && task.copay > 0) return "copay";
-    if (task.deductible && task.deductible > 0) return "deductible";
-    if (task.coinsurance && task.coinsurance > 0) return "coinsurance";
+    const copay = parseFloat(task.copay || "0");
+    const deductible = parseFloat(task.deductible || "0");
+    const coinsurance = parseFloat(task.coinsurance || "0");
+    
+    if (copay > 0) return "copay";
+    if (deductible > 0) return "deductible";
+    if (coinsurance > 0) return "coinsurance";
     return "";
   };
 
   const getCurrentPaymentAmount = (task: FrontDeskTask): number => {
-    if (task.copay && task.copay > 0) return task.copay;
-    if (task.deductible && task.deductible > 0) return task.deductible;
-    if (task.coinsurance && task.coinsurance > 0) return task.coinsurance;
+    const copay = parseFloat(task.copay || "0");
+    const deductible = parseFloat(task.deductible || "0");
+    const coinsurance = parseFloat(task.coinsurance || "0");
+    
+    if (copay > 0) return copay;
+    if (deductible > 0) return deductible;
+    if (coinsurance > 0) return coinsurance;
     return 0;
   };
 
@@ -665,8 +673,8 @@ export default function TaskFrontDeskPage() {
                           
                           <TableCell>
                             {task.balance != null ? (
-                              <span className={task.balance > 0 ? "font-medium text-destructive" : ""}>
-                                ${task.balance.toFixed(2)}
+                              <span className={parseFloat(task.balance) > 0 ? "font-medium text-destructive" : ""}>
+                                ${parseFloat(task.balance).toFixed(2)}
                               </span>
                             ) : (
                               "-"

@@ -1,6 +1,7 @@
 import { 
   users, 
   orders, 
+  frontDeskTasks,
   scanLogs,
   auditLogs,
   medications,
@@ -29,6 +30,8 @@ import {
   type InsertUser,
   type Order,
   type InsertOrder,
+  type FrontDeskTask,
+  type InsertFrontDeskTask,
   type ScanLog,
   type InsertScanLog,
   type AuditLog,
@@ -292,6 +295,15 @@ export interface IStorage {
     taskCompletedByUser: string | null;
     taskCompletedNotes: string | null;
   }>>;
+  
+  // Front Desk Tasks - Local storage and sync
+  syncFrontDeskTasks(): Promise<{ success: boolean; upserted: number; unchanged: number; error?: string }>;
+  getFrontDeskTasks(): Promise<Array<FrontDeskTask & { completedByFullName?: string }>>;
+  getFrontDeskTask(id: string): Promise<FrontDeskTask | undefined>;
+  completeFrontDeskTask(id: string, userId: string, notes?: string): Promise<FrontDeskTask | undefined>;
+  updateFrontDeskTaskInsuranceVerification(id: string, verified: boolean, userId: string): Promise<FrontDeskTask | undefined>;
+  updateFrontDeskTaskPayment(id: string, updates: { copay?: number; deductible?: number; coinsurance?: number }): Promise<FrontDeskTask | undefined>;
+  getCompletedFrontDeskTasks(): Promise<Array<FrontDeskTask & { completedByFullName: string }>>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -3566,6 +3578,274 @@ export class DatabaseStorage implements IStorage {
       .orderBy(desc(orders.taskCompletedAt));
     
     return completedTasks;
+  }
+
+  // ===== Front Desk Tasks - Local storage and sync =====
+  
+  async syncFrontDeskTasks(): Promise<{ success: boolean; upserted: number; unchanged: number; error?: string }> {
+    try {
+      console.log('[FRONT DESK SYNC] Fetching tasks from Snowflake...');
+      const snowflakeTasks = await snowflakeClient.getFrontDeskTasks();
+      
+      if (!snowflakeTasks || snowflakeTasks.length === 0) {
+        console.log('[FRONT DESK SYNC] No tasks retrieved from Snowflake');
+        return { success: true, upserted: 0, unchanged: 0 };
+      }
+      
+      let upserted = 0;
+      let unchanged = 0;
+      
+      for (const task of snowflakeTasks) {
+        // Check if task already exists based on unique combination
+        const existing = await db
+          .select()
+          .from(frontDeskTasks)
+          .where(
+            and(
+              eq(frontDeskTasks.patientId, task.patientId),
+              sql`DATE(${frontDeskTasks.appointmentDate}) = ${task.appointmentDate.split('T')[0]}::date`
+            )
+          )
+          .limit(1);
+        
+        if (existing.length > 0) {
+          // Update existing task (preserve completion status)
+          const existingTask = existing[0];
+          
+          // Only update if not completed
+          if (!existingTask.taskCompleted) {
+            await db
+              .update(frontDeskTasks)
+              .set({
+                appointmentCheckInDateTime: task.appointmentCheckInDateTime ? new Date(task.appointmentCheckInDateTime) : null,
+                firstName: task.firstName,
+                lastName: task.lastName,
+                appointmentType: task.appointmentType,
+                provider: task.provider,
+                insurance: task.insurance,
+                sigEffectiveDate: task.sigEffectiveDate ? new Date(task.sigEffectiveDate) : null,
+                sigExpirationDate: task.sigExpirationDate ? new Date(task.sigExpirationDate) : null,
+                copay: task.copay ? String(task.copay) : null,
+                deductible: task.deductible ? String(task.deductible) : null,
+                coinsurance: task.coinsurance ? String(task.coinsurance) : null,
+                allowance: task.allowance ? String(task.allowance) : null,
+                balance: task.balance ? String(task.balance) : null,
+                initials: task.initials,
+                notes: task.notes,
+                status: task.status,
+                claimNumber: task.claimNumber,
+                statusClaim: task.statusClaim,
+                amount: task.amount ? String(task.amount) : null,
+                transactionType: task.transactionType,
+                typeDuplicated: task.typeDuplicated,
+                amountDuplicated: task.amountDuplicated ? String(task.amountDuplicated) : null,
+                snowflakeSyncedAt: new Date(),
+                updatedAt: new Date(),
+              })
+              .where(eq(frontDeskTasks.id, existingTask.id));
+            upserted++;
+          } else {
+            unchanged++;
+          }
+        } else {
+          // Insert new task
+          await db.insert(frontDeskTasks).values({
+            appointmentDate: new Date(task.appointmentDate),
+            appointmentCheckInDateTime: task.appointmentCheckInDateTime ? new Date(task.appointmentCheckInDateTime) : null,
+            patientId: task.patientId,
+            firstName: task.firstName,
+            lastName: task.lastName,
+            appointmentType: task.appointmentType,
+            provider: task.provider,
+            insurance: task.insurance,
+            sigEffectiveDate: task.sigEffectiveDate ? new Date(task.sigEffectiveDate) : null,
+            sigExpirationDate: task.sigExpirationDate ? new Date(task.sigExpirationDate) : null,
+            copay: task.copay ? String(task.copay) : null,
+            deductible: task.deductible ? String(task.deductible) : null,
+            coinsurance: task.coinsurance ? String(task.coinsurance) : null,
+            allowance: task.allowance ? String(task.allowance) : null,
+            balance: task.balance ? String(task.balance) : null,
+            initials: task.initials,
+            notes: task.notes,
+            status: task.status,
+            claimNumber: task.claimNumber,
+            statusClaim: task.statusClaim,
+            amount: task.amount ? String(task.amount) : null,
+            transactionType: task.transactionType,
+            typeDuplicated: task.typeDuplicated,
+            amountDuplicated: task.amountDuplicated ? String(task.amountDuplicated) : null,
+            taskCompleted: false,
+          });
+          upserted++;
+        }
+      }
+      
+      console.log(`[FRONT DESK SYNC] Sync complete: ${upserted} upserted, ${unchanged} unchanged`);
+      return { success: true, upserted, unchanged };
+    } catch (error) {
+      console.error('[FRONT DESK SYNC] Error syncing tasks:', error);
+      return { 
+        success: false, 
+        upserted: 0, 
+        unchanged: 0, 
+        error: error instanceof Error ? error.message : 'Unknown error' 
+      };
+    }
+  }
+  
+  async getFrontDeskTasks(): Promise<Array<FrontDeskTask & { completedByFullName?: string }>> {
+    const tasks = await db
+      .select({
+        id: frontDeskTasks.id,
+        appointmentDate: frontDeskTasks.appointmentDate,
+        appointmentCheckInDateTime: frontDeskTasks.appointmentCheckInDateTime,
+        patientId: frontDeskTasks.patientId,
+        firstName: frontDeskTasks.firstName,
+        lastName: frontDeskTasks.lastName,
+        appointmentType: frontDeskTasks.appointmentType,
+        provider: frontDeskTasks.provider,
+        insurance: frontDeskTasks.insurance,
+        sigEffectiveDate: frontDeskTasks.sigEffectiveDate,
+        sigExpirationDate: frontDeskTasks.sigExpirationDate,
+        copay: frontDeskTasks.copay,
+        deductible: frontDeskTasks.deductible,
+        coinsurance: frontDeskTasks.coinsurance,
+        allowance: frontDeskTasks.allowance,
+        balance: frontDeskTasks.balance,
+        initials: frontDeskTasks.initials,
+        notes: frontDeskTasks.notes,
+        status: frontDeskTasks.status,
+        claimNumber: frontDeskTasks.claimNumber,
+        statusClaim: frontDeskTasks.statusClaim,
+        amount: frontDeskTasks.amount,
+        transactionType: frontDeskTasks.transactionType,
+        typeDuplicated: frontDeskTasks.typeDuplicated,
+        amountDuplicated: frontDeskTasks.amountDuplicated,
+        taskCompleted: frontDeskTasks.taskCompleted,
+        taskCompletedBy: frontDeskTasks.taskCompletedBy,
+        taskCompletedAt: frontDeskTasks.taskCompletedAt,
+        taskCompletedNotes: frontDeskTasks.taskCompletedNotes,
+        insuranceVerified: frontDeskTasks.insuranceVerified,
+        insuranceVerifiedBy: frontDeskTasks.insuranceVerifiedBy,
+        insuranceVerifiedAt: frontDeskTasks.insuranceVerifiedAt,
+        snowflakeSyncedAt: frontDeskTasks.snowflakeSyncedAt,
+        createdAt: frontDeskTasks.createdAt,
+        updatedAt: frontDeskTasks.updatedAt,
+      })
+      .from(frontDeskTasks)
+      .where(eq(frontDeskTasks.taskCompleted, false))
+      .orderBy(asc(frontDeskTasks.appointmentDate));
+    
+    return tasks;
+  }
+  
+  async getFrontDeskTask(id: string): Promise<FrontDeskTask | undefined> {
+    const [task] = await db
+      .select()
+      .from(frontDeskTasks)
+      .where(eq(frontDeskTasks.id, id))
+      .limit(1);
+    
+    return task || undefined;
+  }
+  
+  async completeFrontDeskTask(id: string, userId: string, notes?: string): Promise<FrontDeskTask | undefined> {
+    const [updatedTask] = await db
+      .update(frontDeskTasks)
+      .set({
+        taskCompleted: true,
+        taskCompletedBy: userId,
+        taskCompletedAt: new Date(),
+        taskCompletedNotes: notes || null,
+        updatedAt: new Date(),
+      })
+      .where(eq(frontDeskTasks.id, id))
+      .returning();
+    
+    if (updatedTask) {
+      console.log(`[Task Completion] Marked Front Desk task ${id} as completed by user ${userId}`);
+    }
+    
+    return updatedTask;
+  }
+  
+  async updateFrontDeskTaskInsuranceVerification(id: string, verified: boolean, userId: string): Promise<FrontDeskTask | undefined> {
+    const [updatedTask] = await db
+      .update(frontDeskTasks)
+      .set({
+        insuranceVerified: verified,
+        insuranceVerifiedBy: userId,
+        insuranceVerifiedAt: new Date(),
+        updatedAt: new Date(),
+      })
+      .where(eq(frontDeskTasks.id, id))
+      .returning();
+    
+    return updatedTask;
+  }
+  
+  async updateFrontDeskTaskPayment(id: string, updates: { copay?: number; deductible?: number; coinsurance?: number }): Promise<FrontDeskTask | undefined> {
+    const setValues: any = { updatedAt: new Date() };
+    
+    if (updates.copay !== undefined) setValues.copay = String(updates.copay);
+    if (updates.deductible !== undefined) setValues.deductible = String(updates.deductible);
+    if (updates.coinsurance !== undefined) setValues.coinsurance = String(updates.coinsurance);
+    
+    const [updatedTask] = await db
+      .update(frontDeskTasks)
+      .set(setValues)
+      .where(eq(frontDeskTasks.id, id))
+      .returning();
+    
+    return updatedTask;
+  }
+  
+  async getCompletedFrontDeskTasks(): Promise<Array<FrontDeskTask & { completedByFullName: string }>> {
+    const completed = await db
+      .select({
+        id: frontDeskTasks.id,
+        appointmentDate: frontDeskTasks.appointmentDate,
+        appointmentCheckInDateTime: frontDeskTasks.appointmentCheckInDateTime,
+        patientId: frontDeskTasks.patientId,
+        firstName: frontDeskTasks.firstName,
+        lastName: frontDeskTasks.lastName,
+        appointmentType: frontDeskTasks.appointmentType,
+        provider: frontDeskTasks.provider,
+        insurance: frontDeskTasks.insurance,
+        sigEffectiveDate: frontDeskTasks.sigEffectiveDate,
+        sigExpirationDate: frontDeskTasks.sigExpirationDate,
+        copay: frontDeskTasks.copay,
+        deductible: frontDeskTasks.deductible,
+        coinsurance: frontDeskTasks.coinsurance,
+        allowance: frontDeskTasks.allowance,
+        balance: frontDeskTasks.balance,
+        initials: frontDeskTasks.initials,
+        notes: frontDeskTasks.notes,
+        status: frontDeskTasks.status,
+        claimNumber: frontDeskTasks.claimNumber,
+        statusClaim: frontDeskTasks.statusClaim,
+        amount: frontDeskTasks.amount,
+        transactionType: frontDeskTasks.transactionType,
+        typeDuplicated: frontDeskTasks.typeDuplicated,
+        amountDuplicated: frontDeskTasks.amountDuplicated,
+        taskCompleted: frontDeskTasks.taskCompleted,
+        taskCompletedBy: frontDeskTasks.taskCompletedBy,
+        taskCompletedAt: frontDeskTasks.taskCompletedAt,
+        taskCompletedNotes: frontDeskTasks.taskCompletedNotes,
+        insuranceVerified: frontDeskTasks.insuranceVerified,
+        insuranceVerifiedBy: frontDeskTasks.insuranceVerifiedBy,
+        insuranceVerifiedAt: frontDeskTasks.insuranceVerifiedAt,
+        snowflakeSyncedAt: frontDeskTasks.snowflakeSyncedAt,
+        createdAt: frontDeskTasks.createdAt,
+        updatedAt: frontDeskTasks.updatedAt,
+        completedByFullName: users.fullName,
+      })
+      .from(frontDeskTasks)
+      .leftJoin(users, eq(frontDeskTasks.taskCompletedBy, users.id))
+      .where(eq(frontDeskTasks.taskCompleted, true))
+      .orderBy(desc(frontDeskTasks.taskCompletedAt));
+    
+    return completed as Array<FrontDeskTask & { completedByFullName: string }>;
   }
 }
 

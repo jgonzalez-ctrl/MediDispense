@@ -3199,46 +3199,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Front Desk Tasks endpoint
+  // Front Desk Tasks endpoint - reads from local database
   app.get("/api/front-desk/tasks", requireAuth, async (req, res) => {
     try {
-      const tasks = await snowflakeClient.getFrontDeskTasks();
-      
-      // Enrich tasks with payment data from cash_pay table
-      const enrichedTasks = await Promise.all(tasks.map(async (task: any) => {
-        try {
-          // Normalize appointment date to match format in cash_pay table
-          const appointmentDate = typeof task.appointmentDate === 'string' 
-            ? task.appointmentDate.split('T')[0] 
-            : new Date(task.appointmentDate).toISOString().split('T')[0];
-          
-          // Find matching cash pay record for this patient/appointment
-          const cashPayRecords = await storage.getCashPayByPatient(task.patientId);
-          const matchingRecord = cashPayRecords.find((record: any) => {
-            const recordDate = record.appointmentDate instanceof Date 
-              ? record.appointmentDate.toISOString().split('T')[0]
-              : record.appointmentDate.split('T')[0];
-            return recordDate === appointmentDate;
-          });
-          
-          // If we have a matching cash pay record, merge its payment data
-          if (matchingRecord) {
-            return {
-              ...task,
-              copay: matchingRecord.copay,
-              deductible: matchingRecord.deductible,
-              coinsurance: matchingRecord.coinsurance,
-            };
-          }
-          
-          return task;
-        } catch (error) {
-          console.error(`Error enriching task for patient ${task.patientId}:`, error);
-          return task; // Return original task if enrichment fails
-        }
-      }));
-      
-      res.json(enrichedTasks);
+      const tasks = await storage.getFrontDeskTasks();
+      res.json(tasks);
     } catch (error) {
       console.error("Error fetching front desk tasks:", error);
       res.status(500).json({ 
@@ -3246,22 +3211,28 @@ export async function registerRoutes(app: Express): Promise<Server> {
       });
     }
   });
-
-  // Front Desk: Update insurance verification status
-  const insuranceVerificationSchema = z.object({
-    verified: z.boolean(),
-    taskData: z.object({
-      patientId: z.string().min(1),
-      firstName: z.string().min(1),
-      lastName: z.string().min(1),
-      appointmentDate: z.string().regex(/^\d{4}-\d{2}-\d{2}/),
-      insurance: z.string().nullable(),
-    }).optional(),
+  
+  // Front Desk Tasks manual sync endpoint
+  app.post("/api/front-desk/sync", requireAuth, async (req, res) => {
+    try {
+      const result = await storage.syncFrontDeskTasks();
+      res.json(result);
+    } catch (error) {
+      console.error("Error syncing front desk tasks:", error);
+      res.status(500).json({ 
+        error: error instanceof Error ? error.message : "Failed to sync tasks"
+      });
+    }
   });
 
-  app.patch("/api/front-desk/verify-insurance/:orderId", requireAuth, async (req, res) => {
+  // Front Desk: Update insurance verification status - uses front_desk_tasks table
+  const insuranceVerificationSchema = z.object({
+    verified: z.boolean(),
+  });
+
+  app.patch("/api/front-desk/verify-insurance/:taskId", requireAuth, async (req, res) => {
     try {
-      const { orderId } = req.params;
+      const { taskId } = req.params;
       const user = req.user as User;
 
       // Validate request body
@@ -3273,24 +3244,24 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
 
-      const { verified, taskData } = validation.data;
+      const { verified } = validation.data;
 
-      const result = await storage.updateInsuranceVerification(orderId, verified, user.id, taskData);
+      const result = await storage.updateFrontDeskTaskInsuranceVerification(taskId, verified, user.id);
       
       if (!result) {
-        return res.status(500).json({ error: "Failed to update insurance verification" });
+        return res.status(404).json({ error: "Task not found" });
       }
 
       // Create audit log for insurance verification
       await createAuditLog(
         req,
         verified ? "INSURANCE_VERIFIED" : "INSURANCE_UNVERIFIED",
-        "order",
+        "front_desk_task",
         result.id,
         { 
-          orderId: result.id,
+          taskId: result.id,
           patientId: result.patientId,
-          insurance: result.insurancePrimary,
+          insurance: result.insurance,
         }
       );
 
@@ -3303,10 +3274,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Front Desk: Get completed tasks
+  // Front Desk: Get completed tasks - reads from local front_desk_tasks table
   app.get("/api/front-desk/completed-tasks", requireAuth, async (req, res) => {
     try {
-      const completedTasks = await storage.getCompletedTasks();
+      const completedTasks = await storage.getCompletedFrontDeskTasks();
       res.json(completedTasks);
     } catch (error) {
       console.error("Error fetching completed tasks:", error);
@@ -3316,24 +3287,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Front Desk: Mark task as completed
+  // Front Desk: Mark task as completed - uses front_desk_tasks table
   const completeTaskSchema = z.object({
     notes: z.string().optional(),
-    provider: z.string().optional(),
-    taskData: z.object({
-      patientId: z.string().min(1),
-      firstName: z.string().min(1),
-      lastName: z.string().min(1),
-      appointmentDate: z.string().regex(/^\d{4}-\d{2}-\d{2}/),
-      insurance: z.string().nullable(),
-      appointmentType: z.string().nullable(),
-      provider: z.string().nullable(),
-    }).optional(),
   });
 
-  app.patch("/api/front-desk/complete-task/:orderId", requireAuth, async (req, res) => {
+  app.patch("/api/front-desk/complete-task/:taskId", requireAuth, async (req, res) => {
     try {
-      const { orderId } = req.params;
+      const { taskId } = req.params;
       const user = req.user as User;
 
       // Validate request body
@@ -3345,9 +3306,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
 
-      const { notes, provider, taskData } = validation.data;
+      const { notes } = validation.data;
 
-      const result = await storage.markTaskCompleted(orderId, user.id, notes, provider, taskData);
+      const result = await storage.completeFrontDeskTask(taskId, user.id, notes);
       
       if (!result) {
         return res.status(404).json({ error: "Task not found" });
@@ -3356,13 +3317,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Create audit log for task completion
       await createAuditLog(
         req,
-        "TASK_COMPLETED",
-        "order",
+        "FRONT_DESK_TASK_COMPLETED",
+        "front_desk_task",
         result.id,
         { 
-          orderId: result.id,
+          taskId: result.id,
           patientId: result.patientId,
-          provider: provider,
+          provider: result.provider,
           notes: notes,
         }
       );
