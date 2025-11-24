@@ -89,6 +89,41 @@ function formatDateLocal(dateInput: string | Date | null | undefined): string {
   }
 }
 
+function isNoShow(task: FrontDeskTask): boolean {
+  // Solo mostrar "Yes" si:
+  // 1. El campo appointmentCheckInDateTime está vacío (no hizo check-in)
+  // 2. La fecha de la cita es anterior a hoy (ayer o antes)
+  
+  if (!task.appointmentDate) return false;
+  
+  try {
+    // Obtener la fecha de la cita (sin hora)
+    let appointmentDate: Date;
+    
+    if (task.appointmentDate instanceof Date) {
+      appointmentDate = task.appointmentDate;
+    } else {
+      const datePart = task.appointmentDate.split('T')[0].split(' ')[0];
+      const [year, month, day] = datePart.split('-').map(Number);
+      appointmentDate = new Date(year, month - 1, day);
+    }
+    
+    // Obtener la fecha actual (sin hora)
+    const today = startOfDay(new Date());
+    const appointmentDateOnly = startOfDay(appointmentDate);
+    
+    // Solo es "No Show" si:
+    // - No tiene check-in datetime
+    // - La cita es de un día anterior (no hoy ni futuro)
+    const isPastAppointment = appointmentDateOnly < today;
+    const hasNoCheckIn = !task.appointmentCheckInDateTime;
+    
+    return isPastAppointment && hasNoCheckIn;
+  } catch {
+    return false;
+  }
+}
+
 export default function TaskFrontDeskPage() {
   const t = useT();
   const { toast } = useToast();
@@ -639,9 +674,17 @@ export default function TaskFrontDeskPage() {
                           </TableCell>
                           
                           <TableCell>
-                            <Badge variant="outline" className="text-xs">
-                              {!task.appointmentCheckInDateTime ? "Yes" : "No"}
-                            </Badge>
+                            {isNoShow(task) ? (
+                              <Badge variant="destructive" className="text-xs">
+                                Yes
+                              </Badge>
+                            ) : task.appointmentCheckInDateTime ? (
+                              <Badge variant="outline" className="text-xs">
+                                No
+                              </Badge>
+                            ) : (
+                              <span className="text-muted-foreground text-xs">-</span>
+                            )}
                           </TableCell>
                           
                           <TableCell className="text-right">
