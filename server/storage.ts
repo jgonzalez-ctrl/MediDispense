@@ -2920,9 +2920,9 @@ export class DatabaseStorage implements IStorage {
       for (const [key, claims] of recordGroups.entries()) {
         const firstClaim = claims[0];
 
-        // Debug logging for patient 10288
-        if (firstClaim.patientId === '10288') {
-          console.log(`[DEBUG] Patient 10288 sync data:`, JSON.stringify(claims, null, 2));
+        // Debug logging for specific patients
+        if (firstClaim.patientId === '10288' || firstClaim.patientId === '3794') {
+          console.log(`[DEBUG] Patient ${firstClaim.patientId} sync data:`, JSON.stringify(claims, null, 2));
         }
 
         // appointmentDate MUST be a normalized string (YYYY-MM-DDT12:00:00) from snowflakeClient
@@ -2932,19 +2932,26 @@ export class DatabaseStorage implements IStorage {
         }
         const claimDateOnly = firstClaim.appointmentDate.split('T')[0];
 
-        // Check if record already exists (by patientId + appointmentDate)
+        // Check if record already exists (by patientId + appointmentDate ±1 day tolerance)
+        // This handles cases where claim service date differs slightly from appointment date
         const existing = await db
           .select()
           .from(cashPay)
           .where(
             and(
               eq(cashPay.patientId, firstClaim.patientId),
-              sql`DATE(${cashPay.appointmentDate}) = DATE(${claimDateOnly})`
+              sql`ABS(DATE_PART('day', ${cashPay.appointmentDate} - DATE(${claimDateOnly}))) <= 1`
             )
           )
+          .orderBy(sql`ABS(DATE_PART('day', ${cashPay.appointmentDate} - DATE(${claimDateOnly})))`)
           .limit(1);
 
-        // ONLY update existing records, do NOT create new ones
+        // Log when claim doesn't match any existing record
+        if (existing.length === 0 && firstClaim.claimNumber) {
+          console.log(`[SYNC] Unmatched claim for patient ${firstClaim.patientId}: claim ${firstClaim.claimNumber}, date ${claimDateOnly}`);
+        }
+
+        // Update existing records OR create new ones from Snowflake
         if (existing.length > 0) {
           const cashPayId = existing[0].id;
 
@@ -3053,8 +3060,94 @@ export class DatabaseStorage implements IStorage {
           });
           
           existingRecordsUpdated++;
+        } else {
+          // Create new cash_pay record from Snowflake data
+          console.log(`[SYNC] Creating new record for patient ${firstClaim.patientId}, claim ${firstClaim.claimNumber}, date ${claimDateOnly}`);
+          
+          // Parse appointment date
+          const datePart = firstClaim.appointmentDate.split('T')[0];
+          const [year, month, day] = datePart.split('-').map(Number);
+          const appointmentDateObj = new Date(year, month - 1, day, 12, 0, 0);
+          
+          // Extract month-year for grouping
+          const monthYear = `${year}-${String(month).padStart(2, '0')}`;
+          
+          // Calculate balance from first claim
+          const copay = parseFloat(firstClaim.copay || '0');
+          const deductible = parseFloat(firstClaim.deductible || '0');
+          const coinsurance = parseFloat(firstClaim.coinsurance || '0');
+          const allowance = 150; // Default allowance
+          const totalDebt = copay + deductible + coinsurance;
+          const balance = Math.max(0, allowance - totalDebt);
+          
+          // Create the cash_pay record
+          const [newRecord] = await db
+            .insert(cashPay)
+            .values({
+              patientId: firstClaim.patientId,
+              patientFirstName: firstClaim.patientFirstName || '',
+              patientLastName: firstClaim.patientLastName || '',
+              appointmentDate: appointmentDateObj,
+              appointmentType: firstClaim.appointmentType || '',
+              provider: firstClaim.provider || '',
+              insurance: firstClaim.insurance || '',
+              copay: firstClaim.copay || '0.00',
+              deductible: firstClaim.deductible || '0.00',
+              coinsurance: firstClaim.coinsurance || '0.00',
+              allowance: '150.00',
+              balance: balance.toFixed(2),
+              claimNumber: firstClaim.claimNumber || '',
+              amount: firstClaim.amount || '0.00',
+              typeDuplicated: firstClaim.typeDuplicated || '',
+              amountDuplicated: firstClaim.amountDuplicated || '0.00',
+              paymentTotal: firstClaim.paymentTotal || '0.00',
+              paymentCount: firstClaim.paymentCount || 0,
+              monthYear,
+              visitCount: 1,
+              status: 'pending',
+              snowflakeSyncedAt: new Date(),
+            })
+            .returning();
+          
+          // Insert all claims for this record
+          for (let i = 0; i < claims.length; i++) {
+            const claim = claims[i];
+            
+            let eobReceivedDate: Date | null = null;
+            if (claim.eobReceived) {
+              try {
+                if (typeof claim.eobReceived === 'string') {
+                  const eobDatePart = claim.eobReceived.split('T')[0];
+                  const [eobYear, eobMonth, eobDay] = eobDatePart.split('-').map(Number);
+                  eobReceivedDate = new Date(eobYear, eobMonth - 1, eobDay, 12, 0, 0);
+                } else {
+                  eobReceivedDate = new Date(claim.eobReceived);
+                }
+              } catch (error) {
+                console.error('Error parsing eobReceived date:', error, claim.eobReceived);
+              }
+            }
+            
+            await db.insert(cashPayClaims).values({
+              cashPayId: newRecord.id,
+              claimId: claim.claimNumber || `NO_CLAIM_${i}`,
+              eobBalance: claim.amount?.toString(),
+              copay: claim.copay?.toString(),
+              deductible: claim.deductible?.toString(),
+              coinsurance: claim.coinsurance?.toString(),
+              paymentTotal: claim.paymentTotal?.toString(),
+              paymentCount: claim.paymentCount,
+              transactionType: claim.transactionType,
+              transactionReason: claim.typeDuplicated,
+              amountDuplicated: claim.amountDuplicated?.toString(),
+              typeDuplicated: claim.typeDuplicated,
+              eobReceivedDate: eobReceivedDate,
+              isSelected: i === 0, // First claim is selected
+            });
+          }
+          
+          newRecordsCreated++;
         }
-        // If record doesn't exist, we skip it (no new records created)
       }
 
       return {
