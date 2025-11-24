@@ -4,6 +4,7 @@ import connectPgSimple from "connect-pg-simple";
 import { registerRoutes } from "./routes";
 import { setupVite, serveStatic, log } from "./vite";
 import { seedDefaultUsers } from "./seed";
+import { seedModules } from "./module-seeder";
 import { injectionNotificationService } from "./injection-notification-service";
 import { careManagerSyncService } from "./care-manager-sync-service";
 import { externalOrdersSyncService } from "./external-orders-sync-service";
@@ -113,6 +114,13 @@ app.use((req, res, next) => {
         await seedDefaultUsers();
       } catch (err) {
         console.error('Failed to seed default users:', err);
+      }
+      
+      try {
+        // Seed system modules (creates available modules)
+        await seedModules();
+      } catch (err) {
+        console.error('Failed to seed modules:', err);
       }
       
       try {

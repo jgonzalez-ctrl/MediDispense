@@ -46,6 +46,25 @@ export const users = pgTable("users", {
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
+// Modules table - defines available system modules
+export const modules = pgTable("modules", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: text("name").notNull().unique(), // e.g., "dashboard", "front_desk", "dispensing"
+  displayName: text("display_name").notNull(), // e.g., "Dashboard", "Front Desk"
+  description: text("description"),
+  isActive: boolean("is_active").default(true).notNull(),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+// User modules table - tracks which modules are assigned to each user
+export const userModules = pgTable("user_modules", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: 'cascade' }),
+  moduleId: varchar("module_id").notNull().references(() => modules.id, { onDelete: 'cascade' }),
+  assignedAt: timestamp("assigned_at").notNull().defaultNow(),
+  assignedBy: varchar("assigned_by").references(() => users.id),
+});
+
 // Session table managed by express-session
 export const sessions = pgTable("session", {
   sid: varchar("sid").primaryKey(),
@@ -840,3 +859,19 @@ export type TranslationSuggestion = typeof translationSuggestions.$inferSelect;
 export type InsertTranslationSuggestion = z.infer<typeof insertTranslationSuggestionSchema>;
 export type AiMonitoringState = typeof aiMonitoringState.$inferSelect;
 export type InsertAiMonitoringState = z.infer<typeof insertAiMonitoringStateSchema>;
+
+// Module and user module schemas
+export const insertModuleSchema = createInsertSchema(modules).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const insertUserModuleSchema = createInsertSchema(userModules).omit({
+  id: true,
+  assignedAt: true,
+});
+
+export type Module = typeof modules.$inferSelect;
+export type InsertModule = z.infer<typeof insertModuleSchema>;
+export type UserModule = typeof userModules.$inferSelect;
+export type InsertUserModule = z.infer<typeof insertUserModuleSchema>;

@@ -19,6 +19,8 @@ import {
   cashPayClaims,
   cashPayHistory,
   translations,
+  modules,
+  userModules,
   ENTRY_METHOD,
   INJECTION_STATUS,
   NOTIFICATION_TYPE,
@@ -62,7 +64,9 @@ import {
   type CashPayClaim,
   type InsertCashPayClaim,
   type CashPayHistory,
-  type InsertCashPayHistory
+  type InsertCashPayHistory,
+  type Module,
+  type UserModule
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, like, ilike, and, desc, asc, or, sql, gte, lte, lt, count, sum, max, countDistinct, isNull, isNotNull, ne, inArray } from "drizzle-orm";
@@ -304,6 +308,12 @@ export interface IStorage {
   updateFrontDeskTaskInsuranceVerification(id: string, verified: boolean, userId: string): Promise<FrontDeskTask | undefined>;
   updateFrontDeskTaskPayment(id: string, updates: { copay?: number; deductible?: number; coinsurance?: number }): Promise<FrontDeskTask | undefined>;
   getCompletedFrontDeskTasks(): Promise<Array<FrontDeskTask & { completedByFullName: string }>>;
+  
+  // Module Management
+  getAllModules(): Promise<Module[]>;
+  getUserModules(userId: string): Promise<Module[]>;
+  assignModulesToUser(userId: string, moduleIds: string[], assignedBy: string): Promise<void>;
+  removeModuleFromUser(userId: string, moduleId: string): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -3846,6 +3856,73 @@ export class DatabaseStorage implements IStorage {
       .orderBy(desc(frontDeskTasks.taskCompletedAt));
     
     return completed as Array<FrontDeskTask & { completedByFullName: string }>;
+  }
+  
+  // ===== Module Management =====
+  
+  async getAllModules(): Promise<Module[]> {
+    const allModules = await db
+      .select()
+      .from(modules)
+      .where(eq(modules.isActive, true))
+      .orderBy(asc(modules.displayName));
+    
+    return allModules;
+  }
+  
+  async getUserModules(userId: string): Promise<Module[]> {
+    const userMods = await db
+      .select({
+        id: modules.id,
+        name: modules.name,
+        displayName: modules.displayName,
+        description: modules.description,
+        isActive: modules.isActive,
+        createdAt: modules.createdAt,
+      })
+      .from(userModules)
+      .innerJoin(modules, eq(userModules.moduleId, modules.id))
+      .where(
+        and(
+          eq(userModules.userId, userId),
+          eq(modules.isActive, true)
+        )
+      )
+      .orderBy(asc(modules.displayName));
+    
+    return userMods;
+  }
+  
+  async assignModulesToUser(userId: string, moduleIds: string[], assignedBy: string): Promise<void> {
+    // First, remove all existing module assignments for this user
+    await db
+      .delete(userModules)
+      .where(eq(userModules.userId, userId));
+    
+    // Then insert the new assignments
+    if (moduleIds.length > 0) {
+      const assignments = moduleIds.map(moduleId => ({
+        userId,
+        moduleId,
+        assignedBy,
+      }));
+      
+      await db.insert(userModules).values(assignments);
+      console.log(`[Module Assignment] Assigned ${moduleIds.length} modules to user ${userId}`);
+    }
+  }
+  
+  async removeModuleFromUser(userId: string, moduleId: string): Promise<void> {
+    await db
+      .delete(userModules)
+      .where(
+        and(
+          eq(userModules.userId, userId),
+          eq(userModules.moduleId, moduleId)
+        )
+      );
+    
+    console.log(`[Module Management] Removed module ${moduleId} from user ${userId}`);
   }
 }
 

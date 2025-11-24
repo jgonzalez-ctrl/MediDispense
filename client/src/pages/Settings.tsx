@@ -7,11 +7,12 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
-import { UserPlus, Key, Edit, Settings as SettingsIcon, Shield, RefreshCw, CheckCircle2, XCircle, Loader2, Circle } from "lucide-react";
-import type { User } from "@shared/schema";
+import { UserPlus, Key, Edit, Settings as SettingsIcon, Shield, RefreshCw, CheckCircle2, XCircle, Loader2, Circle, LayoutGrid } from "lucide-react";
+import type { User, Module } from "@shared/schema";
 import { useAuth } from "@/hooks/useAuth";
 import { hasCapability } from "@/lib/capabilities";
 
@@ -29,7 +30,9 @@ export default function Settings() {
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
   const [editDialogOpen, setEditDialogOpen] = useState(false);
   const [passwordDialogOpen, setPasswordDialogOpen] = useState(false);
+  const [modulesDialogOpen, setModulesDialogOpen] = useState(false);
   const [selectedUser, setSelectedUser] = useState<User | null>(null);
+  const [selectedModules, setSelectedModules] = useState<string[]>([]);
   const [syncProgressOpen, setSyncProgressOpen] = useState(false);
   const [syncInFlight, setSyncInFlight] = useState(false);
   const [syncProgress, setSyncProgress] = useState<SyncProgress[]>([
@@ -64,6 +67,18 @@ export default function Settings() {
   const { data: users = [], isLoading, error } = useQuery<Omit<User, 'password'>[]>({
     queryKey: ['/api/users'],
     enabled: !!canManageUsers,
+  });
+  
+  // Fetch all available modules
+  const { data: allModules = [] } = useQuery<Module[]>({
+    queryKey: ['/api/modules'],
+    enabled: !!canManageUsers,
+  });
+  
+  // Fetch modules for selected user
+  const { data: userModules = [], refetch: refetchUserModules } = useQuery<Module[]>({
+    queryKey: ['/api/users', selectedUser?.id, 'modules'],
+    enabled: !!selectedUser && modulesDialogOpen,
   });
 
   // Create user mutation
@@ -133,6 +148,32 @@ export default function Settings() {
       toast({
         title: "Error",
         description: error.message || "Failed to update password",
+        variant: "destructive",
+      });
+    },
+  });
+  
+  // Assign modules mutation
+  const assignModulesMutation = useMutation({
+    mutationFn: async ({ userId, moduleIds }: { userId: string; moduleIds: string[] }) => {
+      const res = await apiRequest('POST', `/api/users/${userId}/modules`, { moduleIds });
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/users'] });
+      refetchUserModules();
+      setModulesDialogOpen(false);
+      setSelectedUser(null);
+      setSelectedModules([]);
+      toast({
+        title: "Success",
+        description: "Modules assigned successfully",
+      });
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to assign modules",
         variant: "destructive",
       });
     },

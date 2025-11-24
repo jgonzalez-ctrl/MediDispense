@@ -2192,6 +2192,60 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.status(500).json({ error: "Failed to update password" });
     }
   });
+  
+  // ===== Module Management Endpoints =====
+  
+  // Get all available modules
+  app.get("/api/modules", requireAuth, async (req, res) => {
+    try {
+      const modules = await storage.getAllModules();
+      res.json(modules);
+    } catch (error) {
+      console.error("Error fetching modules:", error);
+      res.status(500).json({ error: error instanceof Error ? error.message : "Failed to fetch modules" });
+    }
+  });
+  
+  // Get modules assigned to a specific user
+  app.get("/api/users/:userId/modules", requireAuth, requireRole('admin', 'manager'), async (req, res) => {
+    try {
+      const { userId } = req.params;
+      const userModules = await storage.getUserModules(userId);
+      res.json(userModules);
+    } catch (error) {
+      console.error("Error fetching user modules:", error);
+      res.status(500).json({ error: error instanceof Error ? error.message : "Failed to fetch user modules" });
+    }
+  });
+  
+  // Assign modules to a user (replaces all existing assignments)
+  app.post("/api/users/:userId/modules", requireAuth, requireRole('admin', 'manager'), async (req, res) => {
+    try {
+      const { userId } = req.params;
+      const { moduleIds } = req.body;
+      const currentUser = req.user as User;
+      
+      if (!Array.isArray(moduleIds)) {
+        return res.status(400).json({ error: "moduleIds must be an array" });
+      }
+      
+      await storage.assignModulesToUser(userId, moduleIds, currentUser.id);
+      
+      // Create audit log
+      await createAuditLog(
+        req,
+        "MODULE_ASSIGNMENT",
+        "user",
+        userId,
+        { moduleIds, assignedBy: currentUser.id }
+      );
+      
+      res.json({ success: true, message: "Modules assigned successfully" });
+    } catch (error) {
+      console.error("Error assigning modules:", error);
+      res.status(500).json({ error: error instanceof Error ? error.message : "Failed to assign modules" });
+    }
+  });
 
   // ==================== TRAINING SYSTEM ENDPOINTS ====================
   
