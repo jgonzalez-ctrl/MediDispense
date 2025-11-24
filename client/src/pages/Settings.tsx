@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -512,13 +512,15 @@ export default function Settings() {
   const openModulesDialog = (user: Omit<User, 'password'>) => {
     setSelectedUser(user as User);
     setModulesDialogOpen(true);
-    
-    // Wait for the query to load user modules, then set selectedModules
-    setTimeout(() => {
+  };
+  
+  // Auto-load user's current modules when dialog opens
+  useEffect(() => {
+    if (modulesDialogOpen && userModules.length >= 0) {
       const currentModuleIds = userModules.map(m => m.id);
       setSelectedModules(currentModuleIds);
-    }, 100);
-  };
+    }
+  }, [userModules, modulesDialogOpen]);
   
   const handleToggleModule = (moduleId: string) => {
     setSelectedModules(prev => {
