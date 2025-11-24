@@ -40,6 +40,7 @@ export default function Settings() {
     { name: 'B20 Diagnosis', status: 'pending' },
     { name: 'Care Manager Patients', status: 'pending' },
     { name: 'Billing Cash Pay', status: 'pending' },
+    { name: 'Front Desk Tasks', status: 'pending' },
   ]);
   
   // Check if user has permission to manage users
@@ -356,6 +357,7 @@ export default function Settings() {
       { name: 'B20 Diagnosis', status: 'pending' },
       { name: 'Care Manager Patients', status: 'pending' },
       { name: 'Billing Cash Pay', status: 'pending' },
+      { name: 'Front Desk Tasks', status: 'pending' },
     ]);
     setSyncProgressOpen(true);
     setSyncInFlight(true);
@@ -448,11 +450,32 @@ export default function Settings() {
       ));
     }
 
+    // 5. Sync Front Desk Tasks
+    try {
+      setSyncProgress(prev => prev.map((item, idx) => 
+        idx === 4 ? { ...item, status: 'running' } : item
+      ));
+      
+      const res = await apiRequest('POST', '/api/front-desk/sync', {});
+      const data = await res.json();
+      results.push({ name: 'Front Desk Tasks', data });
+      
+      setSyncProgress(prev => prev.map((item, idx) => 
+        idx === 4 ? { ...item, status: 'success', message: `${data.tasksUpserted || 0} tasks synced` } : item
+      ));
+    } catch (error: any) {
+      hasErrors = true;
+      setSyncProgress(prev => prev.map((item, idx) => 
+        idx === 4 ? { ...item, status: 'error', message: error.message } : item
+      ));
+    }
+
     // Invalidate all relevant queries
     queryClient.invalidateQueries({ queryKey: ['/api/orders'] });
     queryClient.invalidateQueries({ queryKey: ['care-manager-patients'] });
     queryClient.invalidateQueries({ queryKey: ['care-manager-sync-state'] });
     queryClient.invalidateQueries({ queryKey: ['/api/billing/cash-pay'] });
+    queryClient.invalidateQueries({ queryKey: ['/api/front-desk/tasks'] });
 
     // Mark sync as complete
     setSyncInFlight(false);
@@ -733,7 +756,7 @@ export default function Settings() {
                 Sync All Snowflake Data
               </h3>
               <p className="text-sm text-muted-foreground mt-1">
-                Synchronize all data from Snowflake: External Orders, B20 Diagnosis, Care Manager Patients, and Billing Records. This will update all modules with the latest information.
+                Synchronize all data from Snowflake: External Orders, B20 Diagnosis, Care Manager Patients, Billing Records, and Front Desk Tasks. This will update all modules with the latest information.
               </p>
             </div>
             <Button 
@@ -816,7 +839,7 @@ export default function Settings() {
             </CardTitle>
             <CardDescription>Manage BLISSCARE PROGRAM patient synchronization</CardDescription>
           </CardHeader>
-          <CardContent>
+          <CardContent className="space-y-4">
             <div className="flex items-center justify-between p-4 border rounded-lg">
               <div className="flex-1">
                 <h3 className="font-medium" data-testid="text-sync-care-manager-title">Sync BLISSCARE Patients from Snowflake</h3>
@@ -831,6 +854,38 @@ export default function Settings() {
                 data-testid="button-sync-care-manager"
               >
                 {syncCareManagerMutation.isPending ? "Syncing..." : "Sync Patients"}
+              </Button>
+            </div>
+            
+            <div className="flex items-center justify-between p-4 border rounded-lg">
+              <div className="flex-1">
+                <h3 className="font-medium" data-testid="text-sync-front-desk-title">Sync Front Desk Tasks from Snowflake</h3>
+                <p className="text-sm text-muted-foreground mt-1">
+                  Manually synchronize Front Desk appointment tasks from Snowflake database. This recovers missing November data and updates the task queue with the latest appointments.
+                </p>
+              </div>
+              <Button 
+                variant="outline"
+                onClick={async () => {
+                  try {
+                    const res = await apiRequest('POST', '/api/front-desk/sync', {});
+                    const data = await res.json();
+                    queryClient.invalidateQueries({ queryKey: ['/api/front-desk/tasks'] });
+                    toast({
+                      title: "Front Desk Tasks Synced",
+                      description: `${data.tasksUpserted || 0} tasks synchronized from Snowflake`,
+                    });
+                  } catch (error: any) {
+                    toast({
+                      title: "Sync Failed",
+                      description: error.message || "Failed to sync Front Desk tasks",
+                      variant: "destructive",
+                    });
+                  }
+                }}
+                data-testid="button-sync-front-desk"
+              >
+                Sync Front Desk
               </Button>
             </div>
           </CardContent>
