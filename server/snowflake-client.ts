@@ -401,6 +401,20 @@ patient_chartalert AS (
   WHERE rn = 1
 ),
 
+claims_by_appt AS (
+  SELECT
+    c.patientid,
+    c.claimservicedate,
+    c.claimid
+  FROM claim c
+  WHERE c.claimservicedate >= DATE_FROM_PARTS(YEAR(CURRENT_DATE), 8, 1)
+    AND c.claimservicedate <  DATE_FROM_PARTS(YEAR(CURRENT_DATE), 11, 1)
+  GROUP BY
+    c.patientid,
+    c.claimservicedate,
+    c.claimid
+),
+
 transfers_by_appt AS (
   SELECT
     c.patientid,
@@ -476,7 +490,7 @@ SELECT
   pca.note                                AS "NOTES",
   NULL                                    AS "STATUS",
 
-  ta.claimid_representative               AS "CLAIM_NUMBER",
+  COALESCE(ta.claimid_representative, ca.claimid) AS "CLAIM_NUMBER",
   NULL                                    AS "STATUS_CLAIM",
   NULL                                    AS "EOB_RECEIVED",
 
@@ -513,9 +527,13 @@ LEFT JOIN ins_named in1
  AND in1.rn = 1
 LEFT JOIN patient_chartalert pca
   ON pca.patientid = ap.PATIENTID
+LEFT JOIN claims_by_appt ca
+  ON ca.patientid        = ap.PATIENTID
+ AND ABS(DATEDIFF('day', ca.claimservicedate, DATE(ap.APPOINTMENTDATE))) <= 1
 LEFT JOIN transfers_by_appt ta
   ON ta.patientid        = ap.PATIENTID
- AND ta.claimservicedate = DATE(ap.APPOINTMENTDATE)
+ AND ta.claimservicedate = ca.claimservicedate
+ AND ta.claimid = ca.claimid
 ORDER BY
   ap.APPOINTMENTDATE DESC,
   ap.PATIENTID
@@ -1526,6 +1544,20 @@ patient_chartalert AS (
   WHERE rn = 1
 ),
 
+claims_by_appt AS (
+  SELECT
+    c.patientid,
+    c.claimservicedate,
+    c.claimid
+  FROM claim c
+  WHERE c.claimservicedate >= DATE_FROM_PARTS(YEAR(CURRENT_DATE), 8, 1)
+    AND c.claimservicedate <  DATE_FROM_PARTS(YEAR(CURRENT_DATE), 11, 1)
+  GROUP BY
+    c.patientid,
+    c.claimservicedate,
+    c.claimid
+),
+
 transfers_by_appt AS (
   SELECT
     c.patientid,
@@ -1570,7 +1602,7 @@ SELECT
   NULL                                    AS "INITIALS",
   pca.note                                AS "NOTES",
   NULL                                    AS "STATUS",
-  ta.claimid_representative               AS "CLAIM_NUMBER",
+  COALESCE(ta.claimid_representative, ca.claimid) AS "CLAIM_NUMBER",
   NULL                                    AS "STATUS_CLAIM",
   CASE
     WHEN ta.amount_positive IS NOT NULL THEN ta.amount_positive
@@ -1598,7 +1630,7 @@ LEFT JOIN PATIENT p
   ON p.patientid = ap.PATIENTID
 LEFT JOIN transfers_by_appt ta
   ON ta.patientid        = ap.PATIENTID
- AND ta.claimservicedate = DATE(ap.APPOINTMENTDATE)
+ AND ABS(DATEDIFF('day', ta.claimservicedate, DATE(ap.APPOINTMENTDATE))) <= 1
 WHERE
   (
     COALESCE(ta.reason_positive, ta.reason_negative, '') NOT ILIKE '%ACH%'
