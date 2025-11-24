@@ -3624,14 +3624,10 @@ export class DatabaseStorage implements IStorage {
           
           // Only update if not completed
           if (!existingTask.taskCompleted) {
-            // Force year to 2024 to correct for server clock being in 2025
-            const checkInDate = task.appointmentCheckInDateTime ? new Date(task.appointmentCheckInDateTime) : null;
-            if (checkInDate) checkInDate.setFullYear(2024);
-            
             await db
               .update(frontDeskTasks)
               .set({
-                appointmentCheckInDateTime: checkInDate,
+                appointmentCheckInDateTime: task.appointmentCheckInDateTime ? new Date(task.appointmentCheckInDateTime) : null,
                 firstName: task.firstName,
                 lastName: task.lastName,
                 appointmentType: task.appointmentType,
@@ -3663,15 +3659,9 @@ export class DatabaseStorage implements IStorage {
           }
         } else {
           // Insert new task
-          // Force year to 2024 to correct for server clock being in 2025
-          const apptDate = new Date(task.appointmentDate);
-          apptDate.setFullYear(2024);
-          const checkInDate = task.appointmentCheckInDateTime ? new Date(task.appointmentCheckInDateTime) : null;
-          if (checkInDate) checkInDate.setFullYear(2024);
-          
           await db.insert(frontDeskTasks).values({
-            appointmentDate: apptDate,
-            appointmentCheckInDateTime: checkInDate,
+            appointmentDate: new Date(task.appointmentDate),
+            appointmentCheckInDateTime: task.appointmentCheckInDateTime ? new Date(task.appointmentCheckInDateTime) : null,
             patientId: task.patientId,
             firstName: task.firstName,
             lastName: task.lastName,
