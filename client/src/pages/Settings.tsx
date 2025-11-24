@@ -82,7 +82,7 @@ export default function Settings() {
   });
   
   // Fetch modules for all users to display in table
-  const { data: allUserModules = {} } = useQuery<Record<string, Module[]>>({
+  const { data: allUserModules = {}, refetch: refetchAllUserModules } = useQuery<Record<string, Module[]>>({
     queryKey: ['/api/users/all-modules'],
     queryFn: async () => {
       if (!users || users.length === 0) return {};
@@ -98,6 +98,7 @@ export default function Settings() {
       results.forEach(({ userId, modules }) => {
         modulesMap[userId] = modules;
       });
+      console.log('[Settings] All user modules loaded:', modulesMap);
       return modulesMap;
     },
     enabled: !!users && users.length > 0,
@@ -185,6 +186,7 @@ export default function Settings() {
       queryClient.invalidateQueries({ queryKey: ['/api/users'] });
       queryClient.invalidateQueries({ queryKey: ['/api/users/all-modules'] });
       refetchUserModules();
+      refetchAllUserModules();
       setModulesDialogOpen(false);
       setSelectedUser(null);
       setSelectedModules([]);
