@@ -47,6 +47,14 @@ import { hasCapability } from "@/lib/capabilities";
 import { useQuery } from "@tanstack/react-query";
 import { useT } from "@/i18n/I18nContext";
 
+type Module = {
+  id: string;
+  name: string;
+  displayName: string;
+  description: string;
+  isActive: boolean;
+};
+
 export function AppSidebar() {
   const t = useT();
   const [location] = useLocation();
@@ -61,6 +69,20 @@ export function AppSidebar() {
   
   // Check if user is care manager
   const isCareManager = user?.role === 'care_manager';
+  
+  // Fetch user's assigned modules
+  const { data: userModules = [] } = useQuery<Module[]>({
+    queryKey: ['/api/users', user?.id, 'modules'],
+    enabled: !!user?.id,
+  });
+  
+  // Helper function to check if user has access to a module
+  const hasModuleAccess = (moduleName: string): boolean => {
+    // Admins have access to everything
+    if (isAdmin) return true;
+    // Check if user has this specific module assigned
+    return userModules.some((module) => module.name === moduleName);
+  };
   
   // Fetch medication statistics
   const { data: medicationStats } = useQuery<Record<string, Record<string, number>>>({
@@ -97,29 +119,32 @@ export function AppSidebar() {
       </SidebarHeader>
 
       <SidebarContent>
-        {/* Dashboard Link */}
-        <SidebarGroup>
-          <SidebarGroupContent>
-            <SidebarMenu>
-              <SidebarMenuItem>
-                <SidebarMenuButton 
-                  asChild 
-                  className={location === "/" ? "bg-sidebar-accent" : ""}
-                  data-testid="nav-dashboard"
-                >
-                  <Link href="/">
-                    <Home className="h-4 w-4" />
-                    <span>{t("nav.dashboard")}</span>
-                  </Link>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-            </SidebarMenu>
-          </SidebarGroupContent>
-        </SidebarGroup>
+        {/* Dashboard Link - Module: dashboard */}
+        {hasModuleAccess('dashboard') && (
+          <SidebarGroup>
+            <SidebarGroupContent>
+              <SidebarMenu>
+                <SidebarMenuItem>
+                  <SidebarMenuButton 
+                    asChild 
+                    className={location === "/" ? "bg-sidebar-accent" : ""}
+                    data-testid="nav-dashboard"
+                  >
+                    <Link href="/">
+                      <Home className="h-4 w-4" />
+                      <span>{t("nav.dashboard")}</span>
+                    </Link>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              </SidebarMenu>
+            </SidebarGroupContent>
+          </SidebarGroup>
+        )}
 
-        {/* Medication Menus */}
-        <SidebarGroup>
-          <SidebarGroupLabel>{t("nav.medications")}</SidebarGroupLabel>
+        {/* Medication Menus - Module: dispensing */}
+        {hasModuleAccess('dispensing') && (
+          <SidebarGroup>
+            <SidebarGroupLabel>{t("nav.medications")}</SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
               {medications.map((medication) => (
@@ -168,6 +193,7 @@ export function AppSidebar() {
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
+        )}
 
         {/* Additional Navigation */}
         <SidebarGroup>
@@ -189,7 +215,7 @@ export function AppSidebar() {
               </SidebarMenuItem>
               
               {/* Only visible to care_manager: Care Manager Dashboard */}
-              {isCareManager && (
+              {hasModuleAccess('care_manager') && (
                 <SidebarMenuItem>
                   <SidebarMenuButton 
                     asChild 
@@ -204,21 +230,25 @@ export function AppSidebar() {
                 </SidebarMenuItem>
               )}
               
-              {/* Visible to Front Desk, Manager, and Admin: Front Desk Tasks & Billing */}
-              {user && (user.role === 'front_desk' || user.role === 'manager' || user.role === 'admin') && (
+              {/* Front Desk Tasks - Module: front_desk */}
+              {hasModuleAccess('front_desk') && (
+                <SidebarMenuItem>
+                  <SidebarMenuButton 
+                    asChild 
+                    className={location === "/front-desk" ? "bg-sidebar-accent" : ""}
+                    data-testid="nav-front-desk"
+                  >
+                    <Link href="/front-desk">
+                      <CheckSquare className="h-4 w-4" />
+                      <span>{t("nav.frontDeskTasks")}</span>
+                    </Link>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              )}
+              
+              {/* Billing - Module: billing */}
+              {hasModuleAccess('billing') && (
                 <>
-                  <SidebarMenuItem>
-                    <SidebarMenuButton 
-                      asChild 
-                      className={location === "/front-desk" ? "bg-sidebar-accent" : ""}
-                      data-testid="nav-front-desk"
-                    >
-                      <Link href="/front-desk">
-                        <CheckSquare className="h-4 w-4" />
-                        <span>{t("nav.frontDeskTasks")}</span>
-                      </Link>
-                    </SidebarMenuButton>
-                  </SidebarMenuItem>
                   <SidebarMenuItem>
                     <SidebarMenuButton 
                       asChild 
@@ -243,7 +273,7 @@ export function AppSidebar() {
                       </Link>
                     </SidebarMenuButton>
                   </SidebarMenuItem>
-                  {(user.role === 'admin' || user.role === 'manager') && (
+                  {(user && (user.role === 'admin' || user.role === 'manager')) && (
                     <SidebarMenuItem>
                       <SidebarMenuButton 
                         asChild 
@@ -286,8 +316,8 @@ export function AppSidebar() {
                 </SidebarMenuButton>
               </SidebarMenuItem>
               
-              {/* Visible to Admin: Inventory */}
-              {isAdmin && (
+              {/* Inventory - Module: inventory */}
+              {hasModuleAccess('inventory') && (
                 <SidebarMenuItem>
                   <SidebarMenuButton 
                     asChild 
@@ -302,8 +332,8 @@ export function AppSidebar() {
                 </SidebarMenuItem>
               )}
               
-              {/* Visible to Admin: Reports */}
-              {isAdmin && (
+              {/* Reports - Module: reports */}
+              {hasModuleAccess('reports') && (
                 <SidebarMenuItem>
                   <SidebarMenuButton 
                     asChild 
@@ -318,8 +348,8 @@ export function AppSidebar() {
                 </SidebarMenuItem>
               )}
               
-              {/* Visible to admin and manager: Settings */}
-              {canManageSettings && (
+              {/* Settings - Module: settings */}
+              {hasModuleAccess('settings') && (
                 <SidebarMenuItem>
                   <SidebarMenuButton 
                     asChild 
