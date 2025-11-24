@@ -2674,9 +2674,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
                        parseFloat(newDeductible || '0') + 
                        parseFloat(newCoinsurance || '0');
       const currentAllowance = parseFloat(currentRecord.allowance || '0');
-      // Balance = MAX(0, Total Debt - Allowance)
-      // Balance should never be negative
-      const newBalance = Math.max(0, totalDebt - currentAllowance);
+      // Balance = Allowance - Total Debt (remaining credit)
+      // Positive = patient has credit left
+      // Negative = patient owes money (debt exceeds allowance)
+      const newBalance = currentAllowance - totalDebt;
       
       // Update the record
       const updates: Partial<z.infer<typeof insertCashPaySchema>> = {
