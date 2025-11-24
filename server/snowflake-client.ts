@@ -490,7 +490,7 @@ SELECT
   pca.note                                AS "NOTES",
   NULL                                    AS "STATUS",
 
-  COALESCE(ta.claimid_representative, ca.claimid) AS "CLAIM_NUMBER",
+  COALESCE(ta.claimid_representative, ca.CLAIMID) AS "CLAIM_NUMBER",
   NULL                                    AS "STATUS_CLAIM",
   NULL                                    AS "EOB_RECEIVED",
 
@@ -528,12 +528,12 @@ LEFT JOIN ins_named in1
 LEFT JOIN patient_chartalert pca
   ON pca.patientid = ap.PATIENTID
 LEFT JOIN claims_by_appt ca
-  ON ca.patientid        = ap.PATIENTID
- AND ABS(DATEDIFF('day', ca.claimservicedate, DATE(ap.APPOINTMENTDATE))) <= 1
+  ON ca.PATIENTID        = ap.PATIENTID
+ AND ABS(DATEDIFF('day', ca.CLAIMSERVICEDATE, DATE(ap.APPOINTMENTDATE))) <= 1
 LEFT JOIN transfers_by_appt ta
   ON ta.patientid        = ap.PATIENTID
- AND ta.claimservicedate = ca.claimservicedate
- AND ta.claimid = ca.claimid
+ AND ta.claimservicedate = ca.CLAIMSERVICEDATE
+ AND ta.claimid = ca.CLAIMID
 ORDER BY
   ap.APPOINTMENTDATE DESC,
   ap.PATIENTID
@@ -553,7 +553,7 @@ WITH appt AS (
     a.STARTCHECKINDATETIME
   FROM APPOINTMENT a
   WHERE a.SCHEDULINGPROVIDER IN (
-      'efoster24','wnunez1','~LAB','Luz_Acosta','ORTIZ_R','~NURSE_VISITS','Jean_Torres_Davila'
+      'efoster24','wnunez1','~LAB','Luz_Acosta','ORTIZ_R','~NURSE_VISITS','Jean_Torres_Davila','mrestrepo10','SEAN_MARCHE'
     )
     AND a.APPOINTMENTDATE >= DATE_TRUNC('YEAR', CURRENT_DATE)
     AND a.APPOINTMENTDATE <  DATEADD('YEAR', 2, DATE_TRUNC('YEAR', CURRENT_DATE))
@@ -1602,7 +1602,7 @@ SELECT
   NULL                                    AS "INITIALS",
   pca.note                                AS "NOTES",
   NULL                                    AS "STATUS",
-  COALESCE(ta.claimid_representative, ca.claimid) AS "CLAIM_NUMBER",
+  COALESCE(ta.claimid_representative, ca.CLAIMID) AS "CLAIM_NUMBER",
   NULL                                    AS "STATUS_CLAIM",
   CASE
     WHEN ta.amount_positive IS NOT NULL THEN ta.amount_positive
