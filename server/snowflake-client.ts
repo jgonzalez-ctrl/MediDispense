@@ -533,7 +533,7 @@ LEFT JOIN claims_by_appt ca
 LEFT JOIN transfers_by_appt ta
   ON ta.patientid        = ap.PATIENTID
  AND ta.claimservicedate = ca.CLAIMSERVICEDATE
- AND ta.claimid = ca.CLAIMID
+ AND ta.claimid_representative = ca.CLAIMID
 ORDER BY
   ap.APPOINTMENTDATE DESC,
   ap.PATIENTID
@@ -1628,9 +1628,13 @@ LEFT JOIN patient_chartalert pca
   ON pca.patientid = ap.PATIENTID
 LEFT JOIN PATIENT p
   ON p.patientid = ap.PATIENTID
+LEFT JOIN claims_by_appt ca
+  ON ca.PATIENTID        = ap.PATIENTID
+ AND ABS(DATEDIFF('day', ca.CLAIMSERVICEDATE, DATE(ap.APPOINTMENTDATE))) <= 1
 LEFT JOIN transfers_by_appt ta
   ON ta.patientid        = ap.PATIENTID
- AND ABS(DATEDIFF('day', ta.claimservicedate, DATE(ap.APPOINTMENTDATE))) <= 1
+ AND ta.claimservicedate = ca.CLAIMSERVICEDATE
+ AND ta.claimid_representative = ca.CLAIMID
 WHERE
   (
     COALESCE(ta.reason_positive, ta.reason_negative, '') NOT ILIKE '%ACH%'
