@@ -30,6 +30,7 @@ import { queryClient, apiRequest } from "@/lib/queryClient";
 
 interface FrontDeskTask {
   appointmentDate: string | Date;
+  appointmentCheckInDateTime: string | null;
   patientId: string;
   firstName: string;
   lastName: string;
@@ -639,7 +640,7 @@ export default function TaskFrontDeskPage() {
                           
                           <TableCell>
                             <Badge variant="outline" className="text-xs">
-                              {task.status === "no_show" ? "Yes" : "No"}
+                              {!task.appointmentCheckInDateTime ? "Yes" : "No"}
                             </Badge>
                           </TableCell>
                           

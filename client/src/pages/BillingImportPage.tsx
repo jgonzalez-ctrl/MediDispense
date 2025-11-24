@@ -10,11 +10,9 @@ import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 
 export default function BillingImportPage() {
-  console.log("🔍 BillingImportPage rendering");
   const t = useT();
   const { toast } = useToast();
   const { user, isLoading } = useAuth();
-  console.log("👤 User:", user, "isLoading:", isLoading);
   const [file, setFile] = useState<File | null>(null);
   const [uploading, setUploading] = useState(false);
   const [result, setResult] = useState<{

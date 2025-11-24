@@ -1458,6 +1458,7 @@ WITH appt AS (
       a.APPOINTMENTDATE,
       a.APPOINTMENTSTARTTIME,
       a.STARTCHECKINDATETIME,
+      a.APPOINTMENTCHECKINDATETIME,
       ROW_NUMBER() OVER (
         PARTITION BY a.PATIENTID, DATE(a.APPOINTMENTDATE)
         ORDER BY a.APPOINTMENTSTARTTIME
@@ -1552,6 +1553,7 @@ transfers_by_appt AS (
 
 SELECT
   ap.APPOINTMENTDATE                      AS "DATE",
+  ap.APPOINTMENTCHECKINDATETIME           AS "CHECK_IN_DATETIME",
   ap.PATIENTID                            AS "PATIENT_ID",
   p.FIRSTNAME                             AS "FIRST_NAME",
   p.LASTNAME                              AS "LAST_NAME",
@@ -1614,6 +1616,7 @@ ORDER BY
       
       const tasks = rows.map((row: any) => ({
         appointmentDate: this.normalizeDateString(row.DATE),
+        appointmentCheckInDateTime: row.CHECK_IN_DATETIME ? this.normalizeDateString(row.CHECK_IN_DATETIME) : null,
         patientId: String(row.PATIENT_ID || ''),
         firstName: String(row.FIRST_NAME || ''),
         lastName: String(row.LAST_NAME || ''),
