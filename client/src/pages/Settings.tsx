@@ -80,6 +80,28 @@ export default function Settings() {
     queryKey: ['/api/users', selectedUser?.id, 'modules'],
     enabled: !!selectedUser && modulesDialogOpen,
   });
+  
+  // Fetch modules for all users to display in table
+  const { data: allUserModules = {} } = useQuery<Record<string, Module[]>>({
+    queryKey: ['/api/users/all-modules'],
+    queryFn: async () => {
+      if (!users || users.length === 0) return {};
+      
+      const modulePromises = users.map(async (user) => {
+        const res = await fetch(`/api/users/${user.id}/modules`);
+        const modules = await res.json();
+        return { userId: user.id, modules };
+      });
+      
+      const results = await Promise.all(modulePromises);
+      const modulesMap: Record<string, Module[]> = {};
+      results.forEach(({ userId, modules }) => {
+        modulesMap[userId] = modules;
+      });
+      return modulesMap;
+    },
+    enabled: !!users && users.length > 0,
+  });
 
   // Create user mutation
   const createMutation = useMutation({
@@ -161,6 +183,7 @@ export default function Settings() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/users'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/users/all-modules'] });
       refetchUserModules();
       setModulesDialogOpen(false);
       setSelectedUser(null);
@@ -599,6 +622,7 @@ export default function Settings() {
                     <TableHead>Full Name</TableHead>
                     <TableHead>Email</TableHead>
                     <TableHead>Role</TableHead>
+                    <TableHead>Modules</TableHead>
                     <TableHead>Status</TableHead>
                     <TableHead className="text-right">Actions</TableHead>
                   </TableRow>
@@ -619,6 +643,26 @@ export default function Settings() {
                         <Badge variant={getRoleBadgeVariant(user.role)} data-testid={`badge-role-${user.id}`}>
                           {formatRole(user.role)}
                         </Badge>
+                      </TableCell>
+                      <TableCell>
+                        <div className="flex flex-wrap gap-1">
+                          {allUserModules[user.id] && allUserModules[user.id].length > 0 ? (
+                            allUserModules[user.id].map((module) => (
+                              <Badge 
+                                key={module.id} 
+                                variant="outline" 
+                                className="text-xs"
+                                data-testid={`badge-module-${user.id}-${module.id}`}
+                              >
+                                {module.name}
+                              </Badge>
+                            ))
+                          ) : (
+                            <span className="text-sm text-muted-foreground" data-testid={`text-no-modules-${user.id}`}>
+                              No modules
+                            </span>
+                          )}
+                        </div>
                       </TableCell>
                       <TableCell>
                         <Badge 
