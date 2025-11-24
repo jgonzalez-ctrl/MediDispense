@@ -2519,7 +2519,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       const monthYear = req.query.monthYear as string | undefined;
       const records = await storage.getCashPayRecords(monthYear);
-      res.json(records);
+      
+      // Normalize dates to prevent timezone offset issues
+      const normalizedRecords = records.map(record => ({
+        ...record,
+        appointmentDate: record.appointmentDate instanceof Date 
+          ? new Date(record.appointmentDate.getFullYear(), record.appointmentDate.getMonth(), record.appointmentDate.getDate(), 12, 0, 0)
+          : record.appointmentDate,
+        eobReceived: record.eobReceived instanceof Date
+          ? new Date(record.eobReceived.getFullYear(), record.eobReceived.getMonth(), record.eobReceived.getDate(), 12, 0, 0)
+          : record.eobReceived
+      }));
+      
+      res.json(normalizedRecords);
     } catch (error) {
       console.error("Error fetching cash-pay records:", error);
       res.status(500).json({ error: "Failed to fetch cash-pay records" });
@@ -2538,7 +2550,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (!record) {
         return res.status(404).json({ error: "Record not found" });
       }
-      res.json(record);
+      
+      // Normalize dates to prevent timezone offset issues
+      const normalizedRecord = {
+        ...record,
+        appointmentDate: record.appointmentDate instanceof Date 
+          ? new Date(record.appointmentDate.getFullYear(), record.appointmentDate.getMonth(), record.appointmentDate.getDate(), 12, 0, 0)
+          : record.appointmentDate,
+        eobReceived: record.eobReceived instanceof Date
+          ? new Date(record.eobReceived.getFullYear(), record.eobReceived.getMonth(), record.eobReceived.getDate(), 12, 0, 0)
+          : record.eobReceived
+      };
+      
+      res.json(normalizedRecord);
     } catch (error) {
       console.error("Error fetching cash-pay record:", error);
       res.status(500).json({ error: "Failed to fetch cash-pay record" });
