@@ -3343,7 +3343,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   // Front Desk: Mark task as completed - uses front_desk_tasks table
   const completeTaskSchema = z.object({
-    notes: z.string().optional(),
+    notes: z.string().min(1, "Notes are required to complete a task"),
   });
 
   app.patch("/api/front-desk/complete-task/:taskId", requireAuth, async (req, res) => {
@@ -3355,7 +3355,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const validation = completeTaskSchema.safeParse(req.body);
       if (!validation.success) {
         return res.status(400).json({ 
-          error: "Invalid request data", 
+          error: validation.error.errors[0]?.message || "Invalid request data", 
           details: validation.error.errors 
         });
       }

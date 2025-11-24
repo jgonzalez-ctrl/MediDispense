@@ -5,7 +5,16 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import {
   Select,
   SelectContent,
@@ -72,6 +81,14 @@ interface CompletedTask {
   firstName: string;
   lastName: string;
   appointmentDate: string | Date;
+  appointmentType: string | null;
+  provider: string | null;
+  insurance: string | null;
+  copay: string | null;
+  deductible: string | null;
+  coinsurance: string | null;
+  balance: string | null;
+  sigExpirationDate: string | Date | null;
   taskCompletedAt: string | Date;
   taskCompletedBy: string;
   taskCompletedNotes: string | null;
@@ -140,6 +157,9 @@ export default function TaskFrontDeskPage() {
   const [selectedDate, setSelectedDate] = useState<string>("all");
   const [selectedProvider, setSelectedProvider] = useState<string>("all");
   const [paymentUpdates, setPaymentUpdates] = useState<Record<string, { type: string; amount: string }>>({});
+  const [completeDialogOpen, setCompleteDialogOpen] = useState(false);
+  const [selectedTaskToComplete, setSelectedTaskToComplete] = useState<FrontDeskTask | null>(null);
+  const [completionNotes, setCompletionNotes] = useState("");
 
   const today = new Date();
   const weekStart = startOfWeek(today, { weekStartsOn: 0 });
@@ -173,12 +193,15 @@ export default function TaskFrontDeskPage() {
   const uniqueProviders = Array.from(new Set(tasks.map(task => task.provider || t("frontDesk.unknown")))).sort();
 
   const completeTaskMutation = useMutation({
-    mutationFn: async (task: FrontDeskTask) => {
-      return await apiRequest("PATCH", `/api/front-desk/complete-task/${task.id}`, {});
+    mutationFn: async ({ taskId, notes }: { taskId: string; notes: string }) => {
+      return await apiRequest("PATCH", `/api/front-desk/complete-task/${taskId}`, { notes });
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/front-desk/tasks"] });
       queryClient.invalidateQueries({ queryKey: ["/api/front-desk/completed-tasks"] });
+      setCompleteDialogOpen(false);
+      setCompletionNotes("");
+      setSelectedTaskToComplete(null);
       toast({
         title: t("frontDesk.taskCompleted") || "Task Completed",
         description: t("frontDesk.taskMarkedAsCompleted") || "Task has been marked as completed successfully",
@@ -304,8 +327,27 @@ export default function TaskFrontDeskPage() {
       }
     }
     
-    // Complete the task
-    completeTaskMutation.mutate(task);
+    // Open dialog to collect notes before completing
+    setSelectedTaskToComplete(task);
+    setCompleteDialogOpen(true);
+  };
+  
+  const confirmCompleteTask = () => {
+    if (!selectedTaskToComplete) return;
+    
+    if (!completionNotes.trim()) {
+      toast({
+        title: t("frontDesk.error") || "Error",
+        description: "Please enter a note before completing the task",
+        variant: "destructive",
+      });
+      return;
+    }
+    
+    completeTaskMutation.mutate({
+      taskId: selectedTaskToComplete.id,
+      notes: completionNotes,
+    });
   };
 
   const handlePaymentTypeChange = (taskKey: string, type: string) => {
@@ -743,37 +785,108 @@ export default function TaskFrontDeskPage() {
                     </CardTitle>
                   </CardHeader>
                   <CardContent>
-                    <Table>
-                      <TableHeader>
-                        <TableRow>
-                          <TableHead>{t("frontDesk.patientId")}</TableHead>
-                          <TableHead>{t("completedTasks.appointmentDate")}</TableHead>
-                          <TableHead>{t("completedTasks.completedDate")}</TableHead>
-                          <TableHead>{t("completedTasks.completedBy")}</TableHead>
-                          <TableHead>{t("completedTasks.notes")}</TableHead>
-                        </TableRow>
-                      </TableHeader>
-                      <TableBody>
-                        {tasks.map((task) => (
-                          <TableRow key={task.id}>
-                            <TableCell className="font-medium">
-                              <div>
-                                <div>{task.patientId}</div>
-                                <div className="text-xs text-muted-foreground">
-                                  {task.firstName} {task.lastName}
-                                </div>
-                              </div>
-                            </TableCell>
-                            <TableCell>{formatDateLocal(task.appointmentDate)}</TableCell>
-                            <TableCell>{formatDateLocal(task.taskCompletedAt)}</TableCell>
-                            <TableCell>{task.completedByFullName}</TableCell>
-                            <TableCell className="text-muted-foreground">
-                              {task.taskCompletedNotes || "-"}
-                            </TableCell>
+                    <ScrollArea className="h-[calc(100vh-500px)]">
+                      <Table>
+                        <TableHeader>
+                          <TableRow>
+                            <TableHead>{t("frontDesk.date")}</TableHead>
+                            <TableHead>{t("frontDesk.patientId")}</TableHead>
+                            <TableHead>{t("frontDesk.insurance")}</TableHead>
+                            <TableHead>{t("frontDesk.appointmentType")}</TableHead>
+                            <TableHead>{t("frontDesk.payment")}</TableHead>
+                            <TableHead>{t("frontDesk.signExpiration")}</TableHead>
+                            <TableHead>{t("frontDesk.balance")}</TableHead>
+                            <TableHead>{t("completedTasks.completedDate")}</TableHead>
+                            <TableHead>{t("completedTasks.completedBy")}</TableHead>
+                            <TableHead>{t("completedTasks.notes")}</TableHead>
                           </TableRow>
-                        ))}
-                      </TableBody>
-                    </Table>
+                        </TableHeader>
+                        <TableBody>
+                          {tasks.map((task) => {
+                            const needsSignatureRenewal = isSignatureExpired({ sigExpirationDate: task.sigExpirationDate } as FrontDeskTask);
+                            const currentPaymentType = getCurrentPaymentType(task as any);
+                            const currentPaymentAmount = getCurrentPaymentAmount(task as any);
+                            
+                            return (
+                              <TableRow key={task.id}>
+                                <TableCell className="font-medium">
+                                  {formatDateLocal(task.appointmentDate)}
+                                </TableCell>
+                                
+                                <TableCell>
+                                  <div>
+                                    <div className="font-medium">{task.patientId}</div>
+                                    <div className="text-xs text-muted-foreground">
+                                      {task.firstName} {task.lastName}
+                                    </div>
+                                  </div>
+                                </TableCell>
+                                
+                                <TableCell>
+                                  <div className="font-medium">{task.insurance || "-"}</div>
+                                </TableCell>
+                                
+                                <TableCell>
+                                  <div className="text-sm">{task.appointmentType || "-"}</div>
+                                </TableCell>
+                                
+                                <TableCell>
+                                  {task.insurance !== "BLISS CARES PROGRAM" && (currentPaymentType || currentPaymentAmount > 0) ? (
+                                    <div className="text-sm">
+                                      <div>
+                                        <span className="font-medium">{currentPaymentType}:</span> ${currentPaymentAmount.toFixed(2)}
+                                      </div>
+                                    </div>
+                                  ) : (
+                                    "-"
+                                  )}
+                                </TableCell>
+                                
+                                <TableCell>
+                                  {task.insurance === "BLISS CARES PROGRAM" && task.sigExpirationDate ? (
+                                    <div>
+                                      <div className={needsSignatureRenewal ? "text-destructive font-medium" : ""}>
+                                        {formatDateLocal(task.sigExpirationDate)}
+                                      </div>
+                                      {needsSignatureRenewal && (
+                                        <Badge variant="destructive" className="mt-1 text-xs">
+                                          <AlertTriangle className="h-3 w-3 mr-1" />
+                                          {t("frontDesk.signatureExpiredNote")}
+                                        </Badge>
+                                      )}
+                                    </div>
+                                  ) : (
+                                    "-"
+                                  )}
+                                </TableCell>
+                                
+                                <TableCell>
+                                  {task.balance != null ? (
+                                    <span className={parseFloat(task.balance) > 0 ? "font-medium text-destructive" : ""}>
+                                      ${parseFloat(task.balance).toFixed(2)}
+                                    </span>
+                                  ) : (
+                                    "-"
+                                  )}
+                                </TableCell>
+                                
+                                <TableCell>{formatDateLocal(task.taskCompletedAt)}</TableCell>
+                                
+                                <TableCell>
+                                  <div className="font-medium text-sm">{task.completedByFullName}</div>
+                                </TableCell>
+                                
+                                <TableCell className="max-w-xs">
+                                  <div className="text-sm text-muted-foreground truncate" title={task.taskCompletedNotes || ""}>
+                                    {task.taskCompletedNotes || "-"}
+                                  </div>
+                                </TableCell>
+                              </TableRow>
+                            );
+                          })}
+                        </TableBody>
+                      </Table>
+                    </ScrollArea>
                   </CardContent>
                 </Card>
               ))}
@@ -781,6 +894,76 @@ export default function TaskFrontDeskPage() {
           )}
         </TabsContent>
       </Tabs>
+
+      {/* Complete Task Dialog */}
+      <Dialog open={completeDialogOpen} onOpenChange={setCompleteDialogOpen}>
+        <DialogContent data-testid="dialog-complete-task">
+          <DialogHeader>
+            <DialogTitle>{t("frontDesk.completeTask")}</DialogTitle>
+            <DialogDescription>
+              {t("frontDesk.completeTaskDescription") || "Please add a note before completing this task. Notes are required."}
+            </DialogDescription>
+          </DialogHeader>
+          
+          <div className="space-y-4">
+            {selectedTaskToComplete && (
+              <div className="p-4 border rounded-lg bg-muted/50">
+                <div className="grid grid-cols-2 gap-2 text-sm">
+                  <div>
+                    <span className="font-medium">{t("frontDesk.patientId")}:</span> {selectedTaskToComplete.patientId}
+                  </div>
+                  <div>
+                    <span className="font-medium">{t("frontDesk.date")}:</span> {formatDateLocal(selectedTaskToComplete.appointmentDate)}
+                  </div>
+                  <div className="col-span-2">
+                    <span className="font-medium">{t("frontDesk.patientName")}:</span> {selectedTaskToComplete.firstName} {selectedTaskToComplete.lastName}
+                  </div>
+                </div>
+              </div>
+            )}
+            
+            <div className="space-y-2">
+              <Label htmlFor="completion-notes" className="text-base">
+                {t("completedTasks.notes")} <span className="text-destructive">*</span>
+              </Label>
+              <Textarea
+                id="completion-notes"
+                placeholder={t("frontDesk.enterNotes") || "Enter notes about this task completion..."}
+                value={completionNotes}
+                onChange={(e) => setCompletionNotes(e.target.value)}
+                rows={4}
+                data-testid="textarea-completion-notes"
+              />
+              {!completionNotes.trim() && (
+                <p className="text-sm text-muted-foreground">
+                  {t("frontDesk.notesRequired") || "Notes are required to complete this task"}
+                </p>
+              )}
+            </div>
+          </div>
+          
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => {
+                setCompleteDialogOpen(false);
+                setCompletionNotes("");
+              }}
+              data-testid="button-cancel-complete"
+            >
+              {t("common.cancel") || "Cancel"}
+            </Button>
+            <Button
+              onClick={confirmCompleteTask}
+              disabled={!completionNotes.trim() || completeTaskMutation.isPending}
+              data-testid="button-confirm-complete"
+            >
+              {completeTaskMutation.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+              {t("frontDesk.completeTask")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
