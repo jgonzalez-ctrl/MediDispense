@@ -3628,6 +3628,34 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // ===== Snowflake Connection Test Endpoint =====
+  
+  app.get("/api/snowflake/test-connection", requireAuth, requireRole('admin', 'manager'), async (req, res) => {
+    try {
+      console.log('[SNOWFLAKE TEST] Testing connection from IP:', req.ip);
+      const { snowflakeClient } = await import("./snowflake-client");
+      
+      const result = await snowflakeClient.execute({
+        sqlText: "SELECT CURRENT_TIMESTAMP() as test_time, CURRENT_USER() as user_name",
+      });
+      
+      res.json({ 
+        success: true, 
+        message: "Connection successful",
+        data: result,
+        serverIp: req.ip
+      });
+    } catch (error: any) {
+      console.error('[SNOWFLAKE TEST] Connection failed:', error);
+      res.status(500).json({ 
+        success: false, 
+        error: error.message || "Connection failed",
+        code: error.code,
+        serverIp: req.ip
+      });
+    }
+  });
+
   // AI Translation routes
   app.get("/api/translations/:language", async (req, res) => {
     try {

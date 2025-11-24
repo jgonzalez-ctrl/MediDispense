@@ -278,6 +278,33 @@ export default function Settings() {
     },
   });
 
+  // Test Snowflake connection
+  const testSnowflakeConnection = async () => {
+    try {
+      const res = await apiRequest('GET', '/api/snowflake/test-connection', {});
+      const data = await res.json();
+      
+      if (data.success) {
+        toast({
+          title: "✅ Connection Successful",
+          description: `Snowflake connection is working correctly. Server IP: ${data.serverIp}`,
+        });
+      } else {
+        toast({
+          title: "❌ Connection Failed",
+          description: data.error || "Unable to connect to Snowflake",
+          variant: "destructive",
+        });
+      }
+    } catch (error: any) {
+      toast({
+        title: "❌ Connection Test Failed",
+        description: error.message || "Failed to test Snowflake connection",
+        variant: "destructive",
+      });
+    }
+  };
+  
   // Handle closing sync progress dialog (prevent closing while syncs are running)
   const handleSyncProgressClose = (open: boolean) => {
     if (!open) {
@@ -618,6 +645,14 @@ export default function Settings() {
                 Synchronize all data from Snowflake: External Orders, B20 Diagnosis, Care Manager Patients, and Billing Records. This will update all modules with the latest information.
               </p>
             </div>
+            <Button 
+              onClick={testSnowflakeConnection}
+              variant="outline"
+              data-testid="button-test-snowflake"
+            >
+              <Circle className="h-4 w-4 mr-2" />
+              Test Snowflake Connection
+            </Button>
             <Button 
               onClick={handleSyncAll}
               disabled={syncInFlight}
