@@ -82,14 +82,19 @@ export default function Settings() {
   });
   
   // Fetch modules for all users to display in table
-  const { data: allUserModules = {}, refetch: refetchAllUserModules } = useQuery<Record<string, Module[]>>({
+  const { data: allUserModules = {}, refetch: refetchAllUserModules, isLoading: isLoadingModules } = useQuery<Record<string, Module[]>>({
     queryKey: ['/api/users/all-modules'],
     queryFn: async () => {
-      if (!users || users.length === 0) return {};
+      console.log('[Settings] Fetching modules for all users...');
+      if (!users || users.length === 0) {
+        console.log('[Settings] No users, returning empty modules map');
+        return {};
+      }
       
       const modulePromises = users.map(async (user) => {
         const res = await fetch(`/api/users/${user.id}/modules`);
         const modules = await res.json();
+        console.log(`[Settings] User ${user.username} (${user.id}) has ${modules.length} modules:`, modules);
         return { userId: user.id, modules };
       });
       
@@ -99,6 +104,7 @@ export default function Settings() {
         modulesMap[userId] = modules;
       });
       console.log('[Settings] All user modules loaded:', modulesMap);
+      console.log('[Settings] Module map keys:', Object.keys(modulesMap));
       return modulesMap;
     },
     enabled: !!users && users.length > 0,
