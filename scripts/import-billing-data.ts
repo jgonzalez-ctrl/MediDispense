@@ -115,13 +115,13 @@ async function importBillingData() {
         amount = Math.abs(parseFloat(amountDuplicated)).toFixed(2);
       }
 
-      // Calculate balance: Allowance - Total Debt (remaining credit)
-      // Positive = credit available, Negative = patient owes
+      // Calculate balance: MAX(0, Allowance - Received)
+      // Represents credit remaining from allowance (never negative)
       const totalDebt = 
         parseFloat(copay || '0') + 
         parseFloat(deductible || '0') + 
         parseFloat(coinsurance || '0');
-      const balance = (parseFloat(allowance) - totalDebt).toFixed(2);
+      const balance = Math.max(0, parseFloat(allowance) - totalDebt).toFixed(2);
 
       // Calculate reconciliation flags
       const claimAmount = parseFloat(amount || '0');

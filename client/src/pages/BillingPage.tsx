@@ -258,11 +258,11 @@ function BillingDetailModal({ record, isOpen, onClose }: BillingDetailModalProps
     parseFloat(deductible || "0") +
     parseFloat(coinsurance || "0");
   const allowance = parseFloat(record.allowance || "0");
-  // Balance = Allowance - Total Debt (remaining credit)
-  // Positive = patient has credit available
-  // Negative = patient owes money (debt exceeds allowance)
-  const balance = allowance - totalDebt;
-  // Patient Due = what patient actually owes (for collection)
+  // Balance = MAX(0, Allowance - Received)
+  // Represents credit remaining from allowance (never negative)
+  const balance = Math.max(0, allowance - totalDebt);
+  // Patient Due = MAX(0, Received - Allowance)
+  // What patient owes when received exceeds allowance
   const patientDue = Math.max(0, totalDebt - allowance);
 
   return (
@@ -495,7 +495,7 @@ function BillingDetailModal({ record, isOpen, onClose }: BillingDetailModalProps
                 </div>
                 <div className="flex justify-between text-base font-bold border-t pt-2">
                   <span>{t("billing.modal.balance")}</span>
-                  <span className={balance < 0 ? "text-red-600 dark:text-red-400" : "text-green-600 dark:text-green-400"}>
+                  <span className="text-green-600 dark:text-green-400">
                     ${balance.toFixed(2)}
                   </span>
                 </div>
@@ -1050,10 +1050,8 @@ export default function BillingPage() {
                         <td className="px-2 py-1.5 text-right border-r border-border text-green-600 dark:text-green-400">
                           ${parseFloat(record.allowance || "0").toFixed(2)}
                         </td>
-                        <td className="px-2 py-1.5 text-right border-r border-border font-semibold">
-                          <span className={balance < 0 ? "text-red-600 dark:text-red-400" : "text-green-600 dark:text-green-400"}>
-                            ${balance.toFixed(2)}
-                          </span>
+                        <td className="px-2 py-1.5 text-right border-r border-border font-semibold text-green-600 dark:text-green-400">
+                          ${balance.toFixed(2)}
                         </td>
                         <td className="px-2 py-1.5 text-right border-r border-border">
                           {patientDue > 0 ? (

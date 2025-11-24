@@ -3114,13 +3114,14 @@ export class DatabaseStorage implements IStorage {
     }
 
     // Ensure required fields have values
-    // Calculate default balance: Allowance - Total Debt (remaining credit)
+    // Calculate default balance: MAX(0, Allowance - Received)
+    // Represents credit remaining from allowance (never negative)
     const copay = parseFloat(data.copay || '0');
     const deductible = parseFloat(data.deductible || '0');
     const coinsurance = parseFloat(data.coinsurance || '0');
     const allowance = parseFloat(data.allowance || '150');
     const totalDebt = copay + deductible + coinsurance;
-    const calculatedBalance = allowance - totalDebt;
+    const calculatedBalance = Math.max(0, allowance - totalDebt);
     
     const recordData = {
       ...data,
@@ -3214,12 +3215,12 @@ export class DatabaseStorage implements IStorage {
         newAllowance = Math.min(totalDebt, 150 * Math.ceil(visits / 2));
       }
 
-      // Calculate new balance: Allowance - Total Debt (remaining credit)
-      // Positive = credit available, Negative = patient owes
+      // Calculate new balance: MAX(0, Allowance - Received)
+      // Represents credit remaining from allowance (never negative)
       const totalDebt = parseFloat(record.copay || '0') + 
                        parseFloat(record.deductible || '0') + 
                        parseFloat(record.coinsurance || '0');
-      const newBalance = newAllowance - totalDebt;
+      const newBalance = Math.max(0, newAllowance - totalDebt);
 
       // Update record
       await db
