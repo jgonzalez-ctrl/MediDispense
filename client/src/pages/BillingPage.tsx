@@ -1075,25 +1075,26 @@ export default function BillingPage() {
                           {record.claimNumber && !isNaN(Number(record.claimNumber)) ? record.claimNumber : "-"}
                         </td>
                         <td className={`px-2 py-1.5 border-r border-border text-xs ${
-                          (record.typeDuplicated || record.amountDuplicated)
+                          record.typeDuplicated
                             ? "font-medium" 
                             : "text-muted-foreground"
                         }`}>
                           {(() => {
                             const typeDup = record.typeDuplicated;
-                            const amountDup = record.amountDuplicated ? parseFloat(record.amountDuplicated) : null;
+                            const amountVal = record.amount ? parseFloat(record.amount) : null;
                             
-                            if (typeDup || amountDup) {
+                            if (typeDup && amountVal !== null) {
                               return (
                                 <div className="flex flex-col gap-0.5">
-                                  {typeDup && <div>{typeDup}</div>}
-                                  {amountDup !== null && amountDup !== 0 && (
-                                    <div className={amountDup < 0 ? "text-red-600 dark:text-red-400" : ""}>
-                                      ${amountDup.toFixed(2)}
-                                    </div>
-                                  )}
+                                  <div>{typeDup}</div>
+                                  <div className={amountVal < 0 ? "text-red-600 dark:text-red-400" : "text-green-600 dark:text-green-400"}>
+                                    ${Math.abs(amountVal).toFixed(2)}
+                                  </div>
                                 </div>
                               );
+                            }
+                            if (typeDup) {
+                              return <div>{typeDup}</div>;
                             }
                             return "-";
                           })()}
