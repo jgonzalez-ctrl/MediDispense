@@ -695,7 +695,9 @@ export default function BillingPage() {
   const { data: records = [], isLoading } = useQuery<CashPay[]>({
     queryKey: ["/api/billing/cash-pay", selectedMonth],
     queryFn: async () => {
-      const response = await fetch(`/api/billing/cash-pay?monthYear=${selectedMonth}`);
+      const response = await fetch(`/api/billing/cash-pay?monthYear=${selectedMonth}`, {
+        credentials: "include",
+      });
       if (!response.ok) throw new Error('Failed to fetch billing records');
       return response.json();
     },
