@@ -3308,86 +3308,89 @@ export class DatabaseStorage implements IStorage {
   }
 
   async recalculateMonthlyAllowanceCascade(monthYear?: string): Promise<{ recordsUpdated: number }> {
-    // Get all records, optionally filtered by month
-    const allRecords = monthYear 
-      ? await this.getCashPayRecords(monthYear)
-      : await this.getCashPayRecords();
-    
-    if (allRecords.length === 0) {
-      return { recordsUpdated: 0 };
-    }
-
-    // Group records by patient_id + month_year
-    const patientMonthGroups = new Map<string, typeof allRecords>();
-    for (const record of allRecords) {
-      const key = `${record.patientId}_${record.monthYear}`;
-      if (!patientMonthGroups.has(key)) {
-        patientMonthGroups.set(key, []);
+    // Use transaction for data consistency
+    return await db.transaction(async (tx) => {
+      // Get all records, optionally filtered by month
+      const allRecords = monthYear 
+        ? await tx.select().from(cashPay).where(eq(cashPay.monthYear, monthYear)).orderBy(asc(cashPay.appointmentDate))
+        : await tx.select().from(cashPay).orderBy(asc(cashPay.appointmentDate));
+      
+      if (allRecords.length === 0) {
+        return { recordsUpdated: 0 };
       }
-      patientMonthGroups.get(key)!.push(record);
-    }
 
-    let recordsUpdated = 0;
-    const BASE_ALLOWANCE = 150;
+      // Group records by patient_id + month_year
+      const patientMonthGroups = new Map<string, typeof allRecords>();
+      for (const record of allRecords) {
+        const key = `${record.patientId}_${record.monthYear}`;
+        if (!patientMonthGroups.has(key)) {
+          patientMonthGroups.set(key, []);
+        }
+        patientMonthGroups.get(key)!.push(record);
+      }
 
-    // Process each patient-month group
-    for (const [key, records] of patientMonthGroups.entries()) {
-      // Sort by appointment date (earliest first)
-      records.sort((a, b) => {
-        const dateA = a.appointmentDate ? new Date(a.appointmentDate).getTime() : 0;
-        const dateB = b.appointmentDate ? new Date(b.appointmentDate).getTime() : 0;
-        return dateA - dateB;
-      });
+      let recordsUpdated = 0;
+      const BASE_ALLOWANCE = 150;
 
-      let runningAllowance = BASE_ALLOWANCE; // Start with $150 for first visit
+      // Process each patient-month group
+      for (const [key, records] of patientMonthGroups.entries()) {
+        // Sort by appointment date (earliest first)
+        records.sort((a, b) => {
+          const dateA = a.appointmentDate ? new Date(a.appointmentDate).getTime() : 0;
+          const dateB = b.appointmentDate ? new Date(b.appointmentDate).getTime() : 0;
+          return dateA - dateB;
+        });
 
-      for (let i = 0; i < records.length; i++) {
-        const record = records[i];
-        const visitNumber = i + 1;
+        let runningAllowance = BASE_ALLOWANCE; // Start with $150 for first visit
 
-        // Calculate total debt for this visit
-        const copay = parseFloat(record.copay || '0');
-        const deductible = parseFloat(record.deductible || '0');
-        const coinsurance = parseFloat(record.coinsurance || '0');
-        const totalDebt = copay + deductible + coinsurance;
+        for (let i = 0; i < records.length; i++) {
+          const record = records[i];
+          const visitNumber = i + 1;
 
-        // For first visit: use $150
-        // For subsequent visits: use the balance from previous visit (if positive), else 0
-        const effectiveAllowance = i === 0 ? BASE_ALLOWANCE : runningAllowance;
+          // Calculate total debt for this visit
+          const copay = parseFloat(record.copay || '0');
+          const deductible = parseFloat(record.deductible || '0');
+          const coinsurance = parseFloat(record.coinsurance || '0');
+          const totalDebt = copay + deductible + coinsurance;
 
-        // Calculate balance: MAX(0, Allowance - Total Debt)
-        // This is the remaining allowance credit (always >= 0)
-        const newBalance = Math.max(0, effectiveAllowance - totalDebt);
+          // For first visit: use $150
+          // For subsequent visits: use the balance from previous visit (if positive), else 0
+          const effectiveAllowance = i === 0 ? BASE_ALLOWANCE : runningAllowance;
 
-        // Update the running allowance for the next visit
-        // Next visit gets whatever balance is left (if positive)
-        runningAllowance = newBalance > 0 ? newBalance : 0;
+          // Calculate balance: MAX(0, Allowance - Total Debt)
+          // This is the remaining allowance credit (always >= 0)
+          const newBalance = Math.max(0, effectiveAllowance - totalDebt);
 
-        // Update record if values changed
-        const currentAllowance = parseFloat(record.allowance || '0');
-        const currentBalance = parseFloat(record.balance || '0');
-        
-        if (Math.abs(currentAllowance - effectiveAllowance) > 0.001 || 
-            Math.abs(currentBalance - newBalance) > 0.001 ||
-            record.visitCount !== visitNumber) {
-          await db
-            .update(cashPay)
-            .set({
-              allowance: effectiveAllowance.toFixed(2),
-              balance: newBalance.toFixed(2),
-              visitCount: visitNumber,
-              updatedAt: new Date(),
-            })
-            .where(eq(cashPay.id, record.id));
+          // Update the running allowance for the next visit
+          // Next visit gets whatever balance is left (if positive)
+          runningAllowance = newBalance > 0 ? newBalance : 0;
+
+          // Update record only if values changed (delta update)
+          const currentAllowance = parseFloat(record.allowance || '0');
+          const currentBalance = parseFloat(record.balance || '0');
           
-          recordsUpdated++;
-          console.log(`[ALLOWANCE CASCADE] Patient ${record.patientId}, Visit ${visitNumber}: Allowance=$${effectiveAllowance.toFixed(2)}, Debt=$${totalDebt.toFixed(2)}, Balance=$${newBalance.toFixed(2)}`);
+          if (Math.abs(currentAllowance - effectiveAllowance) > 0.001 || 
+              Math.abs(currentBalance - newBalance) > 0.001 ||
+              record.visitCount !== visitNumber) {
+            await tx
+              .update(cashPay)
+              .set({
+                allowance: effectiveAllowance.toFixed(2),
+                balance: newBalance.toFixed(2),
+                visitCount: visitNumber,
+                updatedAt: new Date(),
+              })
+              .where(eq(cashPay.id, record.id));
+            
+            recordsUpdated++;
+            console.log(`[ALLOWANCE CASCADE] Patient ${record.patientId}, Visit ${visitNumber}: Allowance=$${effectiveAllowance.toFixed(2)}, Debt=$${totalDebt.toFixed(2)}, Balance=$${newBalance.toFixed(2)}`);
+          }
         }
       }
-    }
 
-    console.log(`[ALLOWANCE CASCADE] Recalculated ${recordsUpdated} records`);
-    return { recordsUpdated };
+      console.log(`[ALLOWANCE CASCADE] Recalculated ${recordsUpdated} records`);
+      return { recordsUpdated };
+    });
   }
 
   // Cash Pay Claims methods

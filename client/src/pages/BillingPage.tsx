@@ -603,6 +603,32 @@ function BillingDetailModal({ record, isOpen, onClose }: BillingDetailModalProps
           )}
         </div>
 
+        {/* Show warning when allowance is exhausted (patient pays out of pocket) */}
+        {allowance === 0 && totalDebt > 0 && (
+          <div className="bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-800 rounded-md p-3 mb-3">
+            <div className="flex items-center gap-2 text-yellow-700 dark:text-yellow-400">
+              <AlertTriangle className="w-4 h-4" />
+              <span className="font-medium">Allowance Agotado</span>
+            </div>
+            <p className="text-sm text-yellow-600 dark:text-yellow-500 mt-1">
+              El crédito mensual de $150 ha sido agotado. El paciente debe pagar ${totalDebt.toFixed(2)} de su bolsillo.
+            </p>
+          </div>
+        )}
+
+        {/* Show visit number indicator for multi-visit patients */}
+        {(record.visitCount || 1) > 1 && (
+          <div className="bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-md p-3 mb-3">
+            <div className="flex items-center gap-2 text-blue-700 dark:text-blue-400">
+              <Calendar className="w-4 h-4" />
+              <span className="font-medium">Visita #{record.visitCount} del mes</span>
+            </div>
+            <p className="text-sm text-blue-600 dark:text-blue-500 mt-1">
+              Allowance heredado: ${allowance.toFixed(2)} (del balance de visita anterior)
+            </p>
+          </div>
+        )}
+
         <DialogFooter className="flex-col sm:flex-row gap-2">
           <div className="flex gap-2 w-full sm:w-auto">
             {/* Show Collect button when patient owes money (negative balance / positive patientDue) */}
