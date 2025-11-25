@@ -842,10 +842,10 @@ export class SnowflakeClient {
     return this.connectingPromise;
   }
 
-  private async executeQuery(query: string): Promise<any[]> {
+  private async executeQuery(query: string, timeoutMs: number = 45000): Promise<any[]> {
     const connection = await this.getConnection();
 
-    return new Promise((resolve, reject) => {
+    const queryPromise = new Promise<any[]>((resolve, reject) => {
       connection.execute({
         sqlText: query,
         complete: (err, stmt, rows) => {
@@ -858,6 +858,14 @@ export class SnowflakeClient {
         }
       });
     });
+
+    const timeoutPromise = new Promise<never>((_, reject) => {
+      setTimeout(() => {
+        reject(new Error(`Snowflake query timed out after ${timeoutMs / 1000} seconds`));
+      }, timeoutMs);
+    });
+
+    return Promise.race([queryPromise, timeoutPromise]);
   }
 
   // Fetch pending orders from doctors (pharmacyname IS NULL)
