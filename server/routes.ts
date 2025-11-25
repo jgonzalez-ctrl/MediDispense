@@ -3421,8 +3421,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ error: "Task not found" });
       }
 
-      // Create audit log for task completion
-      await createAuditLog(
+      // Send response immediately, then create audit log asynchronously
+      res.json(result);
+
+      // Create audit log for task completion (non-blocking)
+      createAuditLog(
         req,
         "FRONT_DESK_TASK_COMPLETED",
         "front_desk_task",
@@ -3433,9 +3436,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           provider: result.provider,
           notes: notes,
         }
-      );
-
-      res.json(result);
+      ).catch(err => console.error("Audit log error:", err));
     } catch (error) {
       console.error("Error marking task as completed:", error);
       res.status(500).json({ 
