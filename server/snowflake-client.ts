@@ -344,7 +344,7 @@ WITH appt AS (
         'efoster24','wnunez1','~LAB','Luz_Acosta','ORTIZ_R','~NURSE_VISITS','Jean_Torres_Davila','mrestrepo10','SEAN_MARCHE'
       )
       AND a.APPOINTMENTDATE >= DATE_FROM_PARTS(YEAR(CURRENT_DATE), 8, 1)
-      AND a.APPOINTMENTDATE <  DATE_FROM_PARTS(YEAR(CURRENT_DATE), 11, 1)
+      AND a.APPOINTMENTDATE <  DATE_FROM_PARTS(YEAR(CURRENT_DATE), 12, 1)
       AND a.PATIENTID IS NOT NULL
   )
   WHERE rn = 1
@@ -408,7 +408,7 @@ claims_by_appt AS (
     c.claimid
   FROM claim c
   WHERE c.claimservicedate >= DATE_FROM_PARTS(YEAR(CURRENT_DATE), 8, 1)
-    AND c.claimservicedate <  DATE_FROM_PARTS(YEAR(CURRENT_DATE), 11, 1)
+    AND c.claimservicedate <  DATE_FROM_PARTS(YEAR(CURRENT_DATE), 12, 1)
   GROUP BY
     c.patientid,
     c.claimservicedate,
@@ -1558,7 +1558,7 @@ claims_by_appt AS (
     c.claimid
   FROM claim c
   WHERE c.claimservicedate >= DATE_FROM_PARTS(YEAR(CURRENT_DATE), 8, 1)
-    AND c.claimservicedate <  DATE_FROM_PARTS(YEAR(CURRENT_DATE), 11, 1)
+    AND c.claimservicedate <  DATE_FROM_PARTS(YEAR(CURRENT_DATE), 12, 1)
   GROUP BY
     c.patientid,
     c.claimservicedate,
