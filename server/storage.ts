@@ -2907,12 +2907,9 @@ export class DatabaseStorage implements IStorage {
       // Group records by (patientId + appointmentDate) to handle multiple claims
       const recordGroups = new Map<string, typeof billingData>();
       for (const record of billingData) {
-        // Skip records with excluded providers or insurance
-        if (
-          record.provider === '~LAB' || 
-          record.provider === '~NURSE_VISITS' ||
-          record.insurance === 'BLISS CARES PROGRAM'
-        ) {
+        // Skip records with BLISS CARES PROGRAM insurance (those are handled separately)
+        // Note: ~LAB and ~NURSE_VISITS providers are now INCLUDED in billing
+        if (record.insurance === 'BLISS CARES PROGRAM') {
           continue;
         }
 
