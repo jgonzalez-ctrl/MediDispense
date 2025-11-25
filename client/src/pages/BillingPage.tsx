@@ -1075,22 +1075,23 @@ export default function BillingPage() {
                           {record.claimNumber && !isNaN(Number(record.claimNumber)) ? record.claimNumber : "-"}
                         </td>
                         <td className={`px-2 py-1.5 border-r border-border text-xs ${
-                          (copayValue > 0 || deductibleValue > 0 || coinsuranceValue > 0)
+                          (record.typeDuplicated || record.amountDuplicated)
                             ? "font-medium" 
                             : "text-muted-foreground"
                         }`}>
                           {(() => {
-                            const parts = [];
-                            if (copayValue > 0) parts.push(`COPAY: $${copayValue.toFixed(2)}`);
-                            if (deductibleValue > 0) parts.push(`DEDUCTIBLE: $${deductibleValue.toFixed(2)}`);
-                            if (coinsuranceValue > 0) parts.push(`COINSURANCE: $${coinsuranceValue.toFixed(2)}`);
+                            const typeDup = record.typeDuplicated;
+                            const amountDup = record.amountDuplicated ? parseFloat(record.amountDuplicated) : null;
                             
-                            if (parts.length > 0) {
+                            if (typeDup || amountDup) {
                               return (
                                 <div className="flex flex-col gap-0.5">
-                                  {parts.map((part, i) => (
-                                    <div key={i}>{part}</div>
-                                  ))}
+                                  {typeDup && <div>{typeDup}</div>}
+                                  {amountDup !== null && amountDup !== 0 && (
+                                    <div className={amountDup < 0 ? "text-red-600 dark:text-red-400" : ""}>
+                                      ${amountDup.toFixed(2)}
+                                    </div>
+                                  )}
                                 </div>
                               );
                             }
