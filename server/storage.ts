@@ -3368,10 +3368,16 @@ export class DatabaseStorage implements IStorage {
           // Update record only if values changed (delta update)
           const currentAllowance = parseFloat(record.allowance || '0');
           const currentBalance = parseFloat(record.balance || '0');
+          const currentVisitCount = record.visitCount ?? 1;
           
-          if (Math.abs(currentAllowance - effectiveAllowance) > 0.001 || 
-              Math.abs(currentBalance - newBalance) > 0.001 ||
-              record.visitCount !== visitNumber) {
+          // Debug logging for visit count comparison
+          const allowanceDiff = Math.abs(currentAllowance - effectiveAllowance) > 0.001;
+          const balanceDiff = Math.abs(currentBalance - newBalance) > 0.001;
+          const visitCountDiff = currentVisitCount !== visitNumber;
+          
+          if (allowanceDiff || balanceDiff || visitCountDiff) {
+            console.log(`[ALLOWANCE CASCADE DEBUG] Patient ${record.patientId} Visit ${visitNumber}: currentVisitCount=${currentVisitCount}, visitNumber=${visitNumber}, diff=${visitCountDiff}`);
+            
             await tx
               .update(cashPay)
               .set({
@@ -3383,7 +3389,7 @@ export class DatabaseStorage implements IStorage {
               .where(eq(cashPay.id, record.id));
             
             recordsUpdated++;
-            console.log(`[ALLOWANCE CASCADE] Patient ${record.patientId}, Visit ${visitNumber}: Allowance=$${effectiveAllowance.toFixed(2)}, Debt=$${totalDebt.toFixed(2)}, Balance=$${newBalance.toFixed(2)}`);
+            console.log(`[ALLOWANCE CASCADE] Patient ${record.patientId}, Visit ${visitNumber}: Allowance=$${effectiveAllowance.toFixed(2)}, Debt=$${totalDebt.toFixed(2)}, Balance=$${newBalance.toFixed(2)}, VisitCount=${visitNumber}`);
           }
         }
       }
