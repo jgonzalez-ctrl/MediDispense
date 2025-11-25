@@ -2798,13 +2798,40 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.json({
         success: true,
         ...result,
-        message: `Synced ${result.recordsProcessed} records (${result.newRecordsCreated} new, ${result.existingRecordsUpdated} updated, ${result.recordsDeleted} deleted with received=0)`
+        message: `Synced ${result.recordsProcessed} records (${result.newRecordsCreated} new, ${result.existingRecordsUpdated} updated, ${result.recordsDeleted} deleted, ${result.allowanceCascadeUpdated || 0} allowance cascades)`
       });
     } catch (error) {
       console.error("Error syncing billing cash-pay data:", error);
       res.status(500).json({ 
         success: false,
         error: error instanceof Error ? error.message : "Failed to sync billing data"
+      });
+    }
+  });
+
+  // Recalculate monthly allowance cascade
+  app.post("/api/billing/cash-pay/recalculate-allowance", requireAuth, async (req, res) => {
+    try {
+      const user = req.user;
+      if (!user || (user.role !== USER_ROLE.ADMIN && user.role !== USER_ROLE.MANAGER)) {
+        return res.status(403).json({ error: "Forbidden: Only Admin and Manager can recalculate allowances" });
+      }
+      
+      const { monthYear } = req.body;
+      console.log(`Allowance recalculation initiated by user ${user.username} for month ${monthYear || 'all'}`);
+      
+      const result = await storage.recalculateMonthlyAllowanceCascade(monthYear);
+      
+      res.json({
+        success: true,
+        recordsUpdated: result.recordsUpdated,
+        message: `Recalculated allowance cascade for ${result.recordsUpdated} records`
+      });
+    } catch (error) {
+      console.error("Error recalculating allowance cascade:", error);
+      res.status(500).json({ 
+        success: false,
+        error: error instanceof Error ? error.message : "Failed to recalculate allowances"
       });
     }
   });
