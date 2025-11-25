@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, memo, useCallback } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -96,6 +96,116 @@ interface CompletedTask {
   completedByFullName: string;
 }
 
+// Separate component for Complete Task Dialog to prevent re-renders of the main list
+interface CompleteTaskDialogProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  task: FrontDeskTask | null;
+  onComplete: (taskId: string, notes: string) => void;
+  isPending: boolean;
+  t: (key: string) => string;
+}
+
+const CompleteTaskDialog = memo(function CompleteTaskDialog({
+  open,
+  onOpenChange,
+  task,
+  onComplete,
+  isPending,
+  t,
+}: CompleteTaskDialogProps) {
+  const [notes, setNotes] = useState("");
+
+  const handleClose = useCallback(() => {
+    onOpenChange(false);
+    setNotes("");
+  }, [onOpenChange]);
+
+  const handleConfirm = useCallback(() => {
+    if (task && notes.trim()) {
+      onComplete(task.id, notes);
+      setNotes("");
+    }
+  }, [task, notes, onComplete]);
+
+  // Reset notes when dialog opens with a new task
+  const handleOpenChange = useCallback((newOpen: boolean) => {
+    if (!newOpen) {
+      setNotes("");
+    }
+    onOpenChange(newOpen);
+  }, [onOpenChange]);
+
+  return (
+    <Dialog open={open} onOpenChange={handleOpenChange}>
+      <DialogContent data-testid="dialog-complete-task">
+        <DialogHeader>
+          <DialogTitle>{t("frontDesk.completeTask")}</DialogTitle>
+          <DialogDescription>
+            {t("frontDesk.completeTaskDescription") || "Please add a note before completing this task. Notes are required."}
+          </DialogDescription>
+        </DialogHeader>
+        
+        <div className="space-y-4">
+          {task && (
+            <div className="p-4 border rounded-lg bg-muted/50">
+              <div className="grid grid-cols-2 gap-2 text-sm">
+                <div>
+                  <span className="font-medium">{t("frontDesk.patientId")}:</span> {task.patientId}
+                </div>
+                <div>
+                  <span className="font-medium">{t("frontDesk.date")}:</span> {formatDateLocal(task.appointmentDate)}
+                </div>
+                <div className="col-span-2">
+                  <span className="font-medium">{t("frontDesk.patientName")}:</span> {task.firstName} {task.lastName}
+                </div>
+              </div>
+            </div>
+          )}
+          
+          <div className="space-y-2">
+            <Label htmlFor="completion-notes" className="text-base">
+              {t("completedTasks.notes")} <span className="text-destructive">*</span>
+            </Label>
+            <Textarea
+              id="completion-notes"
+              placeholder={t("frontDesk.enterNotes") || "Enter notes about this task completion..."}
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              rows={4}
+              data-testid="textarea-completion-notes"
+              autoFocus
+            />
+            {!notes.trim() && (
+              <p className="text-sm text-muted-foreground">
+                {t("frontDesk.notesRequired") || "Notes are required to complete this task"}
+              </p>
+            )}
+          </div>
+        </div>
+        
+        <DialogFooter>
+          <Button
+            variant="outline"
+            onClick={handleClose}
+            data-testid="button-cancel-complete"
+          >
+            {t("common.cancel") || "Cancel"}
+          </Button>
+          <Button
+            onClick={handleConfirm}
+            disabled={!notes.trim() || isPending}
+            data-testid="button-confirm-complete"
+          >
+            {isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+            {t("frontDesk.completeTask")}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+});
+
 function formatDateLocal(dateInput: string | Date | null | undefined): string {
   if (!dateInput) return "N/A";
 
@@ -159,7 +269,6 @@ export default function TaskFrontDeskPage() {
   const [paymentUpdates, setPaymentUpdates] = useState<Record<string, { type: string; amount: string }>>({});
   const [completeDialogOpen, setCompleteDialogOpen] = useState(false);
   const [selectedTaskToComplete, setSelectedTaskToComplete] = useState<FrontDeskTask | null>(null);
-  const [completionNotes, setCompletionNotes] = useState("");
 
   const today = new Date();
   const weekStart = startOfWeek(today, { weekStartsOn: 0 });
@@ -200,7 +309,6 @@ export default function TaskFrontDeskPage() {
       queryClient.invalidateQueries({ queryKey: ["/api/front-desk/tasks"] });
       queryClient.invalidateQueries({ queryKey: ["/api/front-desk/completed-tasks"] });
       setCompleteDialogOpen(false);
-      setCompletionNotes("");
       setSelectedTaskToComplete(null);
       toast({
         title: t("frontDesk.taskCompleted") || "Task Completed",
@@ -215,6 +323,11 @@ export default function TaskFrontDeskPage() {
       });
     },
   });
+
+  // Callback for the complete task dialog
+  const handleCompleteTask = useCallback((taskId: string, notes: string) => {
+    completeTaskMutation.mutate({ taskId, notes });
+  }, [completeTaskMutation]);
 
   const updatePaymentTypeMutation = useMutation({
     mutationFn: async (data: {
@@ -278,7 +391,7 @@ export default function TaskFrontDeskPage() {
     },
   });
 
-  const handleCompleteTask = async (task: FrontDeskTask) => {
+  const openCompleteTaskDialog = async (task: FrontDeskTask) => {
     const taskKey = `${task.patientId}-${task.appointmentDate}`;
     const payment = paymentUpdates[taskKey];
     const currentPaymentType = getCurrentPaymentType(task);
@@ -332,24 +445,6 @@ export default function TaskFrontDeskPage() {
     setCompleteDialogOpen(true);
   };
   
-  const confirmCompleteTask = () => {
-    if (!selectedTaskToComplete) return;
-    
-    if (!completionNotes.trim()) {
-      toast({
-        title: t("frontDesk.error") || "Error",
-        description: "Please enter a note before completing the task",
-        variant: "destructive",
-      });
-      return;
-    }
-    
-    completeTaskMutation.mutate({
-      taskId: selectedTaskToComplete.id,
-      notes: completionNotes,
-    });
-  };
-
   const handlePaymentTypeChange = (taskKey: string, type: string) => {
     setPaymentUpdates((prev) => ({
       ...prev,
@@ -740,7 +835,7 @@ export default function TaskFrontDeskPage() {
                           <TableCell className="text-right">
                             <Button
                               size="sm"
-                              onClick={() => handleCompleteTask(task)}
+                              onClick={() => openCompleteTaskDialog(task)}
                               disabled={completeTaskMutation.isPending}
                               data-testid={`button-complete-task-${task.patientId}`}
                             >
@@ -895,75 +990,15 @@ export default function TaskFrontDeskPage() {
         </TabsContent>
       </Tabs>
 
-      {/* Complete Task Dialog */}
-      <Dialog open={completeDialogOpen} onOpenChange={setCompleteDialogOpen}>
-        <DialogContent data-testid="dialog-complete-task">
-          <DialogHeader>
-            <DialogTitle>{t("frontDesk.completeTask")}</DialogTitle>
-            <DialogDescription>
-              {t("frontDesk.completeTaskDescription") || "Please add a note before completing this task. Notes are required."}
-            </DialogDescription>
-          </DialogHeader>
-          
-          <div className="space-y-4">
-            {selectedTaskToComplete && (
-              <div className="p-4 border rounded-lg bg-muted/50">
-                <div className="grid grid-cols-2 gap-2 text-sm">
-                  <div>
-                    <span className="font-medium">{t("frontDesk.patientId")}:</span> {selectedTaskToComplete.patientId}
-                  </div>
-                  <div>
-                    <span className="font-medium">{t("frontDesk.date")}:</span> {formatDateLocal(selectedTaskToComplete.appointmentDate)}
-                  </div>
-                  <div className="col-span-2">
-                    <span className="font-medium">{t("frontDesk.patientName")}:</span> {selectedTaskToComplete.firstName} {selectedTaskToComplete.lastName}
-                  </div>
-                </div>
-              </div>
-            )}
-            
-            <div className="space-y-2">
-              <Label htmlFor="completion-notes" className="text-base">
-                {t("completedTasks.notes")} <span className="text-destructive">*</span>
-              </Label>
-              <Textarea
-                id="completion-notes"
-                placeholder={t("frontDesk.enterNotes") || "Enter notes about this task completion..."}
-                value={completionNotes}
-                onChange={(e) => setCompletionNotes(e.target.value)}
-                rows={4}
-                data-testid="textarea-completion-notes"
-              />
-              {!completionNotes.trim() && (
-                <p className="text-sm text-muted-foreground">
-                  {t("frontDesk.notesRequired") || "Notes are required to complete this task"}
-                </p>
-              )}
-            </div>
-          </div>
-          
-          <DialogFooter>
-            <Button
-              variant="outline"
-              onClick={() => {
-                setCompleteDialogOpen(false);
-                setCompletionNotes("");
-              }}
-              data-testid="button-cancel-complete"
-            >
-              {t("common.cancel") || "Cancel"}
-            </Button>
-            <Button
-              onClick={confirmCompleteTask}
-              disabled={!completionNotes.trim() || completeTaskMutation.isPending}
-              data-testid="button-confirm-complete"
-            >
-              {completeTaskMutation.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
-              {t("frontDesk.completeTask")}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      {/* Complete Task Dialog - Optimized separate component */}
+      <CompleteTaskDialog
+        open={completeDialogOpen}
+        onOpenChange={setCompleteDialogOpen}
+        task={selectedTaskToComplete}
+        onComplete={handleCompleteTask}
+        isPending={completeTaskMutation.isPending}
+        t={t}
+      />
     </div>
   );
 }
