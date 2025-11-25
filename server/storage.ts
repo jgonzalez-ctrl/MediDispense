@@ -263,7 +263,7 @@ export interface IStorage {
   updateSyncState(updates: InsertCareManagerSyncState): Promise<CareManagerSyncState>;
   
   // Cash Pay Billing methods
-  syncBillingCashPayData(): Promise<{ recordsProcessed: number; newRecordsCreated: number; existingRecordsUpdated: number }>;
+  syncBillingCashPayData(): Promise<{ recordsProcessed: number; newRecordsCreated: number; existingRecordsUpdated: number; recordsDeleted: number }>;
   getCashPayRecords(monthYear?: string): Promise<CashPay[]>;
   getCashPayRecord(id: string): Promise<CashPay | undefined>;
   getCashPayByPatient(patientId: string): Promise<CashPay[]>;
@@ -2885,11 +2885,24 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Cash Pay Billing methods
-  async syncBillingCashPayData(): Promise<{ recordsProcessed: number; newRecordsCreated: number; existingRecordsUpdated: number }> {
+  async syncBillingCashPayData(): Promise<{ recordsProcessed: number; newRecordsCreated: number; existingRecordsUpdated: number; recordsDeleted: number }> {
     try {
       const billingData = await snowflakeClient.fetchBillingCashPayData();
       let newRecordsCreated = 0;
       let existingRecordsUpdated = 0;
+      let recordsDeleted = 0;
+
+      // First, delete existing records where received (copay + deductible + coinsurance) = 0
+      const deletedRecords = await db
+        .delete(cashPay)
+        .where(
+          sql`COALESCE(${cashPay.copay}::numeric, 0) + COALESCE(${cashPay.deductible}::numeric, 0) + COALESCE(${cashPay.coinsurance}::numeric, 0) = 0`
+        )
+        .returning({ id: cashPay.id });
+      recordsDeleted = deletedRecords.length;
+      if (recordsDeleted > 0) {
+        console.log(`[SYNC] Deleted ${recordsDeleted} records with received = 0`);
+      }
 
       // Group records by (patientId + appointmentDate) to handle multiple claims
       const recordGroups = new Map<string, typeof billingData>();
@@ -2900,6 +2913,14 @@ export class DatabaseStorage implements IStorage {
           record.provider === '~NURSE_VISITS' ||
           record.insurance === 'BLISS CARES PROGRAM'
         ) {
+          continue;
+        }
+
+        // Skip records where received (copay + deductible + coinsurance) = 0
+        const received = (parseFloat(record.copay?.toString() || '0') || 0) +
+                        (parseFloat(record.deductible?.toString() || '0') || 0) +
+                        (parseFloat(record.coinsurance?.toString() || '0') || 0);
+        if (received === 0) {
           continue;
         }
 
@@ -3154,6 +3175,7 @@ export class DatabaseStorage implements IStorage {
         recordsProcessed: billingData.length,
         newRecordsCreated,
         existingRecordsUpdated,
+        recordsDeleted,
       };
     } catch (error) {
       console.error('Error syncing billing cash-pay data:', error);

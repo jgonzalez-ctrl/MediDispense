@@ -2798,7 +2798,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.json({
         success: true,
         ...result,
-        message: `Synced ${result.recordsProcessed} records (${result.newRecordsCreated} new, ${result.existingRecordsUpdated} updated)`
+        message: `Synced ${result.recordsProcessed} records (${result.newRecordsCreated} new, ${result.existingRecordsUpdated} updated, ${result.recordsDeleted} deleted with received=0)`
       });
     } catch (error) {
       console.error("Error syncing billing cash-pay data:", error);
