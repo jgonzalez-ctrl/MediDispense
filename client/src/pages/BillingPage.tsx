@@ -358,7 +358,7 @@ function BillingDetailModal({ record, isOpen, onClose }: BillingDetailModalProps
                       <button
                         key={claim.id}
                         type="button"
-                        onClick={() => selectClaimMutation.mutate(claim.claimId)}
+                        onClick={() => selectClaimMutation.mutate(claim.id)}
                         disabled={claim.isSelected || selectClaimMutation.isPending}
                         className={`
                           p-3 rounded-md border text-left transition-all
