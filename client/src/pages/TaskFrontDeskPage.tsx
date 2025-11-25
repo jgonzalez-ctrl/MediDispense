@@ -1,4 +1,4 @@
-import { useState, memo, useCallback } from "react";
+import { useState, memo, useCallback, useTransition } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -269,6 +269,7 @@ export default function TaskFrontDeskPage() {
   const [paymentUpdates, setPaymentUpdates] = useState<Record<string, { type: string; amount: string }>>({});
   const [completeDialogOpen, setCompleteDialogOpen] = useState(false);
   const [selectedTaskToComplete, setSelectedTaskToComplete] = useState<FrontDeskTask | null>(null);
+  const [isPending, startTransition] = useTransition();
 
   const today = new Date();
   const weekStart = startOfWeek(today, { weekStartsOn: 0 });
@@ -391,11 +392,15 @@ export default function TaskFrontDeskPage() {
     },
   });
 
-  // Open dialog immediately - no async operations before showing
-  const openCompleteTaskDialog = (task: FrontDeskTask) => {
-    setSelectedTaskToComplete(task);
+  // Open dialog immediately - split into two frames for instant feedback
+  const openCompleteTaskDialog = useCallback((task: FrontDeskTask) => {
+    // First frame: open dialog immediately (empty)
     setCompleteDialogOpen(true);
-  };
+    // Second frame: set task data after dialog is visible
+    requestAnimationFrame(() => {
+      setSelectedTaskToComplete(task);
+    });
+  }, []);
   
   const handlePaymentTypeChange = (taskKey: string, type: string) => {
     setPaymentUpdates((prev) => ({
