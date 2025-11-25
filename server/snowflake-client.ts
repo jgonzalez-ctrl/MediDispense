@@ -529,10 +529,10 @@ LEFT JOIN patient_chartalert pca
   ON pca.patientid = ap.PATIENTID
 LEFT JOIN claims_by_appt ca
   ON ca.PATIENTID        = ap.PATIENTID
- AND ABS(DATEDIFF('day', ca.CLAIMSERVICEDATE, DATE(ap.APPOINTMENTDATE))) <= 3
+ AND ca.CLAIMSERVICEDATE = DATE(ap.APPOINTMENTDATE)
 LEFT JOIN transfers_by_appt ta
   ON ta.patientid        = ap.PATIENTID
- AND ABS(DATEDIFF('day', ta.claimservicedate, DATE(ap.APPOINTMENTDATE))) <= 3
+ AND ta.claimservicedate = DATE(ap.APPOINTMENTDATE)
 ORDER BY
   ap.APPOINTMENTDATE DESC,
   ap.PATIENTID
@@ -1637,10 +1637,10 @@ LEFT JOIN PATIENT p
   ON p.patientid = ap.PATIENTID
 LEFT JOIN claims_by_appt ca
   ON ca.PATIENTID        = ap.PATIENTID
- AND ABS(DATEDIFF('day', ca.CLAIMSERVICEDATE, DATE(ap.APPOINTMENTDATE))) <= 3
+ AND ca.CLAIMSERVICEDATE = DATE(ap.APPOINTMENTDATE)
 LEFT JOIN transfers_by_appt ta
   ON ta.patientid        = ap.PATIENTID
- AND ABS(DATEDIFF('day', ta.claimservicedate, DATE(ap.APPOINTMENTDATE))) <= 3
+ AND ta.claimservicedate = DATE(ap.APPOINTMENTDATE)
 WHERE
   (
     COALESCE(ta.reason_positive, ta.reason_negative, '') NOT ILIKE '%ACH%'
