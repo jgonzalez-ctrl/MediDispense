@@ -981,6 +981,25 @@ export default function Dashboard({ medicationFilter, statusFilter }: DashboardP
                             Missed Injection
                           </Badge>
                         )}
+                        {o.careManagerComment && (
+                          <Badge 
+                            variant="outline" 
+                            className={`text-xs ${o.isUrgent ? 'bg-red-100 text-red-800 border-red-400 dark:bg-red-900/30 dark:text-red-300 dark:border-red-600' : 'bg-amber-50 text-amber-700 border-amber-300 dark:bg-amber-900/20 dark:text-amber-400 dark:border-amber-700'}`}
+                            title={o.careManagerComment}
+                          >
+                            {o.isUrgent ? (
+                              <>
+                                <AlertCircle className="h-3 w-3 mr-1" />
+                                URGENT - CM
+                              </>
+                            ) : (
+                              <>
+                                <FileText className="h-3 w-3 mr-1" />
+                                CM Note
+                              </>
+                            )}
+                          </Badge>
+                        )}
                       </div>
                     </td>
                     <td className="p-3">

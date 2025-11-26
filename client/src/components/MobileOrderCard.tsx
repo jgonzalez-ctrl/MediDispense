@@ -60,12 +60,36 @@ export default function MobileOrderCard({
       <CardContent className="p-3">
         <div className="flex items-center gap-2 w-full">
           <div className="flex-1 min-w-0 overflow-hidden">
-            <h3 className="font-bold text-base truncate">
-              {getShortMedicationName(order.vaccineName)}
-            </h3>
+            <div className="flex items-center gap-2">
+              <h3 className="font-bold text-base truncate">
+                {getShortMedicationName(order.vaccineName)}
+              </h3>
+              {order.isUrgent && (
+                <Badge 
+                  variant="destructive"
+                  className="bg-red-600 text-white dark:bg-red-700 font-semibold text-xs flex-shrink-0"
+                  data-testid={`badge-urgent-mobile-${order.id}`}
+                >
+                  URGENT
+                </Badge>
+              )}
+            </div>
             <p className="text-sm text-muted-foreground truncate">
               {order.patientId}
             </p>
+            {order.careManagerComment && (
+              <div className="mt-1 p-2 bg-amber-50 dark:bg-amber-900/20 rounded text-xs border border-amber-200 dark:border-amber-700">
+                <span className="font-semibold text-amber-800 dark:text-amber-400">Care Manager:</span>
+                <p className="text-amber-900 dark:text-amber-300 truncate" data-testid={`text-cm-comment-mobile-${order.id}`}>
+                  {order.careManagerComment}
+                </p>
+                {order.careManagerCommentBy && (
+                  <p className="text-amber-700 dark:text-amber-500">
+                    por {order.careManagerCommentBy} - {order.careManagerCommentType?.replace(/_/g, ' ')}
+                  </p>
+                )}
+              </div>
+            )}
           </div>
           <div className="flex-shrink-0">
             <DropdownMenu>
