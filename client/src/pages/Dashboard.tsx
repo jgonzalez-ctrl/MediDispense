@@ -982,23 +982,27 @@ export default function Dashboard({ medicationFilter, statusFilter }: DashboardP
                           </Badge>
                         )}
                         {o.careManagerComment && (
-                          <Badge 
-                            variant="outline" 
-                            className={`text-xs ${o.isUrgent ? 'bg-red-100 text-red-800 border-red-400 dark:bg-red-900/30 dark:text-red-300 dark:border-red-600' : 'bg-amber-50 text-amber-700 border-amber-300 dark:bg-amber-900/20 dark:text-amber-400 dark:border-amber-700'}`}
-                            title={o.careManagerComment}
-                          >
-                            {o.isUrgent ? (
-                              <>
-                                <AlertCircle className="h-3 w-3 mr-1" />
-                                URGENT - CM
-                              </>
-                            ) : (
-                              <>
-                                <FileText className="h-3 w-3 mr-1" />
-                                CM Note
-                              </>
+                          <div className={`text-xs p-2 rounded border max-w-[250px] ${o.isUrgent ? 'bg-red-100 text-red-800 border-red-400 dark:bg-red-900/30 dark:text-red-300 dark:border-red-600' : 'bg-amber-50 text-amber-700 border-amber-300 dark:bg-amber-900/20 dark:text-amber-400 dark:border-amber-700'}`}>
+                            <div className="flex items-center gap-1 font-semibold mb-1">
+                              {o.isUrgent ? (
+                                <>
+                                  <AlertCircle className="h-3 w-3" />
+                                  URGENT - Care Manager
+                                </>
+                              ) : (
+                                <>
+                                  <FileText className="h-3 w-3" />
+                                  Care Manager
+                                </>
+                              )}
+                            </div>
+                            <p className="break-words">{o.careManagerComment}</p>
+                            {o.careManagerCommentBy && (
+                              <p className="text-[10px] opacity-75 mt-1">
+                                por {o.careManagerCommentBy} - {o.careManagerCommentType?.replace(/_/g, ' ')}
+                              </p>
                             )}
-                          </Badge>
+                          </div>
                         )}
                       </div>
                     </td>
