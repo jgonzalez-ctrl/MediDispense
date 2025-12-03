@@ -221,6 +221,7 @@ export interface IStorage {
   cleanupOrdersWithoutNames(): Promise<{
     ordersRemoved: number;
     removedIds: string[];
+    skippedExternalOrders: number;
   }>;
   
   // Injection schedule methods
@@ -2524,11 +2525,15 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Admin cleanup method: Remove orders without patient names
+  // IMPORTANT: This method EXCLUDES external orders (sf-*) to prevent data loss
+  // External orders from Snowflake may temporarily lack patient names during sync
   async cleanupOrdersWithoutNames(): Promise<{
     ordersRemoved: number;
     removedIds: string[];
+    skippedExternalOrders: number;
   }> {
     // Find all orders without patient names (both first and last name are null or empty)
+    // EXCLUDE external orders (those starting with 'sf-') to prevent data loss
     const ordersWithoutNames = await db
       .select()
       .from(orders)
@@ -2541,14 +2546,24 @@ export class DatabaseStorage implements IStorage {
           or(
             isNull(orders.firstName),
             eq(orders.firstName, '')
-          )
+          ),
+          // CRITICAL: Exclude external orders (sf-*) - they sync names separately
+          not(sql`${orders.id} LIKE 'sf-%'`)
         )
       );
 
     const removedIds: string[] = [];
+    let skippedExternalOrders = 0;
 
-    // Delete each order without patient name (first delete related data)
+    // Double-check and delete each order without patient name (first delete related data)
     for (const order of ordersWithoutNames) {
+      // Extra safety check - skip any sf- orders that might have slipped through
+      if (order.id.startsWith('sf-')) {
+        skippedExternalOrders++;
+        console.log(`[CLEANUP] Skipping external order: ${order.id}`);
+        continue;
+      }
+      
       // Delete related scan logs first
       await db.delete(scanLogs).where(eq(scanLogs.orderId, order.id));
       // Delete related notifications
@@ -2558,11 +2573,12 @@ export class DatabaseStorage implements IStorage {
       removedIds.push(order.id);
     }
 
-    console.log(`Removed ${removedIds.length} orders without patient names`);
+    console.log(`[CLEANUP] Removed ${removedIds.length} orders without patient names, skipped ${skippedExternalOrders} external orders`);
 
     return {
       ordersRemoved: removedIds.length,
-      removedIds
+      removedIds,
+      skippedExternalOrders
     };
   }
 
