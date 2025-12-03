@@ -2362,8 +2362,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Get single Care Manager patient by ID
-  app.get("/api/care-manager/patients/:id", requireAuth, requireRole(USER_ROLE.CARE_MANAGER), async (req, res) => {
+  app.get("/api/care-manager/patients/:id", requireAuth, async (req, res) => {
     try {
+      const user = req.user;
+      if (!user || (user.role !== USER_ROLE.CARE_MANAGER && user.role !== USER_ROLE.ADMIN && user.role !== USER_ROLE.MANAGER)) {
+        return res.status(403).json({ error: "Forbidden: Insufficient permissions" });
+      }
+      
       const patient = await storage.getSnowflakePatient(req.params.id);
       
       if (!patient) {
@@ -2378,8 +2383,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Get Care Manager patients with their orders (for detailed dashboard view)
-  app.get("/api/care-manager/patients-with-orders", requireAuth, requireRole(USER_ROLE.CARE_MANAGER), async (req, res) => {
+  app.get("/api/care-manager/patients-with-orders", requireAuth, async (req, res) => {
     try {
+      const user = req.user;
+      if (!user || (user.role !== USER_ROLE.CARE_MANAGER && user.role !== USER_ROLE.ADMIN && user.role !== USER_ROLE.MANAGER)) {
+        return res.status(403).json({ error: "Forbidden: Insufficient permissions" });
+      }
+      
       const patientsWithOrders = await storage.getSnowflakePatientsWithOrders();
       res.json(patientsWithOrders);
     } catch (error) {
@@ -2389,8 +2399,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Create Care Manager action
-  app.post("/api/care-manager/actions", requireAuth, requireRole(USER_ROLE.CARE_MANAGER), async (req, res) => {
+  app.post("/api/care-manager/actions", requireAuth, async (req, res) => {
     try {
+      const user = req.user;
+      if (!user || (user.role !== USER_ROLE.CARE_MANAGER && user.role !== USER_ROLE.ADMIN && user.role !== USER_ROLE.MANAGER)) {
+        return res.status(403).json({ error: "Forbidden: Insufficient permissions" });
+      }
+      
       const actionData = insertCareManagerActionSchema.parse(req.body);
       
       const action = await storage.createCareManagerAction({
@@ -2414,8 +2429,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Get Care Manager actions (all or filtered by patient)
-  app.get("/api/care-manager/actions", requireAuth, requireRole(USER_ROLE.CARE_MANAGER), async (req, res) => {
+  app.get("/api/care-manager/actions", requireAuth, async (req, res) => {
     try {
+      const user = req.user;
+      if (!user || (user.role !== USER_ROLE.CARE_MANAGER && user.role !== USER_ROLE.ADMIN && user.role !== USER_ROLE.MANAGER)) {
+        return res.status(403).json({ error: "Forbidden: Insufficient permissions" });
+      }
+      
       const patientId = req.query.patientId as string | undefined;
       
       const actions = patientId 
