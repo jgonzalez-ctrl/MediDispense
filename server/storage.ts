@@ -927,21 +927,25 @@ export class DatabaseStorage implements IStorage {
   // Remove duplicate orders based on patientId + medication + created date
   private async removeDuplicateOrders(): Promise<number> {
     try {
-      // Find all orders grouped by patient ID and medication name
+      // Find all orders grouped by patient ID, medication name, AND ORDER DATE
+      // IMPORTANT: Only consider duplicates when they are on the SAME DAY
+      // This prevents removing legitimate multiple visits for the same medication
       const allOrders = await db.select().from(orders).orderBy(orders.createdAt);
       
-      // Group orders by patientId + vaccineName combination
+      // Group orders by patientId + vaccineName + orderDate (date only, not time)
       const groupedOrders = new Map<string, Order[]>();
       
       for (const order of allOrders) {
-        const key = `${order.patientId}-${order.vaccineName}`;
+        // Use order date (YYYY-MM-DD) as part of the key to distinguish different visits
+        const orderDate = order.orderDate ? new Date(order.orderDate).toISOString().split('T')[0] : 'unknown';
+        const key = `${order.patientId}-${order.vaccineName}-${orderDate}`;
         if (!groupedOrders.has(key)) {
           groupedOrders.set(key, []);
         }
         groupedOrders.get(key)!.push(order);
       }
       
-      // Identify duplicates (same patient + medication with multiple orders)
+      // Identify duplicates (same patient + medication + SAME DATE with multiple orders)
       let duplicatesRemoved = 0;
       
       for (const [key, orderGroup] of Array.from(groupedOrders.entries())) {
@@ -952,6 +956,13 @@ export class DatabaseStorage implements IStorage {
           // Prioritize orders with NDC assigned
           if (a.ndc && !b.ndc) return -1;
           if (!a.ndc && b.ndc) return 1;
+          
+          // Then by advanced status (keep dispensed/administered over pending)
+          const advancedStatuses = ['dispensed', 'administered', 'completed'];
+          const aIsAdvanced = advancedStatuses.includes(a.status || '');
+          const bIsAdvanced = advancedStatuses.includes(b.status || '');
+          if (aIsAdvanced && !bIsAdvanced) return -1;
+          if (!aIsAdvanced && bIsAdvanced) return 1;
           
           // Then by creation date (newer first)
           const dateA = a.createdAt ? new Date(a.createdAt).getTime() : 0;
@@ -964,7 +975,14 @@ export class DatabaseStorage implements IStorage {
         const toDelete = orderGroup.slice(1);
         
         for (const duplicate of toDelete) {
-          console.log(`Removing duplicate order ${duplicate.id} (keeping ${toKeep.id}) for patient ${duplicate.patientId} - ${duplicate.vaccineName}`);
+          // NEVER delete an order that has NDC assigned - even if it's a "duplicate"
+          // This protects work already done by pharmacy staff
+          if (duplicate.ndc && duplicate.ndc.trim() !== '') {
+            console.log(`[DEDUP] Skipping duplicate ${duplicate.id} - has NDC assigned: ${duplicate.ndc}`);
+            continue;
+          }
+          
+          console.log(`[DEDUP] Removing duplicate order ${duplicate.id} (keeping ${toKeep.id}) for patient ${duplicate.patientId} - ${duplicate.vaccineName}`);
           await db.delete(orders).where(eq(orders.id, duplicate.id));
           duplicatesRemoved++;
         }
