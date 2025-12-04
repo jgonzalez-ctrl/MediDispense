@@ -2979,12 +2979,22 @@ export class DatabaseStorage implements IStorage {
           continue;
         }
 
-        // Skip records where received (copay + deductible + coinsurance) = 0
+        // Include records that have EITHER:
+        // 1. Non-zero received amount (copay + deductible + coinsurance > 0), OR
+        // 2. A valid claim number (to track claims even without payment amounts)
         const received = (parseFloat(record.copay?.toString() || '0') || 0) +
                         (parseFloat(record.deductible?.toString() || '0') || 0) +
                         (parseFloat(record.coinsurance?.toString() || '0') || 0);
-        if (received === 0) {
+        const hasClaimNumber = record.claimNumber && record.claimNumber.trim() !== '';
+        
+        // Skip only if BOTH received = 0 AND no claim number
+        if (received === 0 && !hasClaimNumber) {
           continue;
+        }
+        
+        // Debug log for zero-received records with claim numbers
+        if (received === 0 && hasClaimNumber) {
+          console.log(`[SYNC] Including zero-received record for patient ${record.patientId}, claim ${record.claimNumber}`);
         }
 
         // appointmentDate MUST be a normalized string (YYYY-MM-DDT12:00:00) from snowflakeClient
