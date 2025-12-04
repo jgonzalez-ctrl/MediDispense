@@ -3005,8 +3005,8 @@ export class DatabaseStorage implements IStorage {
         const firstClaim = claims[0];
 
         // Debug logging for specific patients
-        if (firstClaim.patientId === '10288' || firstClaim.patientId === '3794') {
-          console.log(`[DEBUG] Patient ${firstClaim.patientId} sync data:`, JSON.stringify(claims, null, 2));
+        if (firstClaim.patientId === '10288' || firstClaim.patientId === '3794' || firstClaim.patientId === '10524') {
+          console.log(`[DEBUG SYNC] Patient ${firstClaim.patientId} sync data:`, JSON.stringify(claims, null, 2));
         }
 
         // appointmentDate MUST be a normalized string (YYYY-MM-DDT12:00:00) from snowflakeClient
