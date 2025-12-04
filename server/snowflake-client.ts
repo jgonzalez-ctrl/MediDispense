@@ -321,6 +321,7 @@ ORDER BY
 `;
 
 // SQL query for Billing Module - Cash Pay Patients
+// Uses UNION to combine appointments AND claims without appointments
 const SQL_BILLING_CASH_PAY = `
 WITH appt AS (
   SELECT
@@ -401,21 +402,8 @@ patient_chartalert AS (
   WHERE rn = 1
 ),
 
-claims_by_appt AS (
-  SELECT
-    c.patientid,
-    c.claimservicedate,
-    c.claimid
-  FROM claim c
-  WHERE c.claimservicedate >= DATE_FROM_PARTS(YEAR(CURRENT_DATE), 8, 1)
-    AND c.claimservicedate <  DATE_FROM_PARTS(YEAR(CURRENT_DATE) + 1, 12, 1)
-  GROUP BY
-    c.patientid,
-    c.claimservicedate,
-    c.claimid
-),
-
-transfers_by_appt AS (
+-- All claims with TRANSFEROUT transactions (copay/deductible/coinsurance)
+claims_with_transfers AS (
   SELECT
     c.patientid,
     c.claimservicedate,
@@ -428,8 +416,6 @@ transfers_by_appt AS (
     MAX(CASE WHEN t.amount <  0 AND t.transactiontype = 'TRANSFEROUT' THEN t.transactionreason END) AS reason_negative,
     SUM(CASE WHEN t.transactiontype = 'PAYMENT' AND t.transactionmethod ILIKE '%MC/VISA%' THEN t.amount ELSE 0 END) AS payment_total,
     COUNT(CASE WHEN t.transactiontype = 'PAYMENT' AND t.transactionmethod ILIKE '%MC/VISA%' THEN 1 END) AS payment_count,
-    -- Extract COPAY, DEDUCTIBLE, COINSURANCE from TRANSFEROUT transactions
-    -- Standardize transactionreason: handle variations like "CO INSURANCE", "CO-INS", "COINSURANCE", etc.
     SUM(CASE 
       WHEN t.transactiontype = 'TRANSFEROUT' 
         AND (
@@ -461,81 +447,189 @@ transfers_by_appt AS (
   FROM claim c
   JOIN transaction t
     ON t.claimid = c.claimid
-  WHERE(
-      t.transactiontype = 'PAYMENT'
-      AND t.transactionmethod ILIKE '%MC/VISA%'
+  WHERE c.claimservicedate >= DATE_FROM_PARTS(YEAR(CURRENT_DATE), 8, 1)
+    AND c.claimservicedate <  DATE_FROM_PARTS(YEAR(CURRENT_DATE) + 1, 12, 1)
+    AND (
+      (t.transactiontype = 'PAYMENT' AND t.transactionmethod ILIKE '%MC/VISA%')
+      OR t.transactiontype = 'TRANSFEROUT'
     )
-    OR t.transactiontype = 'TRANSFEROUT'
   GROUP BY
     c.patientid,
     c.claimservicedate,
     c.claimid
+),
+
+-- All claims in date range (to catch claims without TRANSFEROUT transactions)
+all_claims AS (
+  SELECT DISTINCT
+    c.patientid,
+    c.claimservicedate,
+    c.claimid
+  FROM claim c
+  WHERE c.claimservicedate >= DATE_FROM_PARTS(YEAR(CURRENT_DATE), 8, 1)
+    AND c.claimservicedate <  DATE_FROM_PARTS(YEAR(CURRENT_DATE) + 1, 12, 1)
+),
+
+-- Combined: appointments with their claims
+appt_results AS (
+  SELECT
+    ap.APPOINTMENTDATE                      AS "DATE",
+    ap.PATIENTID                            AS "PATIENT_ID",
+    atp.APPOINTMENTTYPENAME                 AS "APPT_TYPE",
+    COALESCE(pr.schedulingname,
+             ap.SCHEDULINGPROVIDER)         AS "PROVIDER",
+    in1.insurance_name                      AS "INSURANCE",
+    cwt.copay_total                         AS "COPAY",
+    cwt.deductible_total                    AS "DEDUCTIBLE",
+    cwt.coinsurance_total                   AS "COINSURANCE",
+    NULL                                    AS "ALLOWANCE",
+    NULL                                    AS "BALANCE",
+    NULL                                    AS "INITIALS",
+    pca.note                                AS "NOTES",
+    NULL                                    AS "STATUS",
+    COALESCE(cwt.claimid_representative, ac.claimid) AS "CLAIM_NUMBER",
+    NULL                                    AS "STATUS_CLAIM",
+    NULL                                    AS "EOB_RECEIVED",
+    CASE
+      WHEN cwt.amount_positive IS NOT NULL THEN cwt.amount_positive
+      ELSE cwt.amount_negative
+    END                                     AS "AMOUNT",
+    COALESCE(cwt.type_positive, cwt.type_negative)       AS "TRANSACTION_TYPE",
+    COALESCE(cwt.reason_positive, cwt.reason_negative)   AS "TYPE_DUPLICATED",
+    CASE
+      WHEN cwt.amount_positive IS NOT NULL
+       AND cwt.amount_negative IS NOT NULL
+      THEN cwt.amount_negative
+      ELSE NULL
+    END                                     AS "AMOUNT_DUPLICATED",
+    cwt.payment_total                       AS "PAYMENT_TOTAL",
+    cwt.payment_count                       AS "PAYMENT_COUNT",
+    p.FIRSTNAME                             AS "FIRST_NAME",
+    p.LASTNAME                              AS "LAST_NAME"
+  FROM appt ap
+  LEFT JOIN PATIENT p
+    ON p.PATIENTID = ap.PATIENTID
+  LEFT JOIN APPOINTMENTTYPE atp
+    ON atp.APPOINTMENTTYPEID = ap.APPOINTMENTTYPEID
+  LEFT JOIN provider pr
+    ON pr.providerid = ap.SCHEDULINGPROVIDERID
+  LEFT JOIN ins_named in1
+    ON in1.patientid = ap.PATIENTID
+   AND in1.rn = 1
+  LEFT JOIN patient_chartalert pca
+    ON pca.patientid = ap.PATIENTID
+  LEFT JOIN all_claims ac
+    ON ac.PATIENTID        = ap.PATIENTID
+   AND ac.CLAIMSERVICEDATE = DATE(ap.APPOINTMENTDATE)
+  LEFT JOIN claims_with_transfers cwt
+    ON cwt.patientid        = ap.PATIENTID
+   AND cwt.claimservicedate = DATE(ap.APPOINTMENTDATE)
+),
+
+-- Claims that have NO matching appointment (orphan claims with TRANSFEROUT)
+orphan_claims_with_transfers AS (
+  SELECT
+    cwt.claimservicedate                    AS "DATE",
+    cwt.patientid                           AS "PATIENT_ID",
+    NULL                                    AS "APPT_TYPE",
+    NULL                                    AS "PROVIDER",
+    in1.insurance_name                      AS "INSURANCE",
+    cwt.copay_total                         AS "COPAY",
+    cwt.deductible_total                    AS "DEDUCTIBLE",
+    cwt.coinsurance_total                   AS "COINSURANCE",
+    NULL                                    AS "ALLOWANCE",
+    NULL                                    AS "BALANCE",
+    NULL                                    AS "INITIALS",
+    pca.note                                AS "NOTES",
+    NULL                                    AS "STATUS",
+    cwt.claimid_representative              AS "CLAIM_NUMBER",
+    NULL                                    AS "STATUS_CLAIM",
+    NULL                                    AS "EOB_RECEIVED",
+    CASE
+      WHEN cwt.amount_positive IS NOT NULL THEN cwt.amount_positive
+      ELSE cwt.amount_negative
+    END                                     AS "AMOUNT",
+    COALESCE(cwt.type_positive, cwt.type_negative)       AS "TRANSACTION_TYPE",
+    COALESCE(cwt.reason_positive, cwt.reason_negative)   AS "TYPE_DUPLICATED",
+    CASE
+      WHEN cwt.amount_positive IS NOT NULL
+       AND cwt.amount_negative IS NOT NULL
+      THEN cwt.amount_negative
+      ELSE NULL
+    END                                     AS "AMOUNT_DUPLICATED",
+    cwt.payment_total                       AS "PAYMENT_TOTAL",
+    cwt.payment_count                       AS "PAYMENT_COUNT",
+    p.FIRSTNAME                             AS "FIRST_NAME",
+    p.LASTNAME                              AS "LAST_NAME"
+  FROM claims_with_transfers cwt
+  LEFT JOIN PATIENT p
+    ON p.PATIENTID = cwt.patientid
+  LEFT JOIN ins_named in1
+    ON in1.patientid = cwt.patientid
+   AND in1.rn = 1
+  LEFT JOIN patient_chartalert pca
+    ON pca.patientid = cwt.patientid
+  WHERE NOT EXISTS (
+    SELECT 1 FROM appt ap 
+    WHERE ap.PATIENTID = cwt.patientid 
+      AND DATE(ap.APPOINTMENTDATE) = cwt.claimservicedate
+  )
+),
+
+-- Claims that have NO matching appointment AND NO TRANSFEROUT transactions (just the claim exists)
+orphan_claims_no_transfers AS (
+  SELECT
+    ac.claimservicedate                     AS "DATE",
+    ac.patientid                            AS "PATIENT_ID",
+    NULL                                    AS "APPT_TYPE",
+    NULL                                    AS "PROVIDER",
+    in1.insurance_name                      AS "INSURANCE",
+    NULL                                    AS "COPAY",
+    NULL                                    AS "DEDUCTIBLE",
+    NULL                                    AS "COINSURANCE",
+    NULL                                    AS "ALLOWANCE",
+    NULL                                    AS "BALANCE",
+    NULL                                    AS "INITIALS",
+    pca.note                                AS "NOTES",
+    NULL                                    AS "STATUS",
+    ac.claimid                              AS "CLAIM_NUMBER",
+    NULL                                    AS "STATUS_CLAIM",
+    NULL                                    AS "EOB_RECEIVED",
+    NULL                                    AS "AMOUNT",
+    NULL                                    AS "TRANSACTION_TYPE",
+    NULL                                    AS "TYPE_DUPLICATED",
+    NULL                                    AS "AMOUNT_DUPLICATED",
+    NULL                                    AS "PAYMENT_TOTAL",
+    NULL                                    AS "PAYMENT_COUNT",
+    p.FIRSTNAME                             AS "FIRST_NAME",
+    p.LASTNAME                              AS "LAST_NAME"
+  FROM all_claims ac
+  LEFT JOIN PATIENT p
+    ON p.PATIENTID = ac.patientid
+  LEFT JOIN ins_named in1
+    ON in1.patientid = ac.patientid
+   AND in1.rn = 1
+  LEFT JOIN patient_chartalert pca
+    ON pca.patientid = ac.patientid
+  WHERE NOT EXISTS (
+    SELECT 1 FROM appt ap 
+    WHERE ap.PATIENTID = ac.patientid 
+      AND DATE(ap.APPOINTMENTDATE) = ac.claimservicedate
+  )
+  AND NOT EXISTS (
+    SELECT 1 FROM claims_with_transfers cwt 
+    WHERE cwt.patientid = ac.patientid 
+      AND cwt.claimservicedate = ac.claimservicedate
+  )
 )
 
-SELECT
-  ap.APPOINTMENTDATE                      AS "DATE",
-  ap.PATIENTID                            AS "PATIENT_ID",
-  atp.APPOINTMENTTYPENAME                 AS "APPT_TYPE",
-  COALESCE(pr.schedulingname,
-           ap.SCHEDULINGPROVIDER)         AS "PROVIDER",
-  in1.insurance_name                      AS "INSURANCE",
-
-  ta.copay_total                          AS "COPAY",
-  ta.deductible_total                     AS "DEDUCTIBLE",
-  ta.coinsurance_total                    AS "COINSURANCE",
-  NULL                                    AS "ALLOWANCE",
-  NULL                                    AS "BALANCE",
-  NULL                                    AS "INITIALS",
-
-  pca.note                                AS "NOTES",
-  NULL                                    AS "STATUS",
-
-  COALESCE(ta.claimid_representative, ca.CLAIMID) AS "CLAIM_NUMBER",
-  NULL                                    AS "STATUS_CLAIM",
-  NULL                                    AS "EOB_RECEIVED",
-
-  CASE
-    WHEN ta.amount_positive IS NOT NULL THEN ta.amount_positive
-    ELSE ta.amount_negative
-  END                                     AS "AMOUNT",
-
-  COALESCE(ta.type_positive, ta.type_negative)       AS "TRANSACTION_TYPE",
-  COALESCE(ta.reason_positive, ta.reason_negative)   AS "TYPE_DUPLICATED",
-
-  CASE
-    WHEN ta.amount_positive IS NOT NULL
-     AND ta.amount_negative IS NOT NULL
-    THEN ta.amount_negative
-    ELSE NULL
-  END                                     AS "AMOUNT_DUPLICATED",
-
-  ta.payment_total                        AS "PAYMENT_TOTAL",
-  ta.payment_count                        AS "PAYMENT_COUNT",
-
-  p.FIRSTNAME                             AS "FIRST_NAME",
-  p.LASTNAME                              AS "LAST_NAME"
-
-FROM appt ap
-LEFT JOIN PATIENT p
-  ON p.PATIENTID = ap.PATIENTID
-LEFT JOIN APPOINTMENTTYPE atp
-  ON atp.APPOINTMENTTYPEID = ap.APPOINTMENTTYPEID
-LEFT JOIN provider pr
-  ON pr.providerid = ap.SCHEDULINGPROVIDERID
-LEFT JOIN ins_named in1
-  ON in1.patientid = ap.PATIENTID
- AND in1.rn = 1
-LEFT JOIN patient_chartalert pca
-  ON pca.patientid = ap.PATIENTID
-LEFT JOIN claims_by_appt ca
-  ON ca.PATIENTID        = ap.PATIENTID
- AND ca.CLAIMSERVICEDATE = DATE(ap.APPOINTMENTDATE)
-LEFT JOIN transfers_by_appt ta
-  ON ta.patientid        = ap.PATIENTID
- AND ta.claimservicedate = DATE(ap.APPOINTMENTDATE)
-ORDER BY
-  ap.APPOINTMENTDATE DESC,
-  ap.PATIENTID
+-- UNION: appointments + orphan claims with transfers + orphan claims without transfers
+SELECT * FROM appt_results
+UNION ALL
+SELECT * FROM orphan_claims_with_transfers
+UNION ALL
+SELECT * FROM orphan_claims_no_transfers
+ORDER BY "DATE" DESC, "PATIENT_ID"
 `;
 
 // SQL query for Care Manager - Patient Data with appointments, insurance, and medication
