@@ -341,10 +341,10 @@ WITH appt AS (
       ) AS rn
     FROM APPOINTMENT a
     WHERE a.SCHEDULINGPROVIDER IN (
-        'efoster24','wnunez1','~LAB','Luz_Acosta','ORTIZ_R','~NURSE_VISITS','Jean_Torres_Davila','mrestrepo10','SEAN_MARCHE','VICKY'
+        'efoster24','wnunez1','~LAB','Luz_Acosta','ORTIZ_R','~NURSE_VISITS','Jean_Torres_Davila','mrestrepo10','SEAN_MARCHE'
       )
       AND a.APPOINTMENTDATE >= DATE_FROM_PARTS(YEAR(CURRENT_DATE), 8, 1)
-      AND a.APPOINTMENTDATE <  DATE_FROM_PARTS(YEAR(CURRENT_DATE), 12, 1)
+      AND a.APPOINTMENTDATE <  DATE_FROM_PARTS(YEAR(CURRENT_DATE) + 1, 12, 1)
       AND a.PATIENTID IS NOT NULL
   )
   WHERE rn = 1
@@ -408,7 +408,7 @@ claims_by_appt AS (
     c.claimid
   FROM claim c
   WHERE c.claimservicedate >= DATE_FROM_PARTS(YEAR(CURRENT_DATE), 8, 1)
-    AND c.claimservicedate <  DATE_FROM_PARTS(YEAR(CURRENT_DATE), 12, 1)
+    AND c.claimservicedate <  DATE_FROM_PARTS(YEAR(CURRENT_DATE) + 1, 12, 1)
   GROUP BY
     c.patientid,
     c.claimservicedate,
@@ -552,7 +552,7 @@ WITH appt AS (
     a.STARTCHECKINDATETIME
   FROM APPOINTMENT a
   WHERE a.SCHEDULINGPROVIDER IN (
-      'efoster24','wnunez1','~LAB','Luz_Acosta','ORTIZ_R','~NURSE_VISITS','Jean_Torres_Davila','mrestrepo10','SEAN_MARCHE','VICKY'
+      'efoster24','wnunez1','~LAB','Luz_Acosta','ORTIZ_R','~NURSE_VISITS','Jean_Torres_Davila','mrestrepo10','SEAN_MARCHE'
     )
     AND a.APPOINTMENTDATE >= DATE_TRUNC('YEAR', CURRENT_DATE)
     AND a.APPOINTMENTDATE <  DATEADD('YEAR', 2, DATE_TRUNC('YEAR', CURRENT_DATE))
@@ -1490,7 +1490,7 @@ WITH appt AS (
       ) AS rn
     FROM APPOINTMENT a
     WHERE a.SCHEDULINGPROVIDER IN (
-        'efoster24','wnunez1','~LAB','Luz_Acosta','ORTIZ_R','~NURSE_VISITS','Jean_Torres_Davila','mrestrepo10','SEAN_MARCHE','VICKY'
+        'efoster24','wnunez1','~LAB','Luz_Acosta','ORTIZ_R','~NURSE_VISITS','Jean_Torres_Davila','mrestrepo10','SEAN_MARCHE'
       )
       -- Últimos 30 días + próximos 7 días
       AND a.APPOINTMENTDATE >= DATEADD(day, -30, CURRENT_DATE)
@@ -1558,7 +1558,7 @@ claims_by_appt AS (
     c.claimid
   FROM claim c
   WHERE c.claimservicedate >= DATE_FROM_PARTS(YEAR(CURRENT_DATE), 8, 1)
-    AND c.claimservicedate <  DATE_FROM_PARTS(YEAR(CURRENT_DATE), 12, 1)
+    AND c.claimservicedate <  DATE_FROM_PARTS(YEAR(CURRENT_DATE) + 1, 12, 1)
   GROUP BY
     c.patientid,
     c.claimservicedate,
