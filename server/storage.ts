@@ -924,21 +924,21 @@ export class DatabaseStorage implements IStorage {
     return result.length;
   }
   
-  // Remove duplicate orders based on patientId + medication + created date
+  // Remove duplicate orders based on patientId + medication + order date
   private async removeDuplicateOrders(): Promise<number> {
     try {
       // Find all orders grouped by patient ID, medication name, AND ORDER DATE
       // IMPORTANT: Only consider duplicates when they are on the SAME DAY
       // This prevents removing legitimate multiple visits for the same medication
-      const allOrders = await db.select().from(orders).orderBy(orders.createdAt);
+      const allOrders = await db.select().from(orders).orderBy(orders.orderDate);
       
       // Group orders by patientId + vaccineName + orderDate (date only, not time)
       const groupedOrders = new Map<string, Order[]>();
       
       for (const order of allOrders) {
         // Use order date (YYYY-MM-DD) as part of the key to distinguish different visits
-        const orderDate = order.orderDate ? new Date(order.orderDate).toISOString().split('T')[0] : 'unknown';
-        const key = `${order.patientId}-${order.vaccineName}-${orderDate}`;
+        const orderDateStr = order.orderDate ? new Date(order.orderDate).toISOString().split('T')[0] : 'unknown';
+        const key = `${order.patientId}-${order.vaccineName}-${orderDateStr}`;
         if (!groupedOrders.has(key)) {
           groupedOrders.set(key, []);
         }
@@ -951,7 +951,7 @@ export class DatabaseStorage implements IStorage {
       for (const [key, orderGroup] of Array.from(groupedOrders.entries())) {
         if (orderGroup.length <= 1) continue; // No duplicates
         
-        // Sort by creation date (newest first) and by whether they have NDC assigned
+        // Sort by NDC assignment and status (prioritize orders with work done)
         orderGroup.sort((a: Order, b: Order) => {
           // Prioritize orders with NDC assigned
           if (a.ndc && !b.ndc) return -1;
@@ -964,9 +964,9 @@ export class DatabaseStorage implements IStorage {
           if (aIsAdvanced && !bIsAdvanced) return -1;
           if (!aIsAdvanced && bIsAdvanced) return 1;
           
-          // Then by creation date (newer first)
-          const dateA = a.createdAt ? new Date(a.createdAt).getTime() : 0;
-          const dateB = b.createdAt ? new Date(b.createdAt).getTime() : 0;
+          // Then by order date (newer first)
+          const dateA = a.orderDate ? new Date(a.orderDate).getTime() : 0;
+          const dateB = b.orderDate ? new Date(b.orderDate).getTime() : 0;
           return dateB - dateA;
         });
         
