@@ -1535,6 +1535,22 @@ export class SnowflakeClient {
       const rows = await this.executeQuery(SQL_BILLING_CASH_PAY);
       console.log(`Fetched ${rows.length} billing records from Snowflake`);
       
+      // Debug logging for specific patients
+      const debugPatients = ['10524', '3794', '10288'];
+      const debugRecords = rows.filter((row: any) => 
+        debugPatients.includes(String(row.PATIENT_ID))
+      );
+      if (debugRecords.length > 0) {
+        console.log(`[DEBUG] Found ${debugRecords.length} records for debug patients:`, 
+          JSON.stringify(debugRecords, null, 2)
+        );
+      } else {
+        console.log(`[DEBUG] No records found from Snowflake for patients: ${debugPatients.join(', ')}`);
+        console.log(`[DEBUG] Sample of first 5 patient IDs from Snowflake:`, 
+          rows.slice(0, 5).map((r: any) => `${r.PATIENT_ID} (${r.DATE})`)
+        );
+      }
+      
       return rows.map((row: any) => ({
         appointmentDate: this.normalizeDateString(row.DATE),
         patientId: String(row.PATIENT_ID || ''),
