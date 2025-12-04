@@ -1536,7 +1536,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // 4. Sync Cash Pay Records
       try {
         console.log("Starting billing cash-pay sync...");
-        results.cashPayRecords = await storage.syncCashPayRecords();
+        results.cashPayRecords = await storage.syncBillingCashPayData();
       } catch (error) {
         console.error("Error syncing cash-pay records:", error);
         results.errors.push(`Cash Pay Records: ${error instanceof Error ? error.message : 'Unknown error'}`);
