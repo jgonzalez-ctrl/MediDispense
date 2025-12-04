@@ -14,6 +14,17 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
+import {
   Select,
   SelectContent,
   SelectItem,
@@ -22,7 +33,7 @@ import {
 } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { queryClient, apiRequest } from "@/lib/queryClient";
-import { Loader2, RefreshCw, DollarSign, Calendar, CreditCard, Undo2, ArrowUpDown, ArrowUp, ArrowDown, AlertTriangle, TrendingDown, TrendingUp } from "lucide-react";
+import { Loader2, RefreshCw, DollarSign, Calendar, CreditCard, Undo2, ArrowUpDown, ArrowUp, ArrowDown, AlertTriangle, TrendingDown, TrendingUp, Trash2 } from "lucide-react";
 import { format } from "date-fns";
 import { useT } from "@/i18n/I18nContext";
 import type { CashPay, CashPayHistory, CashPayClaim } from "@/../../shared/schema";
@@ -185,6 +196,28 @@ function BillingDetailModal({ record, isOpen, onClose }: BillingDetailModalProps
       toast({
         title: t("common.error"),
         description: error.message || t("billing.messages.claimSelectionFailed"),
+        variant: "destructive",
+      });
+    },
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: async () => {
+      if (!record) return;
+      return await apiRequest("DELETE", `/api/billing/cash-pay/${record.id}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/billing/cash-pay"] });
+      toast({
+        title: t("common.success"),
+        description: t("billing.messages.recordDeleted") || "Registro eliminado exitosamente",
+      });
+      onClose();
+    },
+    onError: (error: Error) => {
+      toast({
+        title: t("common.error"),
+        description: error.message || t("billing.messages.recordDeleteFailed") || "Error al eliminar el registro",
         variant: "destructive",
       });
     },
@@ -699,6 +732,44 @@ function BillingDetailModal({ record, isOpen, onClose }: BillingDetailModalProps
             )}
           </div>
           <div className="flex gap-2 w-full sm:w-auto sm:ml-auto">
+            <AlertDialog>
+              <AlertDialogTrigger asChild>
+                <Button 
+                  variant="destructive"
+                  disabled={deleteMutation.isPending}
+                  data-testid="button-delete-billing"
+                  className="flex-1 sm:flex-initial"
+                >
+                  {deleteMutation.isPending ? (
+                    <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                  ) : (
+                    <Trash2 className="w-4 h-4 mr-2" />
+                  )}
+                  {t("common.delete") || "Eliminar"}
+                </Button>
+              </AlertDialogTrigger>
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>
+                    {t("billing.modal.confirmDelete") || "¿Eliminar registro?"}
+                  </AlertDialogTitle>
+                  <AlertDialogDescription>
+                    {t("billing.modal.confirmDeleteDescription") || 
+                      `¿Está seguro que desea eliminar el registro de ${record.patientFirstName} ${record.patientLastName}? Esta acción no se puede deshacer.`}
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel>{t("common.cancel") || "Cancelar"}</AlertDialogCancel>
+                  <AlertDialogAction
+                    onClick={() => deleteMutation.mutate()}
+                    className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                    data-testid="button-confirm-delete"
+                  >
+                    {t("common.delete") || "Eliminar"}
+                  </AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
             <Button 
               variant="outline" 
               onClick={onClose} 

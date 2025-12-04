@@ -3243,6 +3243,33 @@ export class DatabaseStorage implements IStorage {
     return record || undefined;
   }
 
+  async deleteCashPayRecord(id: string, userId?: string): Promise<{ success: boolean; deletedRecord?: CashPay }> {
+    // First get the record to return it
+    const record = await this.getCashPayRecord(id);
+    if (!record) {
+      return { success: false };
+    }
+
+    // Delete associated claims first (foreign key constraint)
+    await db
+      .delete(cashPayClaims)
+      .where(eq(cashPayClaims.cashPayId, id));
+
+    // Delete associated history entries
+    await db
+      .delete(cashPayHistory)
+      .where(eq(cashPayHistory.cashPayId, id));
+
+    // Delete the main record
+    await db
+      .delete(cashPay)
+      .where(eq(cashPay.id, id));
+
+    console.log(`[DELETE] Cash pay record ${id} deleted by user ${userId || 'unknown'}`);
+    
+    return { success: true, deletedRecord: record };
+  }
+
   async getCashPayByPatient(patientId: string): Promise<CashPay[]> {
     return await db
       .select()
