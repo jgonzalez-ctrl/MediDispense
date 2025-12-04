@@ -2926,16 +2926,34 @@ export class DatabaseStorage implements IStorage {
       let existingRecordsUpdated = 0;
       let recordsDeleted = 0;
 
-      // First, delete existing records where received (copay + deductible + coinsurance) = 0
-      const deletedRecords = await db
-        .delete(cashPay)
+      // First, find records where received (copay + deductible + coinsurance) = 0
+      const recordsToDelete = await db
+        .select({ id: cashPay.id })
+        .from(cashPay)
         .where(
           sql`COALESCE(${cashPay.copay}::numeric, 0) + COALESCE(${cashPay.deductible}::numeric, 0) + COALESCE(${cashPay.coinsurance}::numeric, 0) = 0`
-        )
-        .returning({ id: cashPay.id });
-      recordsDeleted = deletedRecords.length;
-      if (recordsDeleted > 0) {
-        console.log(`[SYNC] Deleted ${recordsDeleted} records with received = 0`);
+        );
+      
+      if (recordsToDelete.length > 0) {
+        const idsToDelete = recordsToDelete.map(r => r.id);
+        
+        // Delete associated claims first (foreign key constraint)
+        await db
+          .delete(cashPayClaims)
+          .where(sql`${cashPayClaims.cashPayId} IN (${sql.join(idsToDelete.map(id => sql`${id}`), sql`, `)})`);
+        
+        // Delete associated history entries
+        await db
+          .delete(cashPayHistory)
+          .where(sql`${cashPayHistory.cashPayId} IN (${sql.join(idsToDelete.map(id => sql`${id}`), sql`, `)})`);
+        
+        // Now delete the parent records
+        await db
+          .delete(cashPay)
+          .where(sql`${cashPay.id} IN (${sql.join(idsToDelete.map(id => sql`${id}`), sql`, `)})`);
+        
+        recordsDeleted = recordsToDelete.length;
+        console.log(`[SYNC] Deleted ${recordsDeleted} records with received = 0 (and their claims/history)`);
       }
 
       // Group records by (patientId + appointmentDate) to handle multiple claims
