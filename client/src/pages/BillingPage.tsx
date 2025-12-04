@@ -33,7 +33,7 @@ import {
 } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { queryClient, apiRequest } from "@/lib/queryClient";
-import { Loader2, RefreshCw, DollarSign, Calendar, CreditCard, Undo2, ArrowUpDown, ArrowUp, ArrowDown, AlertTriangle, TrendingDown, TrendingUp, Trash2 } from "lucide-react";
+import { Loader2, RefreshCw, DollarSign, Calendar, CreditCard, Undo2, ArrowUpDown, ArrowUp, ArrowDown, AlertTriangle, TrendingDown, TrendingUp, Trash2, Pencil, Check, X } from "lucide-react";
 import { format } from "date-fns";
 import { useT } from "@/i18n/I18nContext";
 import type { CashPay, CashPayHistory, CashPayClaim } from "@/../../shared/schema";
@@ -81,6 +81,13 @@ function BillingDetailModal({ record, isOpen, onClose }: BillingDetailModalProps
   const [status, setStatus] = useState("");
   const [claimStatus, setClaimStatus] = useState("");
   const [note, setNote] = useState("");
+  
+  // Claim editing state
+  const [editingClaimId, setEditingClaimId] = useState<string | null>(null);
+  const [editClaimEob, setEditClaimEob] = useState("");
+  const [editClaimCopay, setEditClaimCopay] = useState("");
+  const [editClaimDeductible, setEditClaimDeductible] = useState("");
+  const [editClaimCoinsurance, setEditClaimCoinsurance] = useState("");
 
   // Reset form when record changes
   useEffect(() => {
@@ -222,6 +229,57 @@ function BillingDetailModal({ record, isOpen, onClose }: BillingDetailModalProps
       });
     },
   });
+
+  const updateClaimMutation = useMutation({
+    mutationFn: async ({ claimId, data }: { claimId: string; data: any }) => {
+      if (!record) return;
+      return await apiRequest("PUT", `/api/billing/cash-pay/${record.id}/claims/${claimId}`, data);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/billing/cash-pay"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/billing/cash-pay", record?.id, "claims"] });
+      toast({
+        title: t("common.success"),
+        description: t("billing.messages.claimUpdated") || "Claim actualizado exitosamente",
+      });
+      setEditingClaimId(null);
+    },
+    onError: (error: Error) => {
+      toast({
+        title: t("common.error"),
+        description: error.message || t("billing.messages.claimUpdateFailed") || "Error al actualizar el claim",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const startEditingClaim = (claim: CashPayClaim) => {
+    setEditingClaimId(claim.id);
+    setEditClaimEob(claim.eobBalance || "");
+    setEditClaimCopay(claim.copay || "");
+    setEditClaimDeductible(claim.deductible || "");
+    setEditClaimCoinsurance(claim.coinsurance || "");
+  };
+
+  const cancelEditingClaim = () => {
+    setEditingClaimId(null);
+    setEditClaimEob("");
+    setEditClaimCopay("");
+    setEditClaimDeductible("");
+    setEditClaimCoinsurance("");
+  };
+
+  const saveClaimEdit = (claimId: string) => {
+    updateClaimMutation.mutate({
+      claimId,
+      data: {
+        eobBalance: editClaimEob || null,
+        copay: editClaimCopay || null,
+        deductible: editClaimDeductible || null,
+        coinsurance: editClaimCoinsurance || null,
+      },
+    });
+  };
 
   const handleProcessPayment = () => {
     // Calculate patient due: what patient owes after allowance
@@ -409,56 +467,271 @@ function BillingDetailModal({ record, isOpen, onClose }: BillingDetailModalProps
                   </div>
                   <div className="grid grid-cols-1 gap-2">
                     {claims.map((claim) => (
-                      <button
+                      <div
                         key={claim.id}
-                        type="button"
-                        onClick={() => selectClaimMutation.mutate(claim.id)}
-                        disabled={claim.isSelected || selectClaimMutation.isPending}
                         className={`
-                          p-3 rounded-md border text-left transition-all
+                          p-3 rounded-md border transition-all
                           ${claim.isSelected 
                             ? 'bg-blue-100 dark:bg-blue-900/40 border-blue-400 dark:border-blue-600' 
-                            : 'bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700 hover-elevate active-elevate-2'
+                            : 'bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700'
                           }
-                          ${selectClaimMutation.isPending ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}
                         `}
-                        data-testid={`button-select-claim-${claim.claimId}`}
                       >
-                        <div className="flex items-center justify-between mb-2">
-                          <div className="font-medium text-sm">
-                            Claim #{claim.claimId}
-                            {claim.isSelected && (
-                              <Badge variant="outline" className="ml-2 bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300 border-blue-300">
-                                {t("billing.modal.selectedClaim")}
-                              </Badge>
-                            )}
+                        {editingClaimId === claim.id ? (
+                          <div className="space-y-3">
+                            <div className="flex items-center justify-between">
+                              <div className="font-medium text-sm">
+                                {t("billing.modal.editClaim") || "Editar"} Claim #{claim.claimId}
+                              </div>
+                              <div className="flex gap-1">
+                                <Button
+                                  size="icon"
+                                  variant="ghost"
+                                  onClick={() => saveClaimEdit(claim.id)}
+                                  disabled={updateClaimMutation.isPending}
+                                  data-testid={`button-save-claim-${claim.claimId}`}
+                                >
+                                  {updateClaimMutation.isPending ? (
+                                    <Loader2 className="w-4 h-4 animate-spin" />
+                                  ) : (
+                                    <Check className="w-4 h-4 text-green-600" />
+                                  )}
+                                </Button>
+                                <Button
+                                  size="icon"
+                                  variant="ghost"
+                                  onClick={cancelEditingClaim}
+                                  disabled={updateClaimMutation.isPending}
+                                  data-testid={`button-cancel-claim-${claim.claimId}`}
+                                >
+                                  <X className="w-4 h-4 text-red-600" />
+                                </Button>
+                              </div>
+                            </div>
+                            <div className="grid grid-cols-2 gap-2">
+                              <div>
+                                <Label className="text-xs">EOB Balance</Label>
+                                <Input
+                                  type="number"
+                                  step="0.01"
+                                  placeholder="0.00"
+                                  value={editClaimEob}
+                                  onChange={(e) => setEditClaimEob(e.target.value)}
+                                  className="h-8 text-sm"
+                                  data-testid={`input-claim-eob-${claim.claimId}`}
+                                />
+                              </div>
+                              <div>
+                                <Label className="text-xs">Copay</Label>
+                                <Input
+                                  type="number"
+                                  step="0.01"
+                                  placeholder="0.00"
+                                  value={editClaimCopay}
+                                  onChange={(e) => setEditClaimCopay(e.target.value)}
+                                  className="h-8 text-sm"
+                                  data-testid={`input-claim-copay-${claim.claimId}`}
+                                />
+                              </div>
+                              <div>
+                                <Label className="text-xs">Deductible</Label>
+                                <Input
+                                  type="number"
+                                  step="0.01"
+                                  placeholder="0.00"
+                                  value={editClaimDeductible}
+                                  onChange={(e) => setEditClaimDeductible(e.target.value)}
+                                  className="h-8 text-sm"
+                                  data-testid={`input-claim-deductible-${claim.claimId}`}
+                                />
+                              </div>
+                              <div>
+                                <Label className="text-xs">Coinsurance</Label>
+                                <Input
+                                  type="number"
+                                  step="0.01"
+                                  placeholder="0.00"
+                                  value={editClaimCoinsurance}
+                                  onChange={(e) => setEditClaimCoinsurance(e.target.value)}
+                                  className="h-8 text-sm"
+                                  data-testid={`input-claim-coinsurance-${claim.claimId}`}
+                                />
+                              </div>
+                            </div>
                           </div>
-                          {claim.eobBalance && (
-                            <div className="text-sm font-semibold">
-                              ${parseFloat(claim.eobBalance).toFixed(2)}
+                        ) : (
+                          <div 
+                            className={`cursor-pointer ${selectClaimMutation.isPending ? 'opacity-50' : ''}`}
+                            onClick={() => !claim.isSelected && !selectClaimMutation.isPending && selectClaimMutation.mutate(claim.id)}
+                          >
+                            <div className="flex items-center justify-between mb-2">
+                              <div className="font-medium text-sm flex items-center gap-2">
+                                Claim #{claim.claimId}
+                                {claim.isSelected && (
+                                  <Badge variant="outline" className="bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300 border-blue-300">
+                                    {t("billing.modal.selectedClaim")}
+                                  </Badge>
+                                )}
+                              </div>
+                              <div className="flex items-center gap-2">
+                                {claim.eobBalance && (
+                                  <div className="text-sm font-semibold">
+                                    ${parseFloat(claim.eobBalance).toFixed(2)}
+                                  </div>
+                                )}
+                                <Button
+                                  size="icon"
+                                  variant="ghost"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    startEditingClaim(claim);
+                                  }}
+                                  className="h-7 w-7"
+                                  data-testid={`button-edit-claim-${claim.claimId}`}
+                                >
+                                  <Pencil className="w-3 h-3" />
+                                </Button>
+                              </div>
                             </div>
-                          )}
-                        </div>
-                        <div className="grid grid-cols-3 gap-2 text-xs text-muted-foreground">
-                          {claim.copay && (
-                            <div>
-                              <span className="font-medium">Copay:</span> ${parseFloat(claim.copay).toFixed(2)}
+                            <div className="grid grid-cols-3 gap-2 text-xs text-muted-foreground">
+                              {claim.copay && (
+                                <div>
+                                  <span className="font-medium">Copay:</span> ${parseFloat(claim.copay).toFixed(2)}
+                                </div>
+                              )}
+                              {claim.deductible && (
+                                <div>
+                                  <span className="font-medium">Deductible:</span> ${parseFloat(claim.deductible).toFixed(2)}
+                                </div>
+                              )}
+                              {claim.coinsurance && (
+                                <div>
+                                  <span className="font-medium">Coinsurance:</span> ${parseFloat(claim.coinsurance).toFixed(2)}
+                                </div>
+                              )}
                             </div>
-                          )}
-                          {claim.deductible && (
-                            <div>
-                              <span className="font-medium">Deductible:</span> ${parseFloat(claim.deductible).toFixed(2)}
-                            </div>
-                          )}
-                          {claim.coinsurance && (
-                            <div>
-                              <span className="font-medium">Coinsurance:</span> ${parseFloat(claim.coinsurance).toFixed(2)}
-                            </div>
-                          )}
-                        </div>
-                      </button>
+                          </div>
+                        )}
+                      </div>
                     ))}
                   </div>
+                </div>
+              )}
+              
+              {/* Single claim edit option - when only one claim exists */}
+              {claims.length === 1 && (
+                <div className="border rounded-md p-4 bg-muted/30 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <div className="text-sm font-medium">Claim #{claims[0].claimId}</div>
+                    {editingClaimId === claims[0].id ? (
+                      <div className="flex gap-1">
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          onClick={() => saveClaimEdit(claims[0].id)}
+                          disabled={updateClaimMutation.isPending}
+                          data-testid="button-save-single-claim"
+                        >
+                          {updateClaimMutation.isPending ? (
+                            <Loader2 className="w-4 h-4 animate-spin" />
+                          ) : (
+                            <Check className="w-4 h-4 text-green-600" />
+                          )}
+                        </Button>
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          onClick={cancelEditingClaim}
+                          disabled={updateClaimMutation.isPending}
+                          data-testid="button-cancel-single-claim"
+                        >
+                          <X className="w-4 h-4 text-red-600" />
+                        </Button>
+                      </div>
+                    ) : (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => startEditingClaim(claims[0])}
+                        data-testid="button-edit-single-claim"
+                      >
+                        <Pencil className="w-3 h-3 mr-1" />
+                        {t("common.edit") || "Editar"}
+                      </Button>
+                    )}
+                  </div>
+                  
+                  {editingClaimId === claims[0].id ? (
+                    <div className="grid grid-cols-2 gap-2">
+                      <div>
+                        <Label className="text-xs">EOB Balance</Label>
+                        <Input
+                          type="number"
+                          step="0.01"
+                          placeholder="0.00"
+                          value={editClaimEob}
+                          onChange={(e) => setEditClaimEob(e.target.value)}
+                          className="h-8 text-sm"
+                          data-testid="input-single-claim-eob"
+                        />
+                      </div>
+                      <div>
+                        <Label className="text-xs">Copay</Label>
+                        <Input
+                          type="number"
+                          step="0.01"
+                          placeholder="0.00"
+                          value={editClaimCopay}
+                          onChange={(e) => setEditClaimCopay(e.target.value)}
+                          className="h-8 text-sm"
+                          data-testid="input-single-claim-copay"
+                        />
+                      </div>
+                      <div>
+                        <Label className="text-xs">Deductible</Label>
+                        <Input
+                          type="number"
+                          step="0.01"
+                          placeholder="0.00"
+                          value={editClaimDeductible}
+                          onChange={(e) => setEditClaimDeductible(e.target.value)}
+                          className="h-8 text-sm"
+                          data-testid="input-single-claim-deductible"
+                        />
+                      </div>
+                      <div>
+                        <Label className="text-xs">Coinsurance</Label>
+                        <Input
+                          type="number"
+                          step="0.01"
+                          placeholder="0.00"
+                          value={editClaimCoinsurance}
+                          onChange={(e) => setEditClaimCoinsurance(e.target.value)}
+                          className="h-8 text-sm"
+                          data-testid="input-single-claim-coinsurance"
+                        />
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-4 gap-2 text-xs">
+                      <div>
+                        <span className="text-muted-foreground">EOB:</span>
+                        <span className="ml-1 font-medium">${parseFloat(claims[0].eobBalance || "0").toFixed(2)}</span>
+                      </div>
+                      <div>
+                        <span className="text-muted-foreground">Copay:</span>
+                        <span className="ml-1 font-medium">${parseFloat(claims[0].copay || "0").toFixed(2)}</span>
+                      </div>
+                      <div>
+                        <span className="text-muted-foreground">Deductible:</span>
+                        <span className="ml-1 font-medium">${parseFloat(claims[0].deductible || "0").toFixed(2)}</span>
+                      </div>
+                      <div>
+                        <span className="text-muted-foreground">Coinsurance:</span>
+                        <span className="ml-1 font-medium">${parseFloat(claims[0].coinsurance || "0").toFixed(2)}</span>
+                      </div>
+                    </div>
+                  )}
                 </div>
               )}
 

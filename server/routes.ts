@@ -2605,6 +2605,64 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Update a claim
+  app.put("/api/billing/cash-pay/:recordId/claims/:claimId", requireAuth, async (req, res) => {
+    try {
+      const user = req.user;
+      if (!user || (user.role !== USER_ROLE.FRONT_DESK && user.role !== USER_ROLE.ADMIN && user.role !== USER_ROLE.MANAGER)) {
+        return res.status(403).json({ error: "Forbidden: Insufficient permissions" });
+      }
+      
+      const { eobBalance, copay, deductible, coinsurance, paymentTotal } = req.body;
+      
+      // Get the claims to find the one to update
+      const claims = await storage.getCashPayClaimsByRecordId(req.params.recordId);
+      const claimToUpdate = claims.find(c => c.id === req.params.claimId);
+      
+      if (!claimToUpdate) {
+        return res.status(404).json({ error: "Claim not found" });
+      }
+      
+      // Update the claim
+      const updates: any = {};
+      if (eobBalance !== undefined) updates.eobBalance = eobBalance;
+      if (copay !== undefined) updates.copay = copay;
+      if (deductible !== undefined) updates.deductible = deductible;
+      if (coinsurance !== undefined) updates.coinsurance = coinsurance;
+      if (paymentTotal !== undefined) updates.paymentTotal = paymentTotal;
+      
+      const updatedClaim = await storage.updateCashPayClaim(req.params.claimId, updates);
+      
+      if (!updatedClaim) {
+        return res.status(500).json({ error: "Failed to update claim" });
+      }
+      
+      // If this claim is selected, update the parent record too
+      if (claimToUpdate.isSelected) {
+        const recordUpdates: any = {};
+        if (eobBalance !== undefined) recordUpdates.amount = eobBalance;
+        if (copay !== undefined) recordUpdates.copay = copay;
+        if (deductible !== undefined) recordUpdates.deductible = deductible;
+        if (coinsurance !== undefined) recordUpdates.coinsurance = coinsurance;
+        
+        if (Object.keys(recordUpdates).length > 0) {
+          await storage.updateCashPayRecord(req.params.recordId, recordUpdates, user.id);
+          
+          // Recalculate flags after update
+          await recalculateCashPayFlags(req.params.recordId, user.id);
+        }
+      }
+      
+      // Log the update for audit
+      console.log(`[AUDIT] Claim ${req.params.claimId} updated by ${user.username}. Changes: ${JSON.stringify(updates)}`);
+      
+      res.json({ success: true, claim: updatedClaim });
+    } catch (error) {
+      console.error("Error updating claim:", error);
+      res.status(500).json({ error: "Failed to update claim" });
+    }
+  });
+
   // Set selected claim for a cash-pay record
   app.post("/api/billing/cash-pay/:id/claims/:claimId/select", requireAuth, async (req, res) => {
     try {
