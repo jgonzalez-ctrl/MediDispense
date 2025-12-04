@@ -289,7 +289,7 @@ function BillingDetailModal({ record, isOpen, onClose }: BillingDetailModalProps
   const updateAllowanceMutation = useMutation({
     mutationFn: async (newAllowance: string) => {
       if (!record) return;
-      return await apiRequest("PATCH", `/api/billing/cash-pay/${record.id}`, {
+      return await apiRequest("PUT", `/api/billing/cash-pay/${record.id}`, {
         allowance: newAllowance,
       });
     },

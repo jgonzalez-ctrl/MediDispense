@@ -2735,7 +2735,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(403).json({ error: "Forbidden: Insufficient permissions" });
       }
       
-      const { copay, deductible, coinsurance, amount, initials, status, claimStatus, note } = req.body;
+      const { copay, deductible, coinsurance, amount, allowance, initials, status, claimStatus, note } = req.body;
       
       // Get current record for history tracking
       const currentRecord = await storage.getCashPayRecord(req.params.id);
@@ -2748,14 +2748,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const newDeductible = deductible !== undefined ? deductible : currentRecord.deductible;
       const newCoinsurance = coinsurance !== undefined ? coinsurance : currentRecord.coinsurance;
       const newAmount = amount !== undefined ? amount : currentRecord.amount;
+      const newAllowance = allowance !== undefined ? allowance : currentRecord.allowance;
       
       const totalDebt = parseFloat(newCopay || '0') + 
                        parseFloat(newDeductible || '0') + 
                        parseFloat(newCoinsurance || '0');
-      const currentAllowance = parseFloat(currentRecord.allowance || '0');
+      const allowanceValue = parseFloat(newAllowance || '0');
       // Balance = MAX(0, Allowance - Received)
       // Represents credit remaining from allowance (never negative)
-      const newBalance = Math.max(0, currentAllowance - totalDebt);
+      const newBalance = Math.max(0, allowanceValue - totalDebt);
       
       // Update the record
       const updates: Partial<z.infer<typeof insertCashPaySchema>> = {
@@ -2763,6 +2764,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         deductible: newDeductible,
         coinsurance: newCoinsurance,
         amount: newAmount,
+        allowance: newAllowance,
         balance: newBalance.toString(),
         initials,
         status,
@@ -2834,6 +2836,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
           fieldName: 'amount',
           oldValue: currentRecord.amount || '0',
           newValue: amount,
+          initials,
+          processedBy: user.id,
+          userName: user.fullName || user.username,
+        });
+      }
+      
+      // Track allowance changes
+      if (allowance !== undefined && allowance !== currentRecord.allowance) {
+        await storage.createCashPayHistoryEntry({
+          cashPayId: req.params.id,
+          action: 'allowance_updated',
+          fieldName: 'allowance',
+          oldValue: currentRecord.allowance || '0',
+          newValue: allowance,
           initials,
           processedBy: user.id,
           userName: user.fullName || user.username,
