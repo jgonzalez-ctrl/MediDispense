@@ -65,6 +65,7 @@ function BillingDetailModal({ record, isOpen, onClose }: BillingDetailModalProps
   const [copay, setCopay] = useState("");
   const [deductible, setDeductible] = useState("");
   const [coinsurance, setCoinsurance] = useState("");
+  const [eobAmount, setEobAmount] = useState("");
   const [initials, setInitials] = useState("");
   const [status, setStatus] = useState("");
   const [claimStatus, setClaimStatus] = useState("");
@@ -76,6 +77,7 @@ function BillingDetailModal({ record, isOpen, onClose }: BillingDetailModalProps
       setCopay(record.copay || "");
       setDeductible(record.deductible || "");
       setCoinsurance(record.coinsurance || "");
+      setEobAmount(record.amount || "");
       setInitials(record.initials || "");
       setStatus(record.status || "");
       setClaimStatus(record.claimStatus || "");
@@ -244,6 +246,7 @@ function BillingDetailModal({ record, isOpen, onClose }: BillingDetailModalProps
       copay,
       deductible,
       coinsurance,
+      amount: eobAmount,
       initials,
       status,
       claimStatus,
@@ -345,6 +348,24 @@ function BillingDetailModal({ record, isOpen, onClose }: BillingDetailModalProps
                     data-testid="input-coinsurance"
                   />
                 </div>
+              </div>
+
+              {/* EOB Amount - Editable */}
+              <div className="mt-4">
+                <Label htmlFor="eobAmount">{t("billing.table.eobBalance")} (EOB)</Label>
+                <Input
+                  id="eobAmount"
+                  type="number"
+                  step="0.01"
+                  placeholder="0.00"
+                  value={eobAmount}
+                  onChange={(e) => setEobAmount(e.target.value)}
+                  className="max-w-[200px]"
+                  data-testid="input-eob-amount"
+                />
+                <p className="text-xs text-muted-foreground mt-1">
+                  {t("billing.modal.eobAmountHelp") || "Monto del EOB (Explanation of Benefits)"}
+                </p>
               </div>
 
               {/* Claim Selector - Show only when multiple claims exist */}

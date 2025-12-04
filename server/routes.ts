@@ -2677,7 +2677,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(403).json({ error: "Forbidden: Insufficient permissions" });
       }
       
-      const { copay, deductible, coinsurance, initials, status, claimStatus, note } = req.body;
+      const { copay, deductible, coinsurance, amount, initials, status, claimStatus, note } = req.body;
       
       // Get current record for history tracking
       const currentRecord = await storage.getCashPayRecord(req.params.id);
@@ -2689,6 +2689,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const newCopay = copay !== undefined ? copay : currentRecord.copay;
       const newDeductible = deductible !== undefined ? deductible : currentRecord.deductible;
       const newCoinsurance = coinsurance !== undefined ? coinsurance : currentRecord.coinsurance;
+      const newAmount = amount !== undefined ? amount : currentRecord.amount;
       
       const totalDebt = parseFloat(newCopay || '0') + 
                        parseFloat(newDeductible || '0') + 
@@ -2703,6 +2704,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         copay: newCopay,
         deductible: newDeductible,
         coinsurance: newCoinsurance,
+        amount: newAmount,
         balance: newBalance.toString(),
         initials,
         status,
@@ -2760,6 +2762,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
           fieldName: 'coinsurance',
           oldValue: currentRecord.coinsurance || '0',
           newValue: coinsurance,
+          initials,
+          processedBy: user.id,
+          userName: user.fullName || user.username,
+        });
+      }
+      
+      // Track EOB amount changes
+      if (amount !== undefined && amount !== currentRecord.amount) {
+        await storage.createCashPayHistoryEntry({
+          cashPayId: req.params.id,
+          action: 'eob_updated',
+          fieldName: 'amount',
+          oldValue: currentRecord.amount || '0',
+          newValue: amount,
           initials,
           processedBy: user.id,
           userName: user.fullName || user.username,
