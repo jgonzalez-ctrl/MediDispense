@@ -33,7 +33,7 @@ import {
 } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { queryClient, apiRequest } from "@/lib/queryClient";
-import { Loader2, RefreshCw, DollarSign, Calendar, CreditCard, Undo2, ArrowUpDown, ArrowUp, ArrowDown, AlertTriangle, TrendingDown, TrendingUp, Trash2, Pencil, Check, X } from "lucide-react";
+import { Loader2, RefreshCw, DollarSign, Calendar, CreditCard, Undo2, ArrowUpDown, ArrowUp, ArrowDown, AlertTriangle, TrendingDown, TrendingUp, Trash2, Pencil, Check, X, Download } from "lucide-react";
 import { format } from "date-fns";
 import { useT } from "@/i18n/I18nContext";
 import type { CashPay, CashPayHistory, CashPayClaim } from "@/../../shared/schema";
@@ -1318,6 +1318,16 @@ export default function BillingPage() {
           <p className="text-muted-foreground">{t("billing.subtitle")}</p>
         </div>
         <div className="flex gap-2">
+          <Button
+            variant="outline"
+            onClick={() => {
+              window.location.href = `/api/billing/cash-pay/export?monthYear=${selectedMonth}`;
+            }}
+            data-testid="button-export-csv"
+          >
+            <Download className="w-4 h-4 mr-2" />
+            {t("billing.exportCSV") || "Exportar CSV"}
+          </Button>
           <Button
             variant="outline"
             onClick={() => updateAllowancesMutation.mutate()}

@@ -2559,6 +2559,103 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Get a specific cash-pay record
+  // Export cash-pay records as CSV for a specific month
+  app.get("/api/billing/cash-pay/export", requireAuth, async (req, res) => {
+    try {
+      const user = req.user;
+      if (!user || (user.role !== USER_ROLE.FRONT_DESK && user.role !== USER_ROLE.ADMIN && user.role !== USER_ROLE.MANAGER)) {
+        return res.status(403).json({ error: "Forbidden: Insufficient permissions" });
+      }
+      
+      const monthYear = req.query.monthYear as string;
+      if (!monthYear) {
+        return res.status(400).json({ error: "monthYear parameter is required (format: YYYY-MM)" });
+      }
+      
+      const records = await storage.getCashPayRecords(monthYear);
+      
+      // Build CSV content
+      const headers = [
+        'Patient ID',
+        'First Name',
+        'Last Name',
+        'Appointment Date',
+        'Claim Number',
+        'Claim Status',
+        'Allowance',
+        'Copay',
+        'Deductible',
+        'Coinsurance',
+        'Total Debt',
+        'Patient Due',
+        'EOB Balance',
+        'Payment Total',
+        'Balance',
+        'Needs Collection',
+        'Needs Refund',
+        'Missing Claim',
+        'Status',
+        'Initials',
+        'Created At'
+      ];
+      
+      const rows = records.map(record => {
+        const copay = parseFloat(record.copay || '0');
+        const deductible = parseFloat(record.deductible || '0');
+        const coinsurance = parseFloat(record.coinsurance || '0');
+        const totalDebt = copay + deductible + coinsurance;
+        const allowance = parseFloat(record.allowance || '0');
+        const patientDue = Math.max(0, totalDebt - allowance);
+        
+        return [
+          record.patientId || '',
+          record.patientFirstName || '',
+          record.patientLastName || '',
+          record.appointmentDate ? new Date(record.appointmentDate).toLocaleDateString('en-US') : '',
+          record.claimNumber || '',
+          record.claimStatus || '',
+          record.allowance || '0',
+          record.copay || '0',
+          record.deductible || '0',
+          record.coinsurance || '0',
+          totalDebt.toFixed(2),
+          patientDue.toFixed(2),
+          record.amount || '0',
+          record.paymentTotal || '0',
+          record.balance || '0',
+          record.needsCollection ? 'Yes' : 'No',
+          record.needsRefund ? 'Yes' : 'No',
+          record.missingClaim ? 'Yes' : 'No',
+          record.status || '',
+          record.initials || '',
+          record.createdAt ? new Date(record.createdAt).toLocaleDateString('en-US') : ''
+        ];
+      });
+      
+      // Escape CSV values
+      const escapeCSV = (value: string): string => {
+        if (value.includes(',') || value.includes('"') || value.includes('\n')) {
+          return `"${value.replace(/"/g, '""')}"`;
+        }
+        return value;
+      };
+      
+      const csvContent = [
+        headers.map(escapeCSV).join(','),
+        ...rows.map(row => row.map(cell => escapeCSV(String(cell))).join(','))
+      ].join('\n');
+      
+      // Set response headers for CSV download
+      res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+      res.setHeader('Content-Disposition', `attachment; filename=billing-${monthYear}.csv`);
+      res.send('\uFEFF' + csvContent); // Add BOM for Excel UTF-8 compatibility
+      
+    } catch (error) {
+      console.error("Error exporting cash-pay records:", error);
+      res.status(500).json({ error: "Failed to export cash-pay records" });
+    }
+  });
+
   app.get("/api/billing/cash-pay/:id", requireAuth, async (req, res) => {
     try {
       const user = req.user;
