@@ -3155,7 +3155,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
             continue;
           }
 
-          // Parse date from M/D/YYYY format
+          // Parse date from M/D/YYYY or M/D/YY format
           const dateParts = row.DATE.trim().split('/');
           if (dateParts.length !== 3) {
             errors.push(`Row ${index + 1}: Invalid date format`);
@@ -3163,8 +3163,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
             continue;
           }
 
+          // Handle 2-digit year (YY) by converting to 4-digit (20YY)
+          let year = parseInt(dateParts[2]);
+          if (year < 100) {
+            year = 2000 + year;
+          }
+
           const appointmentDate = new Date(
-            parseInt(dateParts[2]),
+            year,
             parseInt(dateParts[0]) - 1,
             parseInt(dateParts[1])
           );
