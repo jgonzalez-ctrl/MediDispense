@@ -1320,8 +1320,35 @@ export default function BillingPage() {
         <div className="flex gap-2">
           <Button
             variant="outline"
-            onClick={() => {
-              window.location.href = `/api/billing/cash-pay/export?monthYear=${selectedMonth}`;
+            onClick={async () => {
+              try {
+                const response = await fetch(`/api/billing/cash-pay/export?monthYear=${selectedMonth}`, {
+                  method: 'GET',
+                  credentials: 'include',
+                });
+                if (!response.ok) {
+                  throw new Error('Export failed');
+                }
+                const blob = await response.blob();
+                const url = window.URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `billing-${selectedMonth}.csv`;
+                document.body.appendChild(a);
+                a.click();
+                window.URL.revokeObjectURL(url);
+                document.body.removeChild(a);
+                toast({
+                  title: t("common.success"),
+                  description: t("billing.exportSuccess") || "Archivo exportado exitosamente",
+                });
+              } catch (error) {
+                toast({
+                  title: t("common.error"),
+                  description: t("billing.exportError") || "Error al exportar archivo",
+                  variant: "destructive",
+                });
+              }
             }}
             data-testid="button-export-csv"
           >
