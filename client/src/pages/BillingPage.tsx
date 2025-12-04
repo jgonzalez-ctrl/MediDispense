@@ -88,6 +88,10 @@ function BillingDetailModal({ record, isOpen, onClose }: BillingDetailModalProps
   const [editClaimCopay, setEditClaimCopay] = useState("");
   const [editClaimDeductible, setEditClaimDeductible] = useState("");
   const [editClaimCoinsurance, setEditClaimCoinsurance] = useState("");
+  
+  // Allowance editing state
+  const [isEditingAllowance, setIsEditingAllowance] = useState(false);
+  const [editAllowanceValue, setEditAllowanceValue] = useState("");
 
   // Reset form when record changes
   useEffect(() => {
@@ -279,6 +283,45 @@ function BillingDetailModal({ record, isOpen, onClose }: BillingDetailModalProps
         coinsurance: editClaimCoinsurance || null,
       },
     });
+  };
+
+  // Allowance update mutation
+  const updateAllowanceMutation = useMutation({
+    mutationFn: async (newAllowance: string) => {
+      if (!record) return;
+      return await apiRequest("PATCH", `/api/billing/cash-pay/${record.id}`, {
+        allowance: newAllowance,
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/billing/cash-pay"] });
+      toast({
+        title: t("common.success"),
+        description: t("billing.messages.allowanceUpdated") || "Allowance actualizado exitosamente",
+      });
+      setIsEditingAllowance(false);
+    },
+    onError: (error: Error) => {
+      toast({
+        title: t("common.error"),
+        description: error.message || t("billing.messages.allowanceUpdateFailed") || "Error al actualizar allowance",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const startEditingAllowance = () => {
+    setEditAllowanceValue(record?.allowance || "150");
+    setIsEditingAllowance(true);
+  };
+
+  const cancelEditingAllowance = () => {
+    setIsEditingAllowance(false);
+    setEditAllowanceValue("");
+  };
+
+  const saveAllowanceEdit = () => {
+    updateAllowanceMutation.mutate(editAllowanceValue || "0");
   };
 
   const handleProcessPayment = () => {
@@ -814,11 +857,60 @@ function BillingDetailModal({ record, isOpen, onClose }: BillingDetailModalProps
                   <span className="text-muted-foreground">{t("billing.modal.totalDebt")}</span>
                   <span className="font-medium">${totalDebt.toFixed(2)}</span>
                 </div>
-                <div className="flex justify-between text-sm">
+                <div className="flex justify-between items-center text-sm">
                   <span className="text-muted-foreground">{t("billing.modal.monthlyAllowance")}</span>
-                  <span className="font-medium text-green-600">
-                    -${allowance.toFixed(2)}
-                  </span>
+                  {isEditingAllowance ? (
+                    <div className="flex items-center gap-1">
+                      <span className="text-green-600">-$</span>
+                      <Input
+                        type="number"
+                        step="0.01"
+                        value={editAllowanceValue}
+                        onChange={(e) => setEditAllowanceValue(e.target.value)}
+                        className="h-7 w-24 text-sm text-right"
+                        data-testid="input-edit-allowance"
+                      />
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        onClick={saveAllowanceEdit}
+                        disabled={updateAllowanceMutation.isPending}
+                        className="h-7 w-7"
+                        data-testid="button-save-allowance"
+                      >
+                        {updateAllowanceMutation.isPending ? (
+                          <Loader2 className="w-3 h-3 animate-spin" />
+                        ) : (
+                          <Check className="w-3 h-3 text-green-600" />
+                        )}
+                      </Button>
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        onClick={cancelEditingAllowance}
+                        disabled={updateAllowanceMutation.isPending}
+                        className="h-7 w-7"
+                        data-testid="button-cancel-allowance"
+                      >
+                        <X className="w-3 h-3 text-red-600" />
+                      </Button>
+                    </div>
+                  ) : (
+                    <div className="flex items-center gap-1">
+                      <span className="font-medium text-green-600">
+                        -${allowance.toFixed(2)}
+                      </span>
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        onClick={startEditingAllowance}
+                        className="h-6 w-6"
+                        data-testid="button-edit-allowance"
+                      >
+                        <Pencil className="w-3 h-3" />
+                      </Button>
+                    </div>
+                  )}
                 </div>
                 <div className="flex justify-between text-base font-bold border-t pt-2">
                   <span>{t("billing.modal.balance")}</span>
