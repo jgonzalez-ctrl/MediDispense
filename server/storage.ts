@@ -2973,19 +2973,23 @@ export class DatabaseStorage implements IStorage {
       // Group records by (patientId + appointmentDate) to handle multiple claims
       const recordGroups = new Map<string, typeof billingData>();
       for (const record of billingData) {
-        // Skip records with BLISS CARES PROGRAM insurance (those are handled separately)
-        // Note: ~LAB and ~NURSE_VISITS providers are now INCLUDED in billing
-        if (record.insurance === 'BLISS CARES PROGRAM') {
-          continue;
-        }
-
-        // Include records that have EITHER:
-        // 1. Non-zero received amount (copay + deductible + coinsurance > 0), OR
-        // 2. A valid claim number (to track claims even without payment amounts)
+        // Calculate received amount and check for claim number first
         const received = (parseFloat(record.copay?.toString() || '0') || 0) +
                         (parseFloat(record.deductible?.toString() || '0') || 0) +
                         (parseFloat(record.coinsurance?.toString() || '0') || 0);
         const hasClaimNumber = record.claimNumber && record.claimNumber.trim() !== '';
+        
+        // Skip BLISS CARES PROGRAM insurance ONLY if they don't have a claim number
+        // Records with valid claim numbers should always be included for tracking
+        if (record.insurance === 'BLISS CARES PROGRAM' && !hasClaimNumber) {
+          console.log(`[SYNC] Skipping BLISS CARES PROGRAM record without claim: patient ${record.patientId}`);
+          continue;
+        }
+        
+        // Log when including BLISS CARES PROGRAM records with claim numbers
+        if (record.insurance === 'BLISS CARES PROGRAM' && hasClaimNumber) {
+          console.log(`[SYNC] Including BLISS CARES PROGRAM record WITH claim: patient ${record.patientId}, claim ${record.claimNumber}`);
+        }
         
         // Skip only if BOTH received = 0 AND no claim number
         if (received === 0 && !hasClaimNumber) {
