@@ -3115,6 +3115,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       console.log(`CSV import initiated by ${user.username} (${user.role})`);
+      console.log(`File: ${req.file.originalname}, Size: ${req.file.size} bytes`);
 
       try {
 
@@ -3140,6 +3141,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
           success: false,
           error: 'CSV file is empty or has no valid data rows'
         });
+      }
+
+      console.log(`CSV parsed: ${records.length} rows found`);
+      if (records.length > 0) {
+        console.log(`First row columns:`, Object.keys(records[0]));
+        console.log(`First row data:`, JSON.stringify(records[0]));
       }
 
       let imported = 0;
@@ -3264,6 +3271,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
           // Validate with schema
           const validationResult = insertCashPaySchema.safeParse(recordData);
           if (!validationResult.success) {
+            console.log(`Row ${index + 1} validation failed:`, validationResult.error.errors);
+            console.log(`Row ${index + 1} data:`, JSON.stringify(recordData));
             errors.push(`Row ${index + 1}: Validation error - ${validationResult.error.errors[0].message}`);
             skipped++;
             continue;
