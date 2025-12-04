@@ -2919,19 +2919,33 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Cash Pay Billing methods
-  async syncBillingCashPayData(): Promise<{ recordsProcessed: number; newRecordsCreated: number; existingRecordsUpdated: number; recordsDeleted: number }> {
+  async syncBillingCashPayData(): Promise<{ recordsProcessed: number; newRecordsCreated: number; existingRecordsUpdated: number; recordsDeleted: number; recordsSkipped: number }> {
     try {
       const billingData = await snowflakeClient.fetchBillingCashPayData();
       let newRecordsCreated = 0;
       let existingRecordsUpdated = 0;
       let recordsDeleted = 0;
+      let recordsSkipped = 0;
 
-      // First, find records where received (copay + deductible + coinsurance) = 0
+      // IMPORTANT: We NO LONGER delete records during sync!
+      // Records created manually (snowflakeSyncedAt IS NULL) or via CSV import
+      // should NEVER be deleted by the sync process.
+      // Only delete records that:
+      // 1. Were created by Snowflake sync (snowflakeSyncedAt IS NOT NULL)
+      // 2. Have received = 0 (no copay/deductible/coinsurance)
+      // 3. Have not been manually modified (status = 'pending' or no local edits)
       const recordsToDelete = await db
         .select({ id: cashPay.id })
         .from(cashPay)
         .where(
-          sql`COALESCE(${cashPay.copay}::numeric, 0) + COALESCE(${cashPay.deductible}::numeric, 0) + COALESCE(${cashPay.coinsurance}::numeric, 0) = 0`
+          and(
+            // Only delete Snowflake-synced records (NOT manual/CSV imports)
+            isNotNull(cashPay.snowflakeSyncedAt),
+            // Only delete records with received = 0
+            sql`COALESCE(${cashPay.copay}::numeric, 0) + COALESCE(${cashPay.deductible}::numeric, 0) + COALESCE(${cashPay.coinsurance}::numeric, 0) = 0`,
+            // Only delete records that haven't been locally modified (still pending)
+            eq(cashPay.status, 'pending')
+          )
         );
       
       if (recordsToDelete.length > 0) {
@@ -2953,7 +2967,7 @@ export class DatabaseStorage implements IStorage {
           .where(sql`${cashPay.id} IN (${sql.join(idsToDelete.map(id => sql`${id}`), sql`, `)})`);
         
         recordsDeleted = recordsToDelete.length;
-        console.log(`[SYNC] Deleted ${recordsDeleted} records with received = 0 (and their claims/history)`);
+        console.log(`[SYNC] Deleted ${recordsDeleted} Snowflake-synced records with received = 0 (and their claims/history)`);
       }
 
       // Group records by (patientId + appointmentDate) to handle multiple claims
@@ -3023,7 +3037,23 @@ export class DatabaseStorage implements IStorage {
 
         // Update existing records OR create new ones from Snowflake
         if (existing.length > 0) {
-          const cashPayId = existing[0].id;
+          const existingRecord = existing[0];
+          const cashPayId = existingRecord.id;
+          
+          // PROTECTION: Skip updating records that were created manually or via CSV import
+          // These records have snowflakeSyncedAt = NULL
+          if (existingRecord.snowflakeSyncedAt === null) {
+            console.log(`[SYNC] SKIPPING manual/CSV record for patient ${firstClaim.patientId}, date ${claimDateOnly} - will not overwrite`);
+            recordsSkipped++;
+            continue;
+          }
+          
+          // Also skip records that have been locally modified (status changed from 'pending')
+          if (existingRecord.status !== 'pending') {
+            console.log(`[SYNC] SKIPPING modified record for patient ${firstClaim.patientId}, date ${claimDateOnly} - status: ${existingRecord.status}`);
+            recordsSkipped++;
+            continue;
+          }
 
           // Use transaction to ensure atomicity and prevent race conditions
           await db.transaction(async (tx) => {
@@ -3230,6 +3260,7 @@ export class DatabaseStorage implements IStorage {
         newRecordsCreated,
         existingRecordsUpdated,
         recordsDeleted,
+        recordsSkipped,
         allowanceCascadeUpdated: cascadeResult.recordsUpdated,
       };
     } catch (error) {
