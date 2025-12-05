@@ -3026,19 +3026,44 @@ export class DatabaseStorage implements IStorage {
         }
         const claimDateOnly = firstClaim.appointmentDate.split('T')[0];
 
-        // Check if record already exists (by patientId + appointmentDate ±1 day tolerance)
-        // This handles cases where claim service date differs slightly from appointment date
-        const existing = await db
-          .select()
-          .from(cashPay)
-          .where(
-            and(
-              eq(cashPay.patientId, firstClaim.patientId),
-              sql`ABS(DATE_PART('day', ${cashPay.appointmentDate} - DATE(${claimDateOnly}))) <= 1`
+        // Check if record already exists
+        // Priority 1: Match by claimNumber (most accurate) - only for Snowflake-synced records
+        // Priority 2: Match by exact patientId + appointmentDate (no tolerance)
+        // NEVER match to manual records (snowflakeSyncedAt IS NULL)
+        let existing: typeof cashPay.$inferSelect[] = [];
+        
+        // First, try to match by claimNumber if available (most precise match)
+        if (firstClaim.claimNumber && firstClaim.claimNumber.trim() !== '') {
+          existing = await db
+            .select()
+            .from(cashPay)
+            .where(
+              and(
+                eq(cashPay.patientId, firstClaim.patientId),
+                eq(cashPay.claimNumber, firstClaim.claimNumber),
+                // Only match Snowflake-synced records, NEVER manual records
+                isNotNull(cashPay.snowflakeSyncedAt)
+              )
             )
-          )
-          .orderBy(sql`ABS(DATE_PART('day', ${cashPay.appointmentDate} - DATE(${claimDateOnly})))`)
-          .limit(1);
+            .limit(1);
+        }
+        
+        // If no match by claimNumber, try exact date match (no tolerance)
+        // Still only match Snowflake-synced records
+        if (existing.length === 0) {
+          existing = await db
+            .select()
+            .from(cashPay)
+            .where(
+              and(
+                eq(cashPay.patientId, firstClaim.patientId),
+                sql`DATE(${cashPay.appointmentDate}) = DATE(${claimDateOnly})`,
+                // Only match Snowflake-synced records, NEVER manual records
+                isNotNull(cashPay.snowflakeSyncedAt)
+              )
+            )
+            .limit(1);
+        }
 
         // Log when claim doesn't match any existing record
         if (existing.length === 0 && firstClaim.claimNumber) {
@@ -3050,20 +3075,22 @@ export class DatabaseStorage implements IStorage {
           const existingRecord = existing[0];
           const cashPayId = existingRecord.id;
           
-          // PROTECTION: Skip updating records that were created manually or via CSV import
-          // These records have snowflakeSyncedAt = NULL
+          // DOUBLE PROTECTION: Skip updating records that were created manually or via CSV import
+          // These records have snowflakeSyncedAt = NULL (should not happen due to query filter, but extra safety)
           if (existingRecord.snowflakeSyncedAt === null) {
-            console.log(`[SYNC] SKIPPING manual/CSV record for patient ${firstClaim.patientId}, date ${claimDateOnly} - will not overwrite`);
+            console.log(`[SYNC] SKIPPING manual/CSV record for patient ${firstClaim.patientId}, date ${claimDateOnly}, claim ${existingRecord.claimNumber} - will not overwrite`);
             recordsSkipped++;
             continue;
           }
           
           // Also skip records that have been locally modified (status changed from 'pending')
           if (existingRecord.status !== 'pending') {
-            console.log(`[SYNC] SKIPPING modified record for patient ${firstClaim.patientId}, date ${claimDateOnly} - status: ${existingRecord.status}`);
+            console.log(`[SYNC] SKIPPING modified record for patient ${firstClaim.patientId}, date ${claimDateOnly}, claim ${existingRecord.claimNumber} - status: ${existingRecord.status}`);
             recordsSkipped++;
             continue;
           }
+          
+          console.log(`[SYNC] Updating existing Snowflake record for patient ${firstClaim.patientId}, claim ${firstClaim.claimNumber}, date ${claimDateOnly}`);
 
           // Use transaction to ensure atomicity and prevent race conditions
           await db.transaction(async (tx) => {
