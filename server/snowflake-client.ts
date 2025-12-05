@@ -624,11 +624,19 @@ orphan_claims_no_transfers AS (
 )
 
 -- UNION: appointments + orphan claims with transfers + orphan claims without transfers
-SELECT * FROM appt_results
-UNION ALL
-SELECT * FROM orphan_claims_with_transfers
-UNION ALL
-SELECT * FROM orphan_claims_no_transfers
+-- Wrapped in final CTE to exclude BLISS CARES PROGRAM with Total Debt = 0
+, all_results AS (
+  SELECT * FROM appt_results
+  UNION ALL
+  SELECT * FROM orphan_claims_with_transfers
+  UNION ALL
+  SELECT * FROM orphan_claims_no_transfers
+)
+SELECT * FROM all_results
+WHERE NOT (
+  "INSURANCE" = 'BLISS CARES PROGRAM' 
+  AND COALESCE("COPAY", 0) + COALESCE("DEDUCTIBLE", 0) + COALESCE("COINSURANCE", 0) = 0
+)
 ORDER BY "DATE" DESC, "PATIENT_ID"
 `;
 
