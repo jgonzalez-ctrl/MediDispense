@@ -2540,8 +2540,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const monthYear = req.query.monthYear as string | undefined;
       const records = await storage.getCashPayRecords(monthYear);
       
+      // Filter out records where Total Debt = 0 (copay + deductible + coinsurance = 0)
+      const filteredRecords = records.filter(record => {
+        const copay = parseFloat(record.copay || '0') || 0;
+        const deductible = parseFloat(record.deductible || '0') || 0;
+        const coinsurance = parseFloat(record.coinsurance || '0') || 0;
+        const totalDebt = copay + deductible + coinsurance;
+        return totalDebt > 0;
+      });
+      
       // Normalize dates to prevent timezone offset issues
-      const normalizedRecords = records.map(record => ({
+      const normalizedRecords = filteredRecords.map(record => ({
         ...record,
         appointmentDate: record.appointmentDate instanceof Date 
           ? new Date(record.appointmentDate.getFullYear(), record.appointmentDate.getMonth(), record.appointmentDate.getDate(), 12, 0, 0)
@@ -2572,7 +2581,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ error: "monthYear parameter is required (format: YYYY-MM)" });
       }
       
-      const records = await storage.getCashPayRecords(monthYear);
+      const allRecords = await storage.getCashPayRecords(monthYear);
+      
+      // Filter out records where Total Debt = 0 (copay + deductible + coinsurance = 0)
+      const records = allRecords.filter(record => {
+        const copay = parseFloat(record.copay || '0') || 0;
+        const deductible = parseFloat(record.deductible || '0') || 0;
+        const coinsurance = parseFloat(record.coinsurance || '0') || 0;
+        const totalDebt = copay + deductible + coinsurance;
+        return totalDebt > 0;
+      });
       
       // Build CSV content
       const headers = [
