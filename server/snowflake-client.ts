@@ -634,6 +634,7 @@ orphan_claims_no_transfers AS (
 )
 SELECT * FROM all_results
 WHERE COALESCE("COPAY", 0) + COALESCE("DEDUCTIBLE", 0) + COALESCE("COINSURANCE", 0) > 0
+   OR COALESCE(ABS("AMOUNT"), 0) > 0
 ORDER BY "DATE" DESC, "PATIENT_ID"
 `;
 

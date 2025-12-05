@@ -2978,9 +2978,12 @@ export class DatabaseStorage implements IStorage {
                          (parseFloat(record.deductible?.toString() || '0') || 0) +
                          (parseFloat(record.coinsurance?.toString() || '0') || 0);
         
-        // ALWAYS skip records with Total Debt = 0 (no copay, deductible, or coinsurance)
-        // This is the primary filter - we never want to import zero debt records
-        if (totalDebt === 0) {
+        // Also check if there's an AMOUNT (for claims without classified TRANSFEROUT)
+        const hasAmount = Math.abs(parseFloat(record.amount?.toString() || '0') || 0) > 0;
+        
+        // Skip records with Total Debt = 0 AND no AMOUNT
+        // Include records if they have either Total Debt > 0 OR a non-zero AMOUNT
+        if (totalDebt === 0 && !hasAmount) {
           recordsSkipped++;
           continue;
         }
