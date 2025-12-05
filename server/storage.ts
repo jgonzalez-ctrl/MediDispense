@@ -2973,32 +2973,25 @@ export class DatabaseStorage implements IStorage {
       // Group records by (patientId + appointmentDate) to handle multiple claims
       const recordGroups = new Map<string, typeof billingData>();
       for (const record of billingData) {
-        // Calculate received amount and check for claim number first
-        const received = (parseFloat(record.copay?.toString() || '0') || 0) +
-                        (parseFloat(record.deductible?.toString() || '0') || 0) +
-                        (parseFloat(record.coinsurance?.toString() || '0') || 0);
+        // Calculate Total Debt (copay + deductible + coinsurance)
+        const totalDebt = (parseFloat(record.copay?.toString() || '0') || 0) +
+                         (parseFloat(record.deductible?.toString() || '0') || 0) +
+                         (parseFloat(record.coinsurance?.toString() || '0') || 0);
+        
+        // ALWAYS skip records with Total Debt = 0 (no copay, deductible, or coinsurance)
+        // This is the primary filter - we never want to import zero debt records
+        if (totalDebt === 0) {
+          recordsSkipped++;
+          continue;
+        }
+        
         const hasClaimNumber = record.claimNumber && record.claimNumber.trim() !== '';
         
-        // Skip BLISS CARES PROGRAM insurance ONLY if they don't have a claim number
-        // Records with valid claim numbers should always be included for tracking
-        if (record.insurance === 'BLISS CARES PROGRAM' && !hasClaimNumber) {
-          console.log(`[SYNC] Skipping BLISS CARES PROGRAM record without claim: patient ${record.patientId}`);
+        // Skip BLISS CARES PROGRAM insurance records (they have separate handling)
+        if (record.insurance === 'BLISS CARES PROGRAM') {
+          console.log(`[SYNC] Skipping BLISS CARES PROGRAM record: patient ${record.patientId}`);
+          recordsSkipped++;
           continue;
-        }
-        
-        // Log when including BLISS CARES PROGRAM records with claim numbers
-        if (record.insurance === 'BLISS CARES PROGRAM' && hasClaimNumber) {
-          console.log(`[SYNC] Including BLISS CARES PROGRAM record WITH claim: patient ${record.patientId}, claim ${record.claimNumber}`);
-        }
-        
-        // Skip only if BOTH received = 0 AND no claim number
-        if (received === 0 && !hasClaimNumber) {
-          continue;
-        }
-        
-        // Debug log for zero-received records with claim numbers
-        if (received === 0 && hasClaimNumber) {
-          console.log(`[SYNC] Including zero-received record for patient ${record.patientId}, claim ${record.claimNumber}`);
         }
 
         // appointmentDate MUST be a normalized string (YYYY-MM-DDT12:00:00) from snowflakeClient
