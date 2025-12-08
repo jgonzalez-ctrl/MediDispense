@@ -270,6 +270,8 @@ export interface IStorage {
   getCashPayByPatient(patientId: string): Promise<CashPay[]>;
   createCashPayRecord(data: InsertCashPay): Promise<CashPay>;
   updateCashPayRecord(id: string, updates: Partial<InsertCashPay>, userId?: string): Promise<CashPay | undefined>;
+  deleteCashPayRecord(id: string, userId?: string): Promise<{ success: boolean; deletedRecord?: CashPay }>;
+  deleteRecordsWithoutInitialsByMonth(month: number, year: number, userId?: string): Promise<{ deletedCount: number; deletedRecords: Array<{ id: string; patientId: string; patientName: string | null; claimNumber: string | null }> }>;
   createCashPayHistoryEntry(history: InsertCashPayHistory): Promise<CashPayHistory>;
   getCashPayHistory(cashPayId: string): Promise<CashPayHistory[]>;
   updateMonthlyAllowances(monthYear: string): Promise<{ recordsUpdated: number }>;
@@ -3349,6 +3351,76 @@ export class DatabaseStorage implements IStorage {
     console.log(`[DELETE] Cash pay record ${id} deleted by user ${userId || 'unknown'}`);
     
     return { success: true, deletedRecord: record };
+  }
+
+  // Delete all cash-pay records without initials for a specific month
+  async deleteRecordsWithoutInitialsByMonth(month: number, year: number, userId?: string): Promise<{ deletedCount: number; deletedRecords: Array<{ id: string; patientId: string; patientName: string | null; claimNumber: string | null }> }> {
+    try {
+      // Validate month (1-12)
+      if (month < 1 || month > 12) {
+        throw new Error(`Invalid month: ${month}. Must be 1-12.`);
+      }
+
+      // Find all records without initials for the specified month
+      const recordsToDelete = await db
+        .select({ 
+          id: cashPay.id, 
+          patientId: cashPay.patientId, 
+          patientName: cashPay.patientName,
+          claimNumber: cashPay.claimNumber,
+          appointmentDate: cashPay.appointmentDate 
+        })
+        .from(cashPay)
+        .where(
+          and(
+            or(
+              isNull(cashPay.initials),
+              eq(cashPay.initials, '')
+            ),
+            sql`EXTRACT(MONTH FROM ${cashPay.appointmentDate}) = ${month}`,
+            sql`EXTRACT(YEAR FROM ${cashPay.appointmentDate}) = ${year}`
+          )
+        );
+
+      if (recordsToDelete.length === 0) {
+        console.log(`[DELETE BY MONTH] No records without initials found for ${month}/${year}`);
+        return { deletedCount: 0, deletedRecords: [] };
+      }
+
+      const idsToDelete = recordsToDelete.map(r => r.id);
+      console.log(`[DELETE BY MONTH] Deleting ${recordsToDelete.length} records without initials for ${month}/${year}:`, 
+        recordsToDelete.slice(0, 5).map(r => `patient ${r.patientId}, claim ${r.claimNumber}`).join(', '));
+
+      // Delete associated claims first (foreign key constraint)
+      await db
+        .delete(cashPayClaims)
+        .where(sql`${cashPayClaims.cashPayId} IN (${sql.join(idsToDelete.map(id => sql`${id}`), sql`, `)})`);
+
+      // Delete associated history entries
+      await db
+        .delete(cashPayHistory)
+        .where(sql`${cashPayHistory.cashPayId} IN (${sql.join(idsToDelete.map(id => sql`${id}`), sql`, `)})`);
+
+      // Now delete the parent records
+      await db
+        .delete(cashPay)
+        .where(sql`${cashPay.id} IN (${sql.join(idsToDelete.map(id => sql`${id}`), sql`, `)})`);
+
+      console.log(`[DELETE BY MONTH] Successfully deleted ${recordsToDelete.length} records for ${month}/${year} by user ${userId || 'unknown'}`);
+
+      return { 
+        deletedCount: recordsToDelete.length, 
+        deletedRecords: recordsToDelete.map(r => ({
+          id: r.id,
+          patientId: r.patientId,
+          patientName: r.patientName,
+          claimNumber: r.claimNumber
+        }))
+      };
+    } catch (error) {
+      console.error(`[DELETE BY MONTH] Error deleting records for ${month}/${year}:`, error);
+      throw error;
+    }
   }
 
   async getCashPayByPatient(patientId: string): Promise<CashPay[]> {

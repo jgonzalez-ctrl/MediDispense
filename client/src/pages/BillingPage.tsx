@@ -1351,6 +1351,30 @@ export default function BillingPage() {
     },
   });
 
+  const [deleteMonthDialogOpen, setDeleteMonthDialogOpen] = useState(false);
+  const [deleteMonth, setDeleteMonth] = useState<{ month: number; year: number } | null>(null);
+
+  const deleteNoInitialsMutation = useMutation({
+    mutationFn: async ({ month, year }: { month: number; year: number }) => {
+      return await apiRequest("DELETE", `/api/billing/cash-pay/bulk-delete-no-initials/${month}/${year}`);
+    },
+    onSuccess: (data: any) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/billing/cash-pay"] });
+      toast({
+        title: t("common.success"),
+        description: data.message || `Se eliminaron ${data.deletedCount} registros sin iniciales`,
+      });
+      setDeleteMonthDialogOpen(false);
+    },
+    onError: (error: Error) => {
+      toast({
+        title: t("common.error"),
+        description: error.message || "Error al eliminar registros",
+        variant: "destructive",
+      });
+    },
+  });
+
   const handleRecordClick = (record: CashPay) => {
     setSelectedRecord(record);
     setDetailsOpen(true);
@@ -1501,6 +1525,49 @@ export default function BillingPage() {
             <RefreshCw className="w-4 h-4 mr-2" />
             {t("billing.syncFromSnowflake")}
           </Button>
+          <AlertDialog open={deleteMonthDialogOpen} onOpenChange={setDeleteMonthDialogOpen}>
+            <AlertDialogTrigger asChild>
+              <Button
+                variant="destructive"
+                onClick={() => {
+                  const [year, month] = selectedMonth.split('-').map(Number);
+                  setDeleteMonth({ month, year });
+                  setDeleteMonthDialogOpen(true);
+                }}
+                data-testid="button-delete-no-initials"
+              >
+                <Trash2 className="w-4 h-4 mr-2" />
+                Eliminar Sin Iniciales
+              </Button>
+            </AlertDialogTrigger>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>Confirmar Eliminación</AlertDialogTitle>
+                <AlertDialogDescription>
+                  ¿Está seguro que desea eliminar TODOS los registros sin iniciales del mes {deleteMonth ? format(new Date(deleteMonth.year, deleteMonth.month - 1), "MMMM yyyy") : ""}?
+                  <br /><br />
+                  <strong className="text-destructive">Esta acción no se puede deshacer.</strong> Solo se eliminarán los registros que NO tienen iniciales asignadas.
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                <AlertDialogAction
+                  onClick={() => {
+                    if (deleteMonth) {
+                      deleteNoInitialsMutation.mutate(deleteMonth);
+                    }
+                  }}
+                  className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                  disabled={deleteNoInitialsMutation.isPending}
+                >
+                  {deleteNoInitialsMutation.isPending && (
+                    <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                  )}
+                  Eliminar Registros
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
         </div>
       </div>
 

@@ -3025,6 +3025,45 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Delete all cash-pay records without initials for a specific month (Admin/Manager only)
+  app.delete("/api/billing/cash-pay/bulk-delete-no-initials/:month/:year", requireAuth, async (req, res) => {
+    try {
+      const user = req.user;
+      // Only Admin and Manager can bulk delete records
+      if (!user || (user.role !== USER_ROLE.ADMIN && user.role !== USER_ROLE.MANAGER)) {
+        return res.status(403).json({ error: "Forbidden: Only Admin or Manager can delete records" });
+      }
+      
+      const month = parseInt(req.params.month, 10);
+      const year = parseInt(req.params.year, 10);
+      
+      // Validate month (1-12) and year
+      if (isNaN(month) || month < 1 || month > 12) {
+        return res.status(400).json({ error: "Invalid month. Must be 1-12." });
+      }
+      if (isNaN(year) || year < 2020 || year > 2030) {
+        return res.status(400).json({ error: "Invalid year. Must be between 2020-2030." });
+      }
+      
+      const result = await storage.deleteRecordsWithoutInitialsByMonth(month, year, user.id);
+      
+      // Log the bulk deletion for audit purposes
+      console.log(`[AUDIT] Bulk delete: ${result.deletedCount} cash pay records without initials for ${month}/${year} deleted by ${user.username} (${user.role})`);
+      
+      const monthNames = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
+      
+      res.json({ 
+        success: true, 
+        message: `Se eliminaron ${result.deletedCount} registros sin iniciales de ${monthNames[month - 1]} ${year}`,
+        deletedCount: result.deletedCount,
+        deletedRecords: result.deletedRecords
+      });
+    } catch (error) {
+      console.error("Error bulk deleting cash-pay records:", error);
+      res.status(500).json({ error: "Failed to delete cash-pay records" });
+    }
+  });
+
   // Get history for a cash-pay record
   app.get("/api/billing/cash-pay/:id/history", requireAuth, async (req, res) => {
     try {
