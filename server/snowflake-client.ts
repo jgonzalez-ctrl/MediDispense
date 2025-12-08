@@ -1880,6 +1880,78 @@ ORDER BY
       });
     }
   }
+
+  // Debug method to check all claims for a specific patient in Snowflake
+  async debugPatientClaims(patientId: string): Promise<any> {
+    const query = `
+    WITH patient_claims AS (
+      SELECT 
+        c.CLAIMID,
+        c.PATIENTID,
+        c.CLAIMSERVICEDATE,
+        c.CLAIMSTATUSNAME,
+        c.CLAIMBALANCE
+      FROM CLAIM c
+      WHERE c.PATIENTID = '${patientId}'
+        AND c.CLAIMSERVICEDATE >= DATE_FROM_PARTS(2025, 1, 1)
+      ORDER BY c.CLAIMSERVICEDATE DESC
+    ),
+    patient_transfers AS (
+      SELECT 
+        ct.CLAIMID,
+        ct.TRANSFERTYPE,
+        ct.TRANSFERAMOUNT,
+        ct.TRANSFERREASON
+      FROM CLAIMTRANSFER ct
+      WHERE ct.CLAIMID IN (SELECT CLAIMID FROM patient_claims)
+        AND ct.TRANSFERTYPE = 'TRANSFEROUT'
+    ),
+    patient_appointments AS (
+      SELECT 
+        a.APPOINTMENTID,
+        a.PATIENTID,
+        a.APPOINTMENTDATE,
+        a.SCHEDULINGPROVIDER
+      FROM APPOINTMENT a
+      WHERE a.PATIENTID = '${patientId}'
+        AND a.APPOINTMENTDATE >= DATE_FROM_PARTS(2025, 1, 1)
+      ORDER BY a.APPOINTMENTDATE DESC
+    )
+    SELECT 
+      'claims' as source,
+      pc.CLAIMID as id,
+      pc.CLAIMSERVICEDATE as date,
+      pc.CLAIMSTATUSNAME as status,
+      pc.CLAIMBALANCE as balance,
+      pt.TRANSFERTYPE,
+      pt.TRANSFERAMOUNT,
+      pt.TRANSFERREASON
+    FROM patient_claims pc
+    LEFT JOIN patient_transfers pt ON pc.CLAIMID = pt.CLAIMID
+    UNION ALL
+    SELECT 
+      'appointments' as source,
+      CAST(pa.APPOINTMENTID AS VARCHAR) as id,
+      pa.APPOINTMENTDATE as date,
+      pa.SCHEDULINGPROVIDER as status,
+      NULL as balance,
+      NULL as TRANSFERTYPE,
+      NULL as TRANSFERAMOUNT,
+      NULL as TRANSFERREASON
+    FROM patient_appointments pa
+    ORDER BY date DESC
+    `;
+
+    try {
+      console.log(`[DEBUG] Querying Snowflake for patient ${patientId} claims and appointments`);
+      const rows = await this.executeQuery(query);
+      console.log(`[DEBUG] Found ${rows.length} records for patient ${patientId}`);
+      return rows;
+    } catch (error) {
+      console.error(`[DEBUG] Error querying patient ${patientId}:`, error);
+      throw error;
+    }
+  }
 }
 
 export const snowflakeClient = new SnowflakeClient();
