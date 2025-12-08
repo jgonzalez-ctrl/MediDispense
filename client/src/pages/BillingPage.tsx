@@ -33,7 +33,7 @@ import {
 } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { queryClient, apiRequest } from "@/lib/queryClient";
-import { Loader2, RefreshCw, DollarSign, Calendar, CreditCard, Undo2, ArrowUpDown, ArrowUp, ArrowDown, AlertTriangle, TrendingDown, TrendingUp, Trash2, Pencil, Check, X, Download } from "lucide-react";
+import { Loader2, RefreshCw, DollarSign, Calendar, CreditCard, Undo2, ArrowUpDown, ArrowUp, ArrowDown, AlertTriangle, TrendingDown, TrendingUp, Trash2, Pencil, Check, X, Download, FileText } from "lucide-react";
 import { format } from "date-fns";
 import { useT } from "@/i18n/I18nContext";
 import type { CashPay, CashPayHistory, CashPayClaim } from "@/../../shared/schema";
@@ -116,6 +116,34 @@ function BillingDetailModal({ record, isOpen, onClose }: BillingDetailModalProps
     queryKey: ["/api/billing/cash-pay", record?.id, "claims"],
     enabled: !!record,
   });
+
+  // Extract year and month from appointment date for monthly claims query
+  const appointmentYear = record?.appointmentDate ? new Date(record.appointmentDate).getFullYear() : null;
+  const appointmentMonth = record?.appointmentDate ? new Date(record.appointmentDate).getMonth() + 1 : null;
+
+  // Fetch all Snowflake claims for the patient in the same month
+  const { data: monthClaimsData, isLoading: monthClaimsLoading } = useQuery<{
+    success: boolean;
+    patientId: string;
+    year: number;
+    month: number;
+    claims: Array<{
+      claimId: string;
+      claimServiceDate: string;
+      copay: number | null;
+      deductible: number | null;
+      coinsurance: number | null;
+      amount: number | null;
+      transactionType: string | null;
+      transactionReason: string | null;
+    }>;
+    count: number;
+  }>({
+    queryKey: ["/api/billing/cash-pay/patient-month-claims", record?.patientId, appointmentYear, appointmentMonth],
+    enabled: !!record && !!appointmentYear && !!appointmentMonth,
+  });
+
+  const monthClaims = monthClaimsData?.claims || [];
 
   const updateMutation = useMutation({
     mutationFn: async (data: any) => {
@@ -919,6 +947,103 @@ function BillingDetailModal({ record, isOpen, onClose }: BillingDetailModalProps
                   </span>
                 </div>
               </div>
+            </CardContent>
+          </Card>
+
+          {/* Monthly Snowflake Claims Section */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base flex items-center gap-2">
+                <FileText className="w-4 h-4" />
+                Claims del Mes ({appointmentMonth}/{appointmentYear})
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              {monthClaimsLoading ? (
+                <div className="flex items-center justify-center py-4">
+                  <Loader2 className="w-5 h-5 animate-spin mr-2" />
+                  <span className="text-sm text-muted-foreground">Cargando claims...</span>
+                </div>
+              ) : monthClaims.length === 0 ? (
+                <div className="text-sm text-muted-foreground text-center py-4">
+                  No hay claims registrados para este paciente en este mes
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  <div className="text-xs text-muted-foreground mb-2">
+                    {monthClaims.length} claim(s) encontrado(s) en Snowflake
+                  </div>
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-sm">
+                      <thead>
+                        <tr className="border-b">
+                          <th className="text-left py-2 px-2 font-medium">Claim ID</th>
+                          <th className="text-left py-2 px-2 font-medium">Fecha</th>
+                          <th className="text-right py-2 px-2 font-medium">Copay</th>
+                          <th className="text-right py-2 px-2 font-medium">Deducible</th>
+                          <th className="text-right py-2 px-2 font-medium">Coinsurance</th>
+                          <th className="text-right py-2 px-2 font-medium">Monto</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {monthClaims.map((claim) => (
+                          <tr 
+                            key={claim.claimId} 
+                            className={`border-b hover:bg-muted/50 ${
+                              record?.claimNumber === claim.claimId 
+                                ? 'bg-blue-50 dark:bg-blue-900/20' 
+                                : ''
+                            }`}
+                          >
+                            <td className="py-2 px-2">
+                              <div className="flex items-center gap-1">
+                                {claim.claimId}
+                                {record?.claimNumber === claim.claimId && (
+                                  <Badge variant="outline" className="text-xs bg-blue-100 text-blue-700 border-blue-300">
+                                    Actual
+                                  </Badge>
+                                )}
+                              </div>
+                            </td>
+                            <td className="py-2 px-2">{formatDateLocal(claim.claimServiceDate)}</td>
+                            <td className="py-2 px-2 text-right">
+                              {claim.copay ? `$${claim.copay.toFixed(2)}` : '-'}
+                            </td>
+                            <td className="py-2 px-2 text-right">
+                              {claim.deductible ? `$${claim.deductible.toFixed(2)}` : '-'}
+                            </td>
+                            <td className="py-2 px-2 text-right">
+                              {claim.coinsurance ? `$${claim.coinsurance.toFixed(2)}` : '-'}
+                            </td>
+                            <td className="py-2 px-2 text-right font-medium">
+                              {claim.amount ? `$${claim.amount.toFixed(2)}` : '-'}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                      {monthClaims.length > 1 && (
+                        <tfoot>
+                          <tr className="font-semibold bg-muted/30">
+                            <td className="py-2 px-2" colSpan={2}>Total</td>
+                            <td className="py-2 px-2 text-right">
+                              ${monthClaims.reduce((sum, c) => sum + (c.copay || 0), 0).toFixed(2)}
+                            </td>
+                            <td className="py-2 px-2 text-right">
+                              ${monthClaims.reduce((sum, c) => sum + (c.deductible || 0), 0).toFixed(2)}
+                            </td>
+                            <td className="py-2 px-2 text-right">
+                              ${monthClaims.reduce((sum, c) => sum + (c.coinsurance || 0), 0).toFixed(2)}
+                            </td>
+                            <td className="py-2 px-2 text-right">
+                              ${monthClaims.reduce((sum, c) => sum + (c.amount || 0), 0).toFixed(2)}
+                            </td>
+                          </tr>
+                        </tfoot>
+                      )}
+                    </table>
+                  </div>
+                </div>
+              )}
             </CardContent>
           </Card>
 

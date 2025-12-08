@@ -3189,6 +3189,43 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Get all claims for a patient in a specific month (from Snowflake)
+  app.get("/api/billing/cash-pay/patient-month-claims/:patientId/:year/:month", requireAuth, async (req, res) => {
+    try {
+      const user = req.user;
+      if (!user) {
+        return res.status(401).json({ error: "Unauthorized" });
+      }
+      
+      const { patientId, year, month } = req.params;
+      const yearNum = parseInt(year, 10);
+      const monthNum = parseInt(month, 10);
+      
+      if (isNaN(yearNum) || isNaN(monthNum) || monthNum < 1 || monthNum > 12) {
+        return res.status(400).json({ error: "Invalid year or month" });
+      }
+      
+      console.log(`[BILLING] Fetching month claims for patient ${patientId}, ${yearNum}-${monthNum} by user ${user.username}`);
+      
+      const claims = await snowflakeClient.fetchPatientMonthClaims(patientId, yearNum, monthNum);
+      
+      res.json({
+        success: true,
+        patientId,
+        year: yearNum,
+        month: monthNum,
+        claims,
+        count: claims.length
+      });
+    } catch (error) {
+      console.error("Error fetching patient month claims:", error);
+      res.status(500).json({ 
+        success: false,
+        error: error instanceof Error ? error.message : "Failed to fetch patient month claims"
+      });
+    }
+  });
+
   // Recalculate monthly allowance cascade
   app.post("/api/billing/cash-pay/recalculate-allowance", requireAuth, async (req, res) => {
     try {

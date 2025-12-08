@@ -2284,6 +2284,112 @@ ORDER BY "DATE" DESC, "PATIENT_ID"
       throw error;
     }
   }
+
+  // Fetch all claims for a patient in a specific month
+  async fetchPatientMonthClaims(patientId: string, year: number, month: number): Promise<Array<{
+    claimId: string;
+    claimServiceDate: string;
+    copay: number | null;
+    deductible: number | null;
+    coinsurance: number | null;
+    amount: number | null;
+    transactionType: string | null;
+    transactionReason: string | null;
+  }>> {
+    // Sanitize inputs to prevent SQL injection
+    const safePatientId = String(patientId).replace(/[^a-zA-Z0-9_-]/g, '');
+    const safeYear = Math.abs(Math.floor(Number(year)));
+    const safeMonth = Math.max(1, Math.min(12, Math.abs(Math.floor(Number(month)))));
+
+    const query = `
+    WITH patient_claims AS (
+      SELECT 
+        c.CLAIMID,
+        c.PATIENTID,
+        c.CLAIMSERVICEDATE
+      FROM CLAIM c
+      WHERE (c.PATIENTID = '${safePatientId}' OR CAST(c.PATIENTID AS VARCHAR) = '${safePatientId}')
+        AND YEAR(c.CLAIMSERVICEDATE) = ${safeYear}
+        AND MONTH(c.CLAIMSERVICEDATE) = ${safeMonth}
+    ),
+    claim_transfers AS (
+      SELECT
+        pc.CLAIMID,
+        pc.CLAIMSERVICEDATE,
+        MAX(CASE WHEN t.amount >= 0 AND t.transactiontype = 'TRANSFEROUT' THEN t.amount END) AS amount_positive,
+        MIN(CASE WHEN t.amount < 0 AND t.transactiontype = 'TRANSFEROUT' THEN t.amount END) AS amount_negative,
+        MAX(t.transactiontype) as transaction_type,
+        MAX(t.transactionreason) as transaction_reason,
+        SUM(CASE 
+          WHEN t.transactiontype = 'TRANSFEROUT' 
+            AND (
+              UPPER(TRIM(REPLACE(REPLACE(t.transactionreason, ' ', ''), '-', ''))) LIKE '%COPAY%'
+              OR UPPER(TRIM(t.transactionreason)) = 'COPAY'
+            )
+          THEN ABS(t.amount) 
+          ELSE 0 
+        END) AS copay_total,
+        SUM(CASE 
+          WHEN t.transactiontype = 'TRANSFEROUT' 
+            AND (
+              UPPER(TRIM(REPLACE(REPLACE(t.transactionreason, ' ', ''), '-', ''))) LIKE '%DEDUCTIBLE%'
+              OR UPPER(TRIM(t.transactionreason)) = 'DEDUCTIBLE'
+            )
+          THEN ABS(t.amount) 
+          ELSE 0 
+        END) AS deductible_total,
+        SUM(CASE 
+          WHEN t.transactiontype = 'TRANSFEROUT' 
+            AND (
+              UPPER(TRIM(REPLACE(REPLACE(t.transactionreason, ' ', ''), '-', ''))) LIKE '%COINSURANCE%'
+              OR UPPER(TRIM(REPLACE(REPLACE(t.transactionreason, ' ', ''), '-', ''))) LIKE '%COINS%'
+              OR UPPER(TRIM(t.transactionreason)) IN ('CO INSURANCE', 'CO-INSURANCE', 'COINSURANCE')
+            )
+          THEN ABS(t.amount) 
+          ELSE 0 
+        END) AS coinsurance_total
+      FROM patient_claims pc
+      LEFT JOIN transaction t ON t.claimid = pc.CLAIMID
+      WHERE t.transactiontype = 'TRANSFEROUT'
+      GROUP BY pc.CLAIMID, pc.CLAIMSERVICEDATE
+    )
+    SELECT 
+      pc.CLAIMID as "CLAIM_ID",
+      pc.CLAIMSERVICEDATE as "CLAIM_SERVICE_DATE",
+      ct.copay_total as "COPAY",
+      ct.deductible_total as "DEDUCTIBLE",
+      ct.coinsurance_total as "COINSURANCE",
+      CASE
+        WHEN ct.amount_positive IS NOT NULL THEN ct.amount_positive
+        ELSE ct.amount_negative
+      END as "AMOUNT",
+      ct.transaction_type as "TRANSACTION_TYPE",
+      ct.transaction_reason as "TRANSACTION_REASON"
+    FROM patient_claims pc
+    LEFT JOIN claim_transfers ct ON ct.CLAIMID = pc.CLAIMID
+    ORDER BY pc.CLAIMSERVICEDATE DESC
+    `;
+
+    try {
+      console.log(`[BILLING] Fetching claims for patient ${patientId} for ${year}-${month}`);
+      const rows = await this.executeQuery(query);
+      console.log(`[BILLING] Found ${rows.length} claims for patient ${patientId} in ${year}-${month}`);
+      
+      return rows.map((row: any) => ({
+        claimId: String(row.CLAIM_ID || ''),
+        claimServiceDate: this.normalizeDateString(row.CLAIM_SERVICE_DATE),
+        copay: row.COPAY ? Number(row.COPAY) : null,
+        deductible: row.DEDUCTIBLE ? Number(row.DEDUCTIBLE) : null,
+        coinsurance: row.COINSURANCE ? Number(row.COINSURANCE) : null,
+        amount: row.AMOUNT ? Number(row.AMOUNT) : null,
+        transactionType: row.TRANSACTION_TYPE ? String(row.TRANSACTION_TYPE) : null,
+        transactionReason: row.TRANSACTION_REASON ? String(row.TRANSACTION_REASON) : null,
+      }));
+    } catch (error) {
+      console.error(`[BILLING] Error fetching claims for patient ${patientId}:`, error);
+      throw error;
+    }
+  }
 }
 
 export const snowflakeClient = new SnowflakeClient();
