@@ -3045,15 +3045,14 @@ export class DatabaseStorage implements IStorage {
           const existingRecord = existing[0];
           const cashPayId = existingRecord.id;
           
-          // PROTECTION: If record has initials, DON'T update EOB/claim data
-          // User has already worked on this record
-          if (existingRecord.initials && existingRecord.initials.trim() !== '') {
-            console.log(`[SYNC] SKIPPING record with initials for patient ${firstClaim.patientId}, claim ${existingRecord.claimNumber} - initials: ${existingRecord.initials}`);
-            recordsSkipped++;
-            continue;
-          }
+          // Check if record has initials (protected)
+          const isProtected = existingRecord.initials && existingRecord.initials.trim() !== '';
           
-          console.log(`[SYNC] Updating record for patient ${firstClaim.patientId}, claim ${firstClaim.claimNumber} (no initials - allowed to update)`);
+          if (isProtected) {
+            console.log(`[SYNC] PROTECTED record for patient ${firstClaim.patientId}, claim ${existingRecord.claimNumber} - initials: ${existingRecord.initials} - will add claims but NOT update main record`);
+          } else {
+            console.log(`[SYNC] Updating record for patient ${firstClaim.patientId}, claim ${firstClaim.claimNumber} (no initials - allowed to update)`);
+          }
 
           // Use transaction to ensure atomicity and prevent race conditions
           await db.transaction(async (tx) => {
@@ -3064,12 +3063,20 @@ export class DatabaseStorage implements IStorage {
               .where(eq(cashPay.id, cashPayId))
               .for('update');
 
-            // Delete existing claims for this record
+            // Delete existing claims for this record (will be replaced with Snowflake data)
             await tx
               .delete(cashPayClaims)
               .where(eq(cashPayClaims.cashPayId, cashPayId));
 
-            // Insert claims in their original order, marking ONLY the first one as selected
+            // Check if there are existing claims to preserve selection
+            const existingClaimsCount = await tx
+              .select({ count: count() })
+              .from(cashPayClaims)
+              .where(eq(cashPayClaims.cashPayId, cashPayId));
+            
+            const hadNoClaims = existingClaimsCount[0].count === 0;
+
+            // Insert claims in their original order
             for (let i = 0; i < claims.length; i++) {
               const claim = claims[i];
               
@@ -3103,7 +3110,7 @@ export class DatabaseStorage implements IStorage {
                 amountDuplicated: claim.amountDuplicated?.toString(),
                 typeDuplicated: claim.typeDuplicated,
                 eobReceivedDate: eobReceivedDate,
-                isSelected: i === 0, // ONLY first claim is selected
+                isSelected: i === 0, // First claim is selected
               });
             }
 
@@ -3124,24 +3131,35 @@ export class DatabaseStorage implements IStorage {
               throw new Error(`No selected claim found for cashPayId ${cashPayId} after insertion`);
             }
 
-            // Update cash_pay record with data from the SELECTED claim
-            await tx
-              .update(cashPay)
-              .set({
-                copay: selectedClaim.copay,
-                deductible: selectedClaim.deductible,
-                coinsurance: selectedClaim.coinsurance,
-                claimNumber: selectedClaim.claimId,
-                eobReceived: selectedClaim.eobReceivedDate,
-                amount: selectedClaim.eobBalance,
-                typeDuplicated: selectedClaim.typeDuplicated,
-                amountDuplicated: selectedClaim.amountDuplicated,
-                paymentTotal: selectedClaim.paymentTotal,
-                paymentCount: selectedClaim.paymentCount,
-                snowflakeSyncedAt: new Date(),
-                updatedAt: new Date(),
-              })
-              .where(eq(cashPay.id, cashPayId));
+            // PROTECTION: Only update main record if NOT protected (no initials)
+            if (!isProtected) {
+              // Update cash_pay record with data from the SELECTED claim
+              await tx
+                .update(cashPay)
+                .set({
+                  copay: selectedClaim.copay,
+                  deductible: selectedClaim.deductible,
+                  coinsurance: selectedClaim.coinsurance,
+                  claimNumber: selectedClaim.claimId,
+                  eobReceived: selectedClaim.eobReceivedDate,
+                  amount: selectedClaim.eobBalance,
+                  typeDuplicated: selectedClaim.typeDuplicated,
+                  amountDuplicated: selectedClaim.amountDuplicated,
+                  paymentTotal: selectedClaim.paymentTotal,
+                  paymentCount: selectedClaim.paymentCount,
+                  snowflakeSyncedAt: new Date(),
+                  updatedAt: new Date(),
+                })
+                .where(eq(cashPay.id, cashPayId));
+            } else {
+              // Only update snowflakeSyncedAt for protected records
+              await tx
+                .update(cashPay)
+                .set({
+                  snowflakeSyncedAt: new Date(),
+                })
+                .where(eq(cashPay.id, cashPayId));
+            }
 
             // Verify exactly one claim is selected
             const selectedCount = await tx
@@ -3159,7 +3177,11 @@ export class DatabaseStorage implements IStorage {
             }
           });
           
-          existingRecordsUpdated++;
+          if (isProtected) {
+            recordsSkipped++; // Count as skipped (main record not updated, only claims added)
+          } else {
+            existingRecordsUpdated++;
+          }
         } else {
           // Create new cash_pay record from Snowflake data
           console.log(`[SYNC] Creating new record for patient ${firstClaim.patientId}, claim ${firstClaim.claimNumber}, date ${claimDateOnly}`);
