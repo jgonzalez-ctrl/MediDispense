@@ -2928,21 +2928,26 @@ export class DatabaseStorage implements IStorage {
       let recordsSkipped = 0;
       const claimsWithoutTransaction: string[] = [];
 
-      // STEP 1: DELETE all records where initials is empty (NULL or '')
+      // STEP 1: DELETE records without initials ONLY for September and October
       // These are records that haven't been worked on by staff
+      // Only applies to months 09 (September) and 10 (October)
       const recordsToDelete = await db
-        .select({ id: cashPay.id, patientId: cashPay.patientId, claimNumber: cashPay.claimNumber })
+        .select({ id: cashPay.id, patientId: cashPay.patientId, claimNumber: cashPay.claimNumber, appointmentDate: cashPay.appointmentDate })
         .from(cashPay)
         .where(
-          or(
-            isNull(cashPay.initials),
-            eq(cashPay.initials, '')
+          and(
+            or(
+              isNull(cashPay.initials),
+              eq(cashPay.initials, '')
+            ),
+            // Filter for September (09) or October (10) based on appointmentDate
+            sql`(EXTRACT(MONTH FROM ${cashPay.appointmentDate}) = 9 OR EXTRACT(MONTH FROM ${cashPay.appointmentDate}) = 10)`
           )
         );
       
       if (recordsToDelete.length > 0) {
         const idsToDelete = recordsToDelete.map(r => r.id);
-        console.log(`[SYNC] Deleting ${recordsToDelete.length} records without initials:`, 
+        console.log(`[SYNC] Deleting ${recordsToDelete.length} records without initials (September/October only):`, 
           recordsToDelete.slice(0, 5).map(r => `patient ${r.patientId}, claim ${r.claimNumber}`).join(', '));
         
         // Delete associated claims first (foreign key constraint)
@@ -2961,7 +2966,7 @@ export class DatabaseStorage implements IStorage {
           .where(sql`${cashPay.id} IN (${sql.join(idsToDelete.map(id => sql`${id}`), sql`, `)})`);
         
         recordsDeleted = recordsToDelete.length;
-        console.log(`[SYNC] Deleted ${recordsDeleted} records without initials (and their claims/history)`);
+        console.log(`[SYNC] Deleted ${recordsDeleted} records without initials for September/October (and their claims/history)`);
       }
 
       // STEP 2: Group records by (patientId + claimNumber) to handle claims
