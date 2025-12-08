@@ -1908,7 +1908,10 @@ ORDER BY
         a.APPOINTMENTID,
         a.PATIENTID,
         a.APPOINTMENTDATE,
-        a.SCHEDULINGPROVIDER
+        a.SCHEDULINGPROVIDER,
+        CASE WHEN a.SCHEDULINGPROVIDER IN (
+          'efoster24','wnunez1','~LAB','Luz_Acosta','ORTIZ_R','~NURSE_VISITS','Jean_Torres_Davila','mrestrepo10','SEAN_MARCHE'
+        ) THEN 'YES' ELSE 'NO' END AS IN_PROVIDER_LIST
       FROM APPOINTMENT a
       WHERE a.PATIENTID = '${patientId}'
         AND a.APPOINTMENTDATE >= DATE_FROM_PARTS(2025, 1, 1)
@@ -1917,9 +1920,9 @@ ORDER BY
       'claim' as SOURCE,
       pc.CLAIMID as ID,
       pc.CLAIMSERVICEDATE as SERVICE_DATE,
-      pt.TRANSACTIONTYPE,
-      pt.AMOUNT as TRANSFER_AMOUNT,
-      pt.TRANSACTIONREASON
+      pt.TRANSACTIONTYPE as INFO1,
+      pt.AMOUNT as AMOUNT,
+      pt.TRANSACTIONREASON as INFO2
     FROM patient_claims pc
     LEFT JOIN patient_transfers pt ON pc.CLAIMID = pt.CLAIMID
     UNION ALL
@@ -1927,9 +1930,9 @@ ORDER BY
       'appointment' as SOURCE,
       CAST(pa.APPOINTMENTID AS VARCHAR) as ID,
       pa.APPOINTMENTDATE as SERVICE_DATE,
-      NULL as TRANSACTIONTYPE,
-      NULL as TRANSFER_AMOUNT,
-      pa.SCHEDULINGPROVIDER as TRANSACTIONREASON
+      pa.SCHEDULINGPROVIDER as INFO1,
+      NULL as AMOUNT,
+      pa.IN_PROVIDER_LIST as INFO2
     FROM patient_appointments pa
     ORDER BY SERVICE_DATE DESC
     `;
