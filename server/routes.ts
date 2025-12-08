@@ -3133,6 +3133,34 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Debug endpoint to check CTE parts for a specific patient
+  app.get("/api/billing/cash-pay/debug-parts/:patientId", requireAuth, async (req, res) => {
+    try {
+      const user = req.user;
+      if (!user || (user.role !== USER_ROLE.ADMIN && user.role !== USER_ROLE.MANAGER)) {
+        return res.status(403).json({ error: "Forbidden: Only Admin and Manager can access debug" });
+      }
+      
+      const { patientId } = req.params;
+      console.log(`[DEBUG] Checking billing query parts for patient ${patientId} by user ${user.username}`);
+      
+      const partsData = await snowflakeClient.debugBillingQueryParts(patientId);
+      
+      res.json({
+        success: true,
+        patientId,
+        queryParts: partsData,
+        message: `Found ${partsData.length} records in CTE parts for patient ${patientId}`
+      });
+    } catch (error) {
+      console.error("Error debugging billing query parts:", error);
+      res.status(500).json({ 
+        success: false,
+        error: error instanceof Error ? error.message : "Failed to debug billing query parts"
+      });
+    }
+  });
+
   // Recalculate monthly allowance cascade
   app.post("/api/billing/cash-pay/recalculate-allowance", requireAuth, async (req, res) => {
     try {
