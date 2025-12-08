@@ -1894,17 +1894,16 @@ ORDER BY
       FROM CLAIM c
       WHERE c.PATIENTID = '${patientId}'
         AND c.CLAIMSERVICEDATE >= DATE_FROM_PARTS(2025, 1, 1)
-      ORDER BY c.CLAIMSERVICEDATE DESC
     ),
     patient_transfers AS (
       SELECT 
-        ct.CLAIMID,
-        ct.TRANSFERTYPE,
-        ct.TRANSFERAMOUNT,
-        ct.TRANSFERREASON
-      FROM CLAIMTRANSFER ct
-      WHERE ct.CLAIMID IN (SELECT CLAIMID FROM patient_claims)
-        AND ct.TRANSFERTYPE = 'TRANSFEROUT'
+        t.CLAIMID,
+        t.TRANSACTIONTYPE,
+        t.AMOUNT,
+        t.TRANSACTIONREASON
+      FROM TRANSACTION t
+      WHERE t.CLAIMID IN (SELECT CLAIMID FROM patient_claims)
+        AND t.TRANSACTIONTYPE = 'TRANSFEROUT'
     ),
     patient_appointments AS (
       SELECT 
@@ -1915,31 +1914,30 @@ ORDER BY
       FROM APPOINTMENT a
       WHERE a.PATIENTID = '${patientId}'
         AND a.APPOINTMENTDATE >= DATE_FROM_PARTS(2025, 1, 1)
-      ORDER BY a.APPOINTMENTDATE DESC
     )
     SELECT 
-      'claims' as source,
-      pc.CLAIMID as id,
-      pc.CLAIMSERVICEDATE as date,
-      pc.CLAIMSTATUSNAME as status,
-      pc.CLAIMBALANCE as balance,
-      pt.TRANSFERTYPE,
-      pt.TRANSFERAMOUNT,
-      pt.TRANSFERREASON
+      'claim' as SOURCE,
+      pc.CLAIMID as ID,
+      pc.CLAIMSERVICEDATE as SERVICE_DATE,
+      pc.CLAIMSTATUSNAME as STATUS,
+      pc.CLAIMBALANCE as BALANCE,
+      pt.TRANSACTIONTYPE,
+      pt.AMOUNT as TRANSFER_AMOUNT,
+      pt.TRANSACTIONREASON
     FROM patient_claims pc
     LEFT JOIN patient_transfers pt ON pc.CLAIMID = pt.CLAIMID
     UNION ALL
     SELECT 
-      'appointments' as source,
-      CAST(pa.APPOINTMENTID AS VARCHAR) as id,
-      pa.APPOINTMENTDATE as date,
-      pa.SCHEDULINGPROVIDER as status,
-      NULL as balance,
-      NULL as TRANSFERTYPE,
-      NULL as TRANSFERAMOUNT,
-      NULL as TRANSFERREASON
+      'appointment' as SOURCE,
+      CAST(pa.APPOINTMENTID AS VARCHAR) as ID,
+      pa.APPOINTMENTDATE as SERVICE_DATE,
+      pa.SCHEDULINGPROVIDER as STATUS,
+      NULL as BALANCE,
+      NULL as TRANSACTIONTYPE,
+      NULL as TRANSFER_AMOUNT,
+      NULL as TRANSACTIONREASON
     FROM patient_appointments pa
-    ORDER BY date DESC
+    ORDER BY SERVICE_DATE DESC
     `;
 
     try {
