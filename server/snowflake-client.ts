@@ -1884,7 +1884,34 @@ ORDER BY
   // Debug method to test specific parts of billing query for a patient
   async debugBillingQueryParts(patientId: string): Promise<any> {
     const query = `
-    WITH claims_with_transfers AS (
+    WITH appt AS (
+      SELECT
+        *
+      FROM (
+        SELECT
+          a.APPOINTMENTID,
+          a.PATIENTID,
+          a.APPOINTMENTTYPEID,
+          a.SCHEDULINGPROVIDER,
+          a.SCHEDULINGPROVIDERID,
+          a.APPOINTMENTDATE,
+          a.APPOINTMENTSTARTTIME,
+          a.STARTCHECKINDATETIME,
+          ROW_NUMBER() OVER (
+            PARTITION BY a.PATIENTID, DATE(a.APPOINTMENTDATE)
+            ORDER BY a.APPOINTMENTSTARTTIME
+          ) AS rn
+        FROM APPOINTMENT a
+        WHERE a.SCHEDULINGPROVIDER IN (
+            'efoster24','wnunez1','~LAB','Luz_Acosta','ORTIZ_R','~NURSE_VISITS','Jean_Torres_Davila','mrestrepo10','SEAN_MARCHE'
+          )
+          AND a.APPOINTMENTDATE >= DATE_FROM_PARTS(YEAR(CURRENT_DATE), 8, 1)
+          AND a.APPOINTMENTDATE <  DATE_FROM_PARTS(YEAR(CURRENT_DATE) + 1, 12, 1)
+          AND a.PATIENTID = '${patientId}'
+      )
+      WHERE rn = 1
+    ),
+    claims_with_transfers AS (
       SELECT
         c.patientid,
         c.claimservicedate,
@@ -1932,37 +1959,42 @@ ORDER BY
         c.claimservicedate,
         c.claimid
     ),
-    appt AS (
-      SELECT
-        a.APPOINTMENTID,
-        a.PATIENTID,
-        a.APPOINTMENTDATE,
-        a.SCHEDULINGPROVIDER
-      FROM APPOINTMENT a
-      WHERE a.SCHEDULINGPROVIDER IN (
-          'efoster24','wnunez1','~LAB','Luz_Acosta','ORTIZ_R','~NURSE_VISITS','Jean_Torres_Davila','mrestrepo10','SEAN_MARCHE'
-        )
-        AND a.APPOINTMENTDATE >= DATE_FROM_PARTS(YEAR(CURRENT_DATE), 8, 1)
-        AND a.APPOINTMENTDATE <  DATE_FROM_PARTS(YEAR(CURRENT_DATE) + 1, 12, 1)
-        AND a.PATIENTID = '${patientId}'
+    all_claims AS (
+      SELECT DISTINCT
+        c.patientid,
+        c.claimservicedate,
+        c.claimid
+      FROM claim c
+      WHERE c.claimservicedate >= DATE_FROM_PARTS(YEAR(CURRENT_DATE), 8, 1)
+        AND c.claimservicedate <  DATE_FROM_PARTS(YEAR(CURRENT_DATE) + 1, 12, 1)
+        AND c.patientid = '${patientId}'
     ),
-    appt_joined AS (
+    appt_results AS (
       SELECT
         ap.APPOINTMENTID,
         ap.APPOINTMENTDATE,
         DATE(ap.APPOINTMENTDATE) as APPT_DATE_ONLY,
         cwt.claimservicedate as CLAIM_DATE,
-        cwt.claimid_representative as CLAIM_ID,
+        COALESCE(cwt.claimid_representative, ac.claimid) as CLAIM_ID,
         cwt.copay_total as COPAY,
         cwt.deductible_total as DEDUCTIBLE,
         cwt.coinsurance_total as COINSURANCE,
-        CASE WHEN cwt.claimid_representative IS NOT NULL THEN TRUE ELSE FALSE END AS HAS_TRANSACTION
+        CASE WHEN cwt.claimid_representative IS NOT NULL THEN TRUE ELSE FALSE END AS HAS_TRANSACTION,
+        COALESCE(cwt.copay_total, 0) + COALESCE(cwt.deductible_total, 0) + COALESCE(cwt.coinsurance_total, 0) as SUM_FINANCIAL,
+        CASE 
+          WHEN COALESCE(cwt.copay_total, 0) + COALESCE(cwt.deductible_total, 0) + COALESCE(cwt.coinsurance_total, 0) > 0 THEN 'PASSES_SUM'
+          WHEN cwt.claimid_representative IS NULL THEN 'PASSES_NO_TRANSACTION'
+          ELSE 'FAILS_FILTER'
+        END as FILTER_RESULT
       FROM appt ap
+      LEFT JOIN all_claims ac
+        ON ac.patientid        = ap.PATIENTID
+       AND ac.claimservicedate = DATE(ap.APPOINTMENTDATE)
       LEFT JOIN claims_with_transfers cwt
-        ON cwt.patientid = ap.PATIENTID
+        ON cwt.patientid        = ap.PATIENTID
        AND cwt.claimservicedate = DATE(ap.APPOINTMENTDATE)
     )
-    SELECT * FROM appt_joined
+    SELECT * FROM appt_results
     ORDER BY APPOINTMENTDATE DESC
     `;
 
