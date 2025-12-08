@@ -3366,7 +3366,8 @@ export class DatabaseStorage implements IStorage {
         .select({ 
           id: cashPay.id, 
           patientId: cashPay.patientId, 
-          patientName: cashPay.patientName,
+          patientFirstName: cashPay.patientFirstName,
+          patientLastName: cashPay.patientLastName,
           claimNumber: cashPay.claimNumber,
           appointmentDate: cashPay.appointmentDate 
         })
@@ -3413,7 +3414,7 @@ export class DatabaseStorage implements IStorage {
         deletedRecords: recordsToDelete.map(r => ({
           id: r.id,
           patientId: r.patientId,
-          patientName: r.patientName,
+          patientName: [r.patientFirstName, r.patientLastName].filter(Boolean).join(' ') || null,
           claimNumber: r.claimNumber
         }))
       };
