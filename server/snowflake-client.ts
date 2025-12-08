@@ -1945,25 +1945,25 @@ ORDER BY
         AND a.APPOINTMENTDATE >= DATE_FROM_PARTS(YEAR(CURRENT_DATE), 8, 1)
         AND a.APPOINTMENTDATE <  DATE_FROM_PARTS(YEAR(CURRENT_DATE) + 1, 12, 1)
         AND a.PATIENTID = '${patientId}'
+    ),
+    appt_joined AS (
+      SELECT
+        ap.APPOINTMENTID,
+        ap.APPOINTMENTDATE,
+        DATE(ap.APPOINTMENTDATE) as APPT_DATE_ONLY,
+        cwt.claimservicedate as CLAIM_DATE,
+        cwt.claimid_representative as CLAIM_ID,
+        cwt.copay_total as COPAY,
+        cwt.deductible_total as DEDUCTIBLE,
+        cwt.coinsurance_total as COINSURANCE,
+        CASE WHEN cwt.claimid_representative IS NOT NULL THEN TRUE ELSE FALSE END AS HAS_TRANSACTION
+      FROM appt ap
+      LEFT JOIN claims_with_transfers cwt
+        ON cwt.patientid = ap.PATIENTID
+       AND cwt.claimservicedate = DATE(ap.APPOINTMENTDATE)
     )
-    SELECT 
-      'claims_with_transfers' as SOURCE,
-      cwt.claimid_representative as ID,
-      cwt.claimservicedate as SERVICE_DATE,
-      cwt.copay_total as COPAY,
-      cwt.deductible_total as DEDUCTIBLE,
-      cwt.coinsurance_total as COINSURANCE
-    FROM claims_with_transfers cwt
-    UNION ALL
-    SELECT 
-      'appt' as SOURCE,
-      CAST(ap.APPOINTMENTID AS VARCHAR) as ID,
-      ap.APPOINTMENTDATE as SERVICE_DATE,
-      NULL as COPAY,
-      NULL as DEDUCTIBLE,
-      NULL as COINSURANCE
-    FROM appt ap
-    ORDER BY SERVICE_DATE DESC
+    SELECT * FROM appt_joined
+    ORDER BY APPOINTMENTDATE DESC
     `;
 
     try {
