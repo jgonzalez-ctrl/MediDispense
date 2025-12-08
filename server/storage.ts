@@ -2919,37 +2919,31 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Cash Pay Billing methods
-  async syncBillingCashPayData(): Promise<{ recordsProcessed: number; newRecordsCreated: number; existingRecordsUpdated: number; recordsDeleted: number; recordsSkipped: number }> {
+  async syncBillingCashPayData(): Promise<{ recordsProcessed: number; newRecordsCreated: number; existingRecordsUpdated: number; recordsDeleted: number; recordsSkipped: number; claimsWithoutTransaction: string[] }> {
     try {
       const billingData = await snowflakeClient.fetchBillingCashPayData();
       let newRecordsCreated = 0;
       let existingRecordsUpdated = 0;
       let recordsDeleted = 0;
       let recordsSkipped = 0;
+      const claimsWithoutTransaction: string[] = [];
 
-      // IMPORTANT: We NO LONGER delete records during sync!
-      // Records created manually (snowflakeSyncedAt IS NULL) or via CSV import
-      // should NEVER be deleted by the sync process.
-      // Only delete records that:
-      // 1. Were created by Snowflake sync (snowflakeSyncedAt IS NOT NULL)
-      // 2. Have received = 0 (no copay/deductible/coinsurance)
-      // 3. Have not been manually modified (status = 'pending' or no local edits)
+      // STEP 1: DELETE all records where initials is empty (NULL or '')
+      // These are records that haven't been worked on by staff
       const recordsToDelete = await db
-        .select({ id: cashPay.id })
+        .select({ id: cashPay.id, patientId: cashPay.patientId, claimNumber: cashPay.claimNumber })
         .from(cashPay)
         .where(
-          and(
-            // Only delete Snowflake-synced records (NOT manual/CSV imports)
-            isNotNull(cashPay.snowflakeSyncedAt),
-            // Only delete records with received = 0
-            sql`COALESCE(${cashPay.copay}::numeric, 0) + COALESCE(${cashPay.deductible}::numeric, 0) + COALESCE(${cashPay.coinsurance}::numeric, 0) = 0`,
-            // Only delete records that haven't been locally modified (still pending)
-            eq(cashPay.status, 'pending')
+          or(
+            isNull(cashPay.initials),
+            eq(cashPay.initials, '')
           )
         );
       
       if (recordsToDelete.length > 0) {
         const idsToDelete = recordsToDelete.map(r => r.id);
+        console.log(`[SYNC] Deleting ${recordsToDelete.length} records without initials:`, 
+          recordsToDelete.slice(0, 5).map(r => `patient ${r.patientId}, claim ${r.claimNumber}`).join(', '));
         
         // Delete associated claims first (foreign key constraint)
         await db
@@ -2967,29 +2961,13 @@ export class DatabaseStorage implements IStorage {
           .where(sql`${cashPay.id} IN (${sql.join(idsToDelete.map(id => sql`${id}`), sql`, `)})`);
         
         recordsDeleted = recordsToDelete.length;
-        console.log(`[SYNC] Deleted ${recordsDeleted} Snowflake-synced records with received = 0 (and their claims/history)`);
+        console.log(`[SYNC] Deleted ${recordsDeleted} records without initials (and their claims/history)`);
       }
 
-      // Group records by (patientId + appointmentDate) to handle multiple claims
+      // STEP 2: Group records by (patientId + claimNumber) to handle claims
+      // Include ALL claims, even those without TRANSACTION OUT
       const recordGroups = new Map<string, typeof billingData>();
       for (const record of billingData) {
-        // Calculate Total Debt (copay + deductible + coinsurance)
-        const totalDebt = (parseFloat(record.copay?.toString() || '0') || 0) +
-                         (parseFloat(record.deductible?.toString() || '0') || 0) +
-                         (parseFloat(record.coinsurance?.toString() || '0') || 0);
-        
-        // Also check if there's an AMOUNT (for claims without classified TRANSFEROUT)
-        const hasAmount = Math.abs(parseFloat(record.amount?.toString() || '0') || 0) > 0;
-        
-        // Skip records with Total Debt = 0 AND no AMOUNT
-        // Include records if they have either Total Debt > 0 OR a non-zero AMOUNT
-        if (totalDebt === 0 && !hasAmount) {
-          recordsSkipped++;
-          continue;
-        }
-        
-        const hasClaimNumber = record.claimNumber && record.claimNumber.trim() !== '';
-        
         // Skip BLISS CARES PROGRAM insurance records (they have separate handling)
         if (record.insurance === 'BLISS CARES PROGRAM') {
           console.log(`[SYNC] Skipping BLISS CARES PROGRAM record: patient ${record.patientId}`);
@@ -2997,13 +2975,34 @@ export class DatabaseStorage implements IStorage {
           continue;
         }
 
+        // Must have a claim number
+        if (!record.claimNumber || record.claimNumber.trim() === '') {
+          console.log(`[SYNC] Skipping record without claim number: patient ${record.patientId}`);
+          recordsSkipped++;
+          continue;
+        }
+
+        // Check if claim has TRANSACTION OUT data
+        const totalDebt = (parseFloat(record.copay?.toString() || '0') || 0) +
+                         (parseFloat(record.deductible?.toString() || '0') || 0) +
+                         (parseFloat(record.coinsurance?.toString() || '0') || 0);
+        const hasAmount = Math.abs(parseFloat(record.amount?.toString() || '0') || 0) > 0;
+        const hasTransactionOut = totalDebt > 0 || hasAmount;
+        
+        // Track claims without TRANSACTION OUT for notification
+        if (!hasTransactionOut) {
+          claimsWithoutTransaction.push(`Claim ${record.claimNumber} (Patient ${record.patientId})`);
+          console.log(`[SYNC] Claim ${record.claimNumber} has no TRANSACTION OUT - will add with notification`);
+        }
+
         // appointmentDate MUST be a normalized string (YYYY-MM-DDT12:00:00) from snowflakeClient
         if (typeof record.appointmentDate !== 'string') {
           console.error(`Invalid appointmentDate type for patient ${record.patientId}:`, typeof record.appointmentDate);
           throw new Error(`appointmentDate must be a string, got ${typeof record.appointmentDate}`);
         }
-        const dateOnly = record.appointmentDate.split('T')[0];
-        const key = `${record.patientId}_${dateOnly}`;
+        
+        // Group by patientId + claimNumber (more precise than date)
+        const key = `${record.patientId}_${record.claimNumber}`;
         if (!recordGroups.has(key)) {
           recordGroups.set(key, []);
         }
@@ -3026,71 +3025,35 @@ export class DatabaseStorage implements IStorage {
         }
         const claimDateOnly = firstClaim.appointmentDate.split('T')[0];
 
-        // Check if record already exists
-        // Priority 1: Match by claimNumber (most accurate) - only for Snowflake-synced records
-        // Priority 2: Match by exact patientId + appointmentDate (no tolerance)
-        // NEVER match to manual records (snowflakeSyncedAt IS NULL)
+        // STEP 3: Check if record already exists by claimNumber
         let existing: typeof cashPay.$inferSelect[] = [];
         
-        // First, try to match by claimNumber if available (most precise match)
-        if (firstClaim.claimNumber && firstClaim.claimNumber.trim() !== '') {
-          existing = await db
-            .select()
-            .from(cashPay)
-            .where(
-              and(
-                eq(cashPay.patientId, firstClaim.patientId),
-                eq(cashPay.claimNumber, firstClaim.claimNumber),
-                // Only match Snowflake-synced records, NEVER manual records
-                isNotNull(cashPay.snowflakeSyncedAt)
-              )
+        // Match by claimNumber + patientId (most precise match)
+        existing = await db
+          .select()
+          .from(cashPay)
+          .where(
+            and(
+              eq(cashPay.patientId, firstClaim.patientId),
+              eq(cashPay.claimNumber, firstClaim.claimNumber)
             )
-            .limit(1);
-        }
-        
-        // If no match by claimNumber, try exact date match (no tolerance)
-        // Still only match Snowflake-synced records
-        if (existing.length === 0) {
-          existing = await db
-            .select()
-            .from(cashPay)
-            .where(
-              and(
-                eq(cashPay.patientId, firstClaim.patientId),
-                sql`DATE(${cashPay.appointmentDate}) = DATE(${claimDateOnly})`,
-                // Only match Snowflake-synced records, NEVER manual records
-                isNotNull(cashPay.snowflakeSyncedAt)
-              )
-            )
-            .limit(1);
-        }
-
-        // Log when claim doesn't match any existing record
-        if (existing.length === 0 && firstClaim.claimNumber) {
-          console.log(`[SYNC] Unmatched claim for patient ${firstClaim.patientId}: claim ${firstClaim.claimNumber}, date ${claimDateOnly}`);
-        }
+          )
+          .limit(1);
 
         // Update existing records OR create new ones from Snowflake
         if (existing.length > 0) {
           const existingRecord = existing[0];
           const cashPayId = existingRecord.id;
           
-          // DOUBLE PROTECTION: Skip updating records that were created manually or via CSV import
-          // These records have snowflakeSyncedAt = NULL (should not happen due to query filter, but extra safety)
-          if (existingRecord.snowflakeSyncedAt === null) {
-            console.log(`[SYNC] SKIPPING manual/CSV record for patient ${firstClaim.patientId}, date ${claimDateOnly}, claim ${existingRecord.claimNumber} - will not overwrite`);
+          // PROTECTION: If record has initials, DON'T update EOB/claim data
+          // User has already worked on this record
+          if (existingRecord.initials && existingRecord.initials.trim() !== '') {
+            console.log(`[SYNC] SKIPPING record with initials for patient ${firstClaim.patientId}, claim ${existingRecord.claimNumber} - initials: ${existingRecord.initials}`);
             recordsSkipped++;
             continue;
           }
           
-          // Also skip records that have been locally modified (status changed from 'pending')
-          if (existingRecord.status !== 'pending') {
-            console.log(`[SYNC] SKIPPING modified record for patient ${firstClaim.patientId}, date ${claimDateOnly}, claim ${existingRecord.claimNumber} - status: ${existingRecord.status}`);
-            recordsSkipped++;
-            continue;
-          }
-          
-          console.log(`[SYNC] Updating existing Snowflake record for patient ${firstClaim.patientId}, claim ${firstClaim.claimNumber}, date ${claimDateOnly}`);
+          console.log(`[SYNC] Updating record for patient ${firstClaim.patientId}, claim ${firstClaim.claimNumber} (no initials - allowed to update)`);
 
           // Use transaction to ensure atomicity and prevent race conditions
           await db.transaction(async (tx) => {
@@ -3292,13 +3255,18 @@ export class DatabaseStorage implements IStorage {
       const cascadeResult = await this.recalculateMonthlyAllowanceCascade();
       console.log(`[SYNC] Allowance cascade updated ${cascadeResult.recordsUpdated} records`);
 
+      // Log claims without TRANSACTION OUT
+      if (claimsWithoutTransaction.length > 0) {
+        console.log(`[SYNC] Claims without TRANSACTION OUT (${claimsWithoutTransaction.length}):`, claimsWithoutTransaction.slice(0, 10).join(', '));
+      }
+
       return {
         recordsProcessed: billingData.length,
         newRecordsCreated,
         existingRecordsUpdated,
         recordsDeleted,
         recordsSkipped,
-        allowanceCascadeUpdated: cascadeResult.recordsUpdated,
+        claimsWithoutTransaction,
       };
     } catch (error) {
       console.error('Error syncing billing cash-pay data:', error);

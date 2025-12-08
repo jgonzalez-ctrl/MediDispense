@@ -3053,10 +3053,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       const result = await storage.syncBillingCashPayData();
       
+      // Build message with claims without TRANSACTION OUT notification
+      let message = `Synced ${result.recordsProcessed} records (${result.newRecordsCreated} new, ${result.existingRecordsUpdated} updated, ${result.recordsDeleted} deleted)`;
+      if (result.claimsWithoutTransaction && result.claimsWithoutTransaction.length > 0) {
+        message += `. WARNING: ${result.claimsWithoutTransaction.length} claims have no TRANSACTION OUT data`;
+      }
+      
       res.json({
         success: true,
         ...result,
-        message: `Synced ${result.recordsProcessed} records (${result.newRecordsCreated} new, ${result.existingRecordsUpdated} updated, ${result.recordsDeleted} deleted, ${result.allowanceCascadeUpdated || 0} allowance cascades)`
+        message,
+        hasClaimsWithoutTransaction: result.claimsWithoutTransaction && result.claimsWithoutTransaction.length > 0,
       });
     } catch (error) {
       console.error("Error syncing billing cash-pay data:", error);
