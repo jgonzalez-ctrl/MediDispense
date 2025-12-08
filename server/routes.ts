@@ -2992,40 +2992,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Delete a cash-pay record (Admin/Manager only)
-  app.delete("/api/billing/cash-pay/:id", requireAuth, async (req, res) => {
-    try {
-      const user = req.user;
-      // Only Admin and Manager can delete records
-      if (!user || (user.role !== USER_ROLE.ADMIN && user.role !== USER_ROLE.MANAGER)) {
-        return res.status(403).json({ error: "Forbidden: Only Admin or Manager can delete records" });
-      }
-      
-      const result = await storage.deleteCashPayRecord(req.params.id, user.id);
-      
-      if (!result.success) {
-        return res.status(404).json({ error: "Record not found" });
-      }
-      
-      // Log the deletion for audit purposes
-      console.log(`[AUDIT] Cash pay record ${req.params.id} deleted by ${user.username} (${user.role}). Patient: ${result.deletedRecord?.patientName}, Date: ${result.deletedRecord?.appointmentDate}`);
-      
-      res.json({ 
-        success: true, 
-        message: "Record deleted successfully",
-        deletedRecord: {
-          id: result.deletedRecord?.id,
-          patientName: result.deletedRecord?.patientName,
-          appointmentDate: result.deletedRecord?.appointmentDate
-        }
-      });
-    } catch (error) {
-      console.error("Error deleting cash-pay record:", error);
-      res.status(500).json({ error: "Failed to delete cash-pay record" });
-    }
-  });
-
   // Delete all cash-pay records without initials for a specific month (Admin/Manager only)
+  // NOTE: This route MUST be defined BEFORE the generic /api/billing/cash-pay/:id route
   app.delete("/api/billing/cash-pay/bulk-delete-no-initials/:month/:year", requireAuth, async (req, res) => {
     try {
       const user = req.user;
@@ -3061,6 +3029,39 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error bulk deleting cash-pay records:", error);
       res.status(500).json({ error: "Failed to delete cash-pay records" });
+    }
+  });
+
+  // Delete a cash-pay record (Admin/Manager only)
+  app.delete("/api/billing/cash-pay/:id", requireAuth, async (req, res) => {
+    try {
+      const user = req.user;
+      // Only Admin and Manager can delete records
+      if (!user || (user.role !== USER_ROLE.ADMIN && user.role !== USER_ROLE.MANAGER)) {
+        return res.status(403).json({ error: "Forbidden: Only Admin or Manager can delete records" });
+      }
+      
+      const result = await storage.deleteCashPayRecord(req.params.id, user.id);
+      
+      if (!result.success) {
+        return res.status(404).json({ error: "Record not found" });
+      }
+      
+      // Log the deletion for audit purposes
+      console.log(`[AUDIT] Cash pay record ${req.params.id} deleted by ${user.username} (${user.role}). Patient: ${result.deletedRecord?.patientName}, Date: ${result.deletedRecord?.appointmentDate}`);
+      
+      res.json({ 
+        success: true, 
+        message: "Record deleted successfully",
+        deletedRecord: {
+          id: result.deletedRecord?.id,
+          patientName: result.deletedRecord?.patientName,
+          appointmentDate: result.deletedRecord?.appointmentDate
+        }
+      });
+    } catch (error) {
+      console.error("Error deleting cash-pay record:", error);
+      res.status(500).json({ error: "Failed to delete cash-pay record" });
     }
   });
 
