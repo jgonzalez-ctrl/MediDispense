@@ -1881,6 +1881,102 @@ ORDER BY
     }
   }
 
+  // Debug method to test specific parts of billing query for a patient
+  async debugBillingQueryParts(patientId: string): Promise<any> {
+    const query = `
+    WITH claims_with_transfers AS (
+      SELECT
+        c.patientid,
+        c.claimservicedate,
+        c.claimid AS claimid_representative,
+        SUM(CASE 
+          WHEN t.transactiontype = 'TRANSFEROUT' 
+            AND (
+              UPPER(TRIM(REPLACE(REPLACE(t.transactionreason, ' ', ''), '-', ''))) LIKE '%COPAY%'
+              OR UPPER(TRIM(t.transactionreason)) = 'COPAY'
+            )
+          THEN ABS(t.amount) 
+          ELSE 0 
+        END) AS copay_total,
+        SUM(CASE 
+          WHEN t.transactiontype = 'TRANSFEROUT' 
+            AND (
+              UPPER(TRIM(REPLACE(REPLACE(t.transactionreason, ' ', ''), '-', ''))) LIKE '%DEDUCTIBLE%'
+              OR UPPER(TRIM(t.transactionreason)) = 'DEDUCTIBLE'
+            )
+          THEN ABS(t.amount) 
+          ELSE 0 
+        END) AS deductible_total,
+        SUM(CASE 
+          WHEN t.transactiontype = 'TRANSFEROUT' 
+            AND (
+              UPPER(TRIM(REPLACE(REPLACE(t.transactionreason, ' ', ''), '-', ''))) LIKE '%COINSURANCE%'
+              OR UPPER(TRIM(REPLACE(REPLACE(t.transactionreason, ' ', ''), '-', ''))) LIKE '%COINS%'
+              OR UPPER(TRIM(t.transactionreason)) IN ('CO INSURANCE', 'CO-INSURANCE', 'COINSURANCE')
+            )
+          THEN ABS(t.amount) 
+          ELSE 0 
+        END) AS coinsurance_total
+      FROM claim c
+      JOIN transaction t
+        ON t.claimid = c.claimid
+      WHERE c.claimservicedate >= DATE_FROM_PARTS(YEAR(CURRENT_DATE), 8, 1)
+        AND c.claimservicedate <  DATE_FROM_PARTS(YEAR(CURRENT_DATE) + 1, 12, 1)
+        AND c.patientid = '${patientId}'
+        AND (
+          (t.transactiontype = 'PAYMENT' AND t.transactionmethod ILIKE '%MC/VISA%')
+          OR t.transactiontype = 'TRANSFEROUT'
+        )
+      GROUP BY
+        c.patientid,
+        c.claimservicedate,
+        c.claimid
+    ),
+    appt AS (
+      SELECT
+        a.APPOINTMENTID,
+        a.PATIENTID,
+        a.APPOINTMENTDATE,
+        a.SCHEDULINGPROVIDER
+      FROM APPOINTMENT a
+      WHERE a.SCHEDULINGPROVIDER IN (
+          'efoster24','wnunez1','~LAB','Luz_Acosta','ORTIZ_R','~NURSE_VISITS','Jean_Torres_Davila','mrestrepo10','SEAN_MARCHE'
+        )
+        AND a.APPOINTMENTDATE >= DATE_FROM_PARTS(YEAR(CURRENT_DATE), 8, 1)
+        AND a.APPOINTMENTDATE <  DATE_FROM_PARTS(YEAR(CURRENT_DATE) + 1, 12, 1)
+        AND a.PATIENTID = '${patientId}'
+    )
+    SELECT 
+      'claims_with_transfers' as SOURCE,
+      cwt.claimid_representative as ID,
+      cwt.claimservicedate as SERVICE_DATE,
+      cwt.copay_total as COPAY,
+      cwt.deductible_total as DEDUCTIBLE,
+      cwt.coinsurance_total as COINSURANCE
+    FROM claims_with_transfers cwt
+    UNION ALL
+    SELECT 
+      'appt' as SOURCE,
+      CAST(ap.APPOINTMENTID AS VARCHAR) as ID,
+      ap.APPOINTMENTDATE as SERVICE_DATE,
+      NULL as COPAY,
+      NULL as DEDUCTIBLE,
+      NULL as COINSURANCE
+    FROM appt ap
+    ORDER BY SERVICE_DATE DESC
+    `;
+
+    try {
+      console.log(`[DEBUG] Testing billing query parts for patient ${patientId}`);
+      const rows = await this.executeQuery(query);
+      console.log(`[DEBUG] Found ${rows.length} records for patient ${patientId}`);
+      return rows;
+    } catch (error) {
+      console.error(`[DEBUG] Error testing billing query parts for patient ${patientId}:`, error);
+      throw error;
+    }
+  }
+
   // Debug method to check all claims for a specific patient in Snowflake
   async debugPatientClaims(patientId: string): Promise<any> {
     const query = `
