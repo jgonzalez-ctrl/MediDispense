@@ -505,7 +505,8 @@ appt_results AS (
     cwt.payment_total                       AS "PAYMENT_TOTAL",
     cwt.payment_count                       AS "PAYMENT_COUNT",
     p.FIRSTNAME                             AS "FIRST_NAME",
-    p.LASTNAME                              AS "LAST_NAME"
+    p.LASTNAME                              AS "LAST_NAME",
+    CASE WHEN cwt.claimid_representative IS NOT NULL THEN TRUE ELSE FALSE END AS "HAS_TRANSACTION"
   FROM appt ap
   LEFT JOIN PATIENT p
     ON p.PATIENTID = ap.PATIENTID
@@ -560,7 +561,8 @@ orphan_claims_with_transfers AS (
     cwt.payment_total                       AS "PAYMENT_TOTAL",
     cwt.payment_count                       AS "PAYMENT_COUNT",
     p.FIRSTNAME                             AS "FIRST_NAME",
-    p.LASTNAME                              AS "LAST_NAME"
+    p.LASTNAME                              AS "LAST_NAME",
+    TRUE                                    AS "HAS_TRANSACTION"
   FROM claims_with_transfers cwt
   LEFT JOIN PATIENT p
     ON p.PATIENTID = cwt.patientid
@@ -602,7 +604,8 @@ orphan_claims_no_transfers AS (
     NULL                                    AS "PAYMENT_TOTAL",
     NULL                                    AS "PAYMENT_COUNT",
     p.FIRSTNAME                             AS "FIRST_NAME",
-    p.LASTNAME                              AS "LAST_NAME"
+    p.LASTNAME                              AS "LAST_NAME",
+    FALSE                                   AS "HAS_TRANSACTION"
   FROM all_claims ac
   LEFT JOIN PATIENT p
     ON p.PATIENTID = ac.patientid
@@ -624,7 +627,7 @@ orphan_claims_no_transfers AS (
 )
 
 -- UNION: appointments + orphan claims with transfers + orphan claims without transfers
--- Wrapped in final CTE to exclude records with Total Debt = 0
+-- Include all records with financial data OR orphan claims without transactions (for notification)
 , all_results AS (
   SELECT * FROM appt_results
   UNION ALL
@@ -635,6 +638,7 @@ orphan_claims_no_transfers AS (
 SELECT * FROM all_results
 WHERE COALESCE("COPAY", 0) + COALESCE("DEDUCTIBLE", 0) + COALESCE("COINSURANCE", 0) > 0
    OR COALESCE(ABS("AMOUNT"), 0) > 0
+   OR "HAS_TRANSACTION" = FALSE
 ORDER BY "DATE" DESC, "PATIENT_ID"
 `;
 
@@ -1535,6 +1539,7 @@ export class SnowflakeClient {
     amountDuplicated: number | null;
     paymentTotal: number | null;
     paymentCount: number | null;
+    hasTransaction: boolean;
   }>> {
     try {
       console.log('Fetching billing cash-pay patient data from Snowflake');
@@ -1557,6 +1562,12 @@ export class SnowflakeClient {
         );
       }
       
+      // Count records without transactions for logging
+      const noTransactionCount = rows.filter((row: any) => row.HAS_TRANSACTION === false).length;
+      if (noTransactionCount > 0) {
+        console.log(`[BILLING SYNC] Found ${noTransactionCount} claims without TRANSFEROUT transactions`);
+      }
+      
       return rows.map((row: any) => ({
         appointmentDate: this.normalizeDateString(row.DATE),
         patientId: String(row.PATIENT_ID || ''),
@@ -1577,6 +1588,7 @@ export class SnowflakeClient {
         amountDuplicated: row.AMOUNT_DUPLICATED ? Number(row.AMOUNT_DUPLICATED) : null,
         paymentTotal: row.PAYMENT_TOTAL ? Number(row.PAYMENT_TOTAL) : null,
         paymentCount: row.PAYMENT_COUNT ? Number(row.PAYMENT_COUNT) : null,
+        hasTransaction: row.HAS_TRANSACTION === true,
       }));
     } catch (error) {
       console.error('Error fetching billing cash-pay data:', error);
