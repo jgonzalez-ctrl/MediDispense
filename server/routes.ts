@@ -3102,6 +3102,37 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Debug endpoint to check what main billing query returns for a patient
+  app.get("/api/billing/cash-pay/debug-sync/:patientId", requireAuth, async (req, res) => {
+    try {
+      const user = req.user;
+      if (!user || (user.role !== USER_ROLE.ADMIN && user.role !== USER_ROLE.MANAGER)) {
+        return res.status(403).json({ error: "Forbidden: Only Admin and Manager can access debug" });
+      }
+      
+      const { patientId } = req.params;
+      console.log(`[DEBUG] Checking main billing query for patient ${patientId} by user ${user.username}`);
+      
+      // Get all records from main sync query and filter by patient
+      const allData = await snowflakeClient.fetchBillingCashPayData();
+      const patientData = allData.filter(row => String(row.patientId) === String(patientId));
+      
+      res.json({
+        success: true,
+        patientId,
+        totalRecords: allData.length,
+        patientRecords: patientData,
+        message: `Found ${patientData.length} records for patient ${patientId} out of ${allData.length} total`
+      });
+    } catch (error) {
+      console.error("Error debugging patient sync:", error);
+      res.status(500).json({ 
+        success: false,
+        error: error instanceof Error ? error.message : "Failed to debug patient sync"
+      });
+    }
+  });
+
   // Recalculate monthly allowance cascade
   app.post("/api/billing/cash-pay/recalculate-allowance", requireAuth, async (req, res) => {
     try {
