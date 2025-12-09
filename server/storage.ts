@@ -3424,6 +3424,75 @@ export class DatabaseStorage implements IStorage {
     }
   }
 
+  // Manually assign a Snowflake claim to a cash-pay record
+  async assignClaimToCashPay(
+    recordId: string, 
+    claimData: {
+      claimId: string;
+      claimServiceDate: string;
+      copay: number | null;
+      deductible: number | null;
+      coinsurance: number | null;
+      amount: number | null;
+    }, 
+    userId?: string
+  ): Promise<CashPay> {
+    try {
+      // Get the existing record
+      const existingRecord = await db
+        .select()
+        .from(cashPay)
+        .where(eq(cashPay.id, recordId))
+        .limit(1);
+
+      if (existingRecord.length === 0) {
+        throw new Error(`Cash-pay record ${recordId} not found`);
+      }
+
+      const record = existingRecord[0];
+      const oldClaimNumber = record.claimNumber;
+
+      // Calculate new totals
+      const copay = claimData.copay?.toString() || null;
+      const deductible = claimData.deductible?.toString() || null;
+      const coinsurance = claimData.coinsurance?.toString() || null;
+      const amount = claimData.amount?.toString() || null;
+
+      // Update the record with claim data
+      const [updatedRecord] = await db
+        .update(cashPay)
+        .set({
+          claimNumber: claimData.claimId,
+          copay: copay,
+          deductible: deductible,
+          coinsurance: coinsurance,
+          amount: amount,
+          missingClaim: false,
+          updatedAt: new Date(),
+          processedBy: userId,
+        })
+        .where(eq(cashPay.id, recordId))
+        .returning();
+
+      // Add history entry
+      await db.insert(cashPayHistory).values({
+        cashPayId: recordId,
+        action: 'claim_assigned',
+        description: `Claim ${claimData.claimId} manually assigned (was: ${oldClaimNumber || 'none'})`,
+        performedBy: userId || 'system',
+        oldValue: oldClaimNumber || null,
+        newValue: claimData.claimId,
+      });
+
+      console.log(`[ASSIGN CLAIM] Claim ${claimData.claimId} assigned to record ${recordId} by user ${userId || 'unknown'}`);
+
+      return updatedRecord;
+    } catch (error) {
+      console.error(`[ASSIGN CLAIM] Error assigning claim to record ${recordId}:`, error);
+      throw error;
+    }
+  }
+
   async getCashPayByPatient(patientId: string): Promise<CashPay[]> {
     return await db
       .select()
