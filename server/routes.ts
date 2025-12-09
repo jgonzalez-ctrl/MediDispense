@@ -589,8 +589,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const { id } = req.params;
       const { ndc } = req.body;
       const userId = (req as any).user?.id;
+      const userRole = (req as any).user?.role;
       
-      console.log("DISPENSE REQUEST:", { id, ndc, userId, userRole: (req as any).user?.role });
+      console.log("DISPENSE REQUEST:", { id, ndc, userId, userRole, body: req.body });
       
       if (!ndc) {
         console.log("DISPENSE ERROR: NDC is required");
