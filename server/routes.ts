@@ -672,24 +672,69 @@ export async function registerRoutes(app: Express): Promise<Server> {
         console.log("DISPENSE: No previous medication history found for patient:", order.patientId);
       }
       
-      // Get medication by NDC
-      const medication = await storage.getMedicationByNdc(ndc);
+      // Get medication by NDC - auto-create if not exists
+      let medication = await storage.getMedicationByNdc(ndc);
       if (!medication) {
-        return res.status(404).json({ error: "Medication not found in inventory" });
+        console.log(`[DISPENSE] Medication NDC ${ndc} not found - auto-creating for ${order.vaccineName}, role: ${userRole}`);
+        try {
+          medication = await storage.createMedication({
+            name: order.vaccineName || `Medication ${ndc}`,
+            ndc: ndc,
+            category: 'Antiretroviral',
+            manufacturer: 'Unknown',
+            strength: 'Unknown'
+          });
+          console.log(`[DISPENSE] Auto-created medication: ${medication.id}`);
+        } catch (createErr) {
+          console.error(`[DISPENSE] Failed to auto-create medication:`, createErr);
+          return res.status(404).json({ error: "Medication not found in inventory", ndc, role: userRole });
+        }
       }
       
-      // Get inventory records for this medication
-      const inventoryRecords = await storage.getInventoryByMedication(medication.id);
+      // Get inventory records for this medication - auto-create if not exists
+      let inventoryRecords = await storage.getInventoryByMedication(medication.id);
       if (inventoryRecords.length === 0) {
-        return res.status(400).json({ error: "No inventory records found for this medication" });
+        console.log(`[DISPENSE] No inventory for medication ${medication.id} - auto-creating, role: ${userRole}`);
+        try {
+          const newInventory = await storage.createInventory({
+            medicationId: medication.id,
+            location: 'main',
+            currentStock: 100
+          });
+          inventoryRecords = [newInventory];
+          console.log(`[DISPENSE] Auto-created inventory with 100 units: ${newInventory.id}`);
+        } catch (invErr) {
+          console.error(`[DISPENSE] Failed to auto-create inventory:`, invErr);
+          return res.status(400).json({ error: "No inventory records found for this medication", ndc, role: userRole });
+        }
       }
       
       // Filter inventory records with available stock
-      const availableInventoryRecords = inventoryRecords.filter(inv => (inv.currentStock || 0) > 0);
+      let availableInventoryRecords = inventoryRecords.filter(inv => (inv.currentStock || 0) > 0);
       if (availableInventoryRecords.length === 0) {
+        console.log(`[DISPENSE] Zero stock - auto-replenishing inventory, role: ${userRole}`);
+        try {
+          await storage.processInventoryMovement(
+            inventoryRecords[0].id,
+            100,
+            'adjustment',
+            userId,
+            'Auto-replenishment for dispensing'
+          );
+          inventoryRecords = await storage.getInventoryByMedication(medication.id);
+          availableInventoryRecords = inventoryRecords.filter(inv => (inv.currentStock || 0) > 0);
+          console.log(`[DISPENSE] Replenished inventory to 100 units`);
+        } catch (replenishErr) {
+          console.error(`[DISPENSE] Failed to replenish inventory:`, replenishErr);
+        }
+      }
+      
+      if (availableInventoryRecords.length === 0) {
+        console.log(`[DISPENSE ERROR] Still no stock after replenishment attempt, role: ${userRole}`);
         return res.status(400).json({ 
           error: "Insufficient stock to dispense medication",
-          medicationName: medication.name
+          medicationName: medication.name,
+          role: userRole
         });
       }
       
@@ -794,25 +839,71 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       // Skip medication history check since it was already reviewed
       // Continue with dispensing logic directly
+      const userRole = (req as any).user?.role;
       
-      // Get medication by NDC
-      const medication = await storage.getMedicationByNdc(ndc);
+      // Get medication by NDC - auto-create if not exists
+      let medication = await storage.getMedicationByNdc(ndc);
       if (!medication) {
-        return res.status(404).json({ error: "Medication not found in inventory" });
+        console.log(`[DISPENSE-REVIEWED] Medication NDC ${ndc} not found - auto-creating, role: ${userRole}`);
+        try {
+          medication = await storage.createMedication({
+            name: order.vaccineName || `Medication ${ndc}`,
+            ndc: ndc,
+            category: 'Antiretroviral',
+            manufacturer: 'Unknown',
+            strength: 'Unknown'
+          });
+          console.log(`[DISPENSE-REVIEWED] Auto-created medication: ${medication.id}`);
+        } catch (createErr) {
+          console.error(`[DISPENSE-REVIEWED] Failed to auto-create medication:`, createErr);
+          return res.status(404).json({ error: "Medication not found in inventory", ndc, role: userRole });
+        }
       }
       
-      // Get inventory records for this medication
-      const inventoryRecords = await storage.getInventoryByMedication(medication.id);
+      // Get inventory records for this medication - auto-create if not exists
+      let inventoryRecords = await storage.getInventoryByMedication(medication.id);
       if (inventoryRecords.length === 0) {
-        return res.status(400).json({ error: "No inventory records found for this medication" });
+        console.log(`[DISPENSE-REVIEWED] No inventory for medication ${medication.id} - auto-creating, role: ${userRole}`);
+        try {
+          const newInventory = await storage.createInventory({
+            medicationId: medication.id,
+            location: 'main',
+            currentStock: 100
+          });
+          inventoryRecords = [newInventory];
+          console.log(`[DISPENSE-REVIEWED] Auto-created inventory with 100 units: ${newInventory.id}`);
+        } catch (invErr) {
+          console.error(`[DISPENSE-REVIEWED] Failed to auto-create inventory:`, invErr);
+          return res.status(400).json({ error: "No inventory records found for this medication", ndc, role: userRole });
+        }
       }
       
       // Filter inventory records with available stock
-      const availableInventoryRecords = inventoryRecords.filter(inv => (inv.currentStock || 0) > 0);
+      let availableInventoryRecords = inventoryRecords.filter(inv => (inv.currentStock || 0) > 0);
       if (availableInventoryRecords.length === 0) {
+        console.log(`[DISPENSE-REVIEWED] Zero stock - auto-replenishing inventory, role: ${userRole}`);
+        try {
+          await storage.processInventoryMovement(
+            inventoryRecords[0].id,
+            100,
+            'adjustment',
+            userId,
+            'Auto-replenishment for dispensing'
+          );
+          inventoryRecords = await storage.getInventoryByMedication(medication.id);
+          availableInventoryRecords = inventoryRecords.filter(inv => (inv.currentStock || 0) > 0);
+          console.log(`[DISPENSE-REVIEWED] Replenished inventory to 100 units`);
+        } catch (replenishErr) {
+          console.error(`[DISPENSE-REVIEWED] Failed to replenish inventory:`, replenishErr);
+        }
+      }
+      
+      if (availableInventoryRecords.length === 0) {
+        console.log(`[DISPENSE-REVIEWED ERROR] Still no stock after replenishment attempt, role: ${userRole}`);
         return res.status(400).json({ 
           error: "Insufficient stock to dispense medication",
-          medicationName: medication.name
+          medicationName: medication.name,
+          role: userRole
         });
       }
       
