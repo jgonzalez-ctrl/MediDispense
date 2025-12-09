@@ -285,6 +285,30 @@ function BillingDetailModal({ record, isOpen, onClose }: BillingDetailModalProps
     },
   });
 
+  // Mutation to manually assign a Snowflake claim to this record
+  const assignClaimMutation = useMutation({
+    mutationFn: async (claim: { claimId: string; claimServiceDate: string; copay: number | null; deductible: number | null; coinsurance: number | null; amount: number | null }) => {
+      if (!record) return;
+      return await apiRequest("POST", `/api/billing/cash-pay/${record.id}/assign-claim`, claim);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/billing/cash-pay"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/billing/cash-pay", record?.id, "claims"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/billing/cash-pay/patient-month-claims", record?.patientId, appointmentYear, appointmentMonth] });
+      toast({
+        title: t("common.success"),
+        description: "Claim asignado exitosamente",
+      });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: t("common.error"),
+        description: error.message || "Error al asignar el claim",
+        variant: "destructive",
+      });
+    },
+  });
+
   const startEditingClaim = (claim: CashPayClaim) => {
     setEditingClaimId(claim.id);
     setEditClaimEob(claim.eobBalance || "");
@@ -983,6 +1007,7 @@ function BillingDetailModal({ record, isOpen, onClose }: BillingDetailModalProps
                           <th className="text-right py-2 px-2 font-medium">Deducible</th>
                           <th className="text-right py-2 px-2 font-medium">Coinsurance</th>
                           <th className="text-right py-2 px-2 font-medium">Monto</th>
+                          <th className="text-center py-2 px-2 font-medium">Acción</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -1018,6 +1043,32 @@ function BillingDetailModal({ record, isOpen, onClose }: BillingDetailModalProps
                             <td className="py-2 px-2 text-right font-medium">
                               {claim.amount ? `$${claim.amount.toFixed(2)}` : '-'}
                             </td>
+                            <td className="py-2 px-2 text-center">
+                              {record?.claimNumber === claim.claimId ? (
+                                <Badge variant="secondary" className="text-xs">Asignado</Badge>
+                              ) : (
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={() => assignClaimMutation.mutate({
+                                    claimId: claim.claimId,
+                                    claimServiceDate: claim.claimServiceDate,
+                                    copay: claim.copay,
+                                    deductible: claim.deductible,
+                                    coinsurance: claim.coinsurance,
+                                    amount: claim.amount,
+                                  })}
+                                  disabled={assignClaimMutation.isPending}
+                                  data-testid={`button-assign-claim-${claim.claimId}`}
+                                >
+                                  {assignClaimMutation.isPending ? (
+                                    <Loader2 className="w-3 h-3 animate-spin" />
+                                  ) : (
+                                    "Asignar"
+                                  )}
+                                </Button>
+                              )}
+                            </td>
                           </tr>
                         ))}
                       </tbody>
@@ -1037,6 +1088,7 @@ function BillingDetailModal({ record, isOpen, onClose }: BillingDetailModalProps
                             <td className="py-2 px-2 text-right">
                               ${monthClaims.reduce((sum, c) => sum + (c.amount || 0), 0).toFixed(2)}
                             </td>
+                            <td className="py-2 px-2"></td>
                           </tr>
                         </tfoot>
                       )}

@@ -3458,7 +3458,51 @@ export class DatabaseStorage implements IStorage {
       const coinsurance = claimData.coinsurance?.toString() || null;
       const amount = claimData.amount?.toString() || null;
 
-      // Update the record with claim data
+      // First, unselect any previously selected claims for this record
+      await db
+        .update(cashPayClaims)
+        .set({ isSelected: false })
+        .where(eq(cashPayClaims.cashPayId, recordId));
+
+      // Check if this claim already exists for this record
+      const existingClaim = await db
+        .select()
+        .from(cashPayClaims)
+        .where(and(
+          eq(cashPayClaims.cashPayId, recordId),
+          eq(cashPayClaims.claimId, claimData.claimId)
+        ))
+        .limit(1);
+
+      if (existingClaim.length > 0) {
+        // Update existing claim entry and mark as selected
+        await db
+          .update(cashPayClaims)
+          .set({
+            eobBalance: amount,
+            copay: copay,
+            deductible: deductible,
+            coinsurance: coinsurance,
+            isSelected: true,
+            updatedAt: new Date(),
+          })
+          .where(eq(cashPayClaims.id, existingClaim[0].id));
+      } else {
+        // Create new claim entry in cashPayClaims table
+        await db.insert(cashPayClaims).values({
+          cashPayId: recordId,
+          claimId: claimData.claimId,
+          eobBalance: amount,
+          copay: copay,
+          deductible: deductible,
+          coinsurance: coinsurance,
+          isSelected: true,
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        });
+      }
+
+      // Update the parent record with claim data
       const [updatedRecord] = await db
         .update(cashPay)
         .set({
