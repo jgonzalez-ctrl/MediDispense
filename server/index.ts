@@ -134,7 +134,7 @@ app.use((req, res, next) => {
       // They should be 'prepared' (Ready to Schedule)
       try {
         const { db } = await import('./db');
-        const { orders } = await import('@shared/schema');
+        const { orders, medications, inventory } = await import('@shared/schema');
         const { eq, and, isNotNull, ne, sql } = await import('drizzle-orm');
         
         const result = await db.execute(sql`
@@ -149,8 +149,35 @@ app.use((req, res, next) => {
         if (rowCount > 0) {
           console.log(`[STARTUP FIX] Updated ${rowCount} orders with NDC from 'in_process' to 'prepared'`);
         }
+        
+        // Ensure common NDCs have medications and inventory
+        const commonNdcs = [
+          { ndc: '49702-0240-15', name: 'Cabenuva 600 mg/3 mL-900 mg/3 mL IM suspension, extended release', category: 'Antiretroviral', manufacturer: 'ViiV Healthcare', strength: '600 mg/3 mL-900 mg/3 mL' }
+        ];
+        
+        for (const med of commonNdcs) {
+          // Check if medication exists
+          const existingMed = await db.execute(sql`SELECT id FROM medications WHERE ndc = ${med.ndc}`);
+          if ((existingMed as any).rows?.length === 0 || (existingMed as any).length === 0) {
+            // Create medication
+            const medResult = await db.execute(sql`
+              INSERT INTO medications (id, name, ndc, category, manufacturer, strength)
+              VALUES (gen_random_uuid()::text, ${med.name}, ${med.ndc}, ${med.category}, ${med.manufacturer}, ${med.strength})
+              RETURNING id
+            `);
+            const medId = (medResult as any).rows?.[0]?.id;
+            if (medId) {
+              // Create inventory with stock
+              await db.execute(sql`
+                INSERT INTO inventory (id, medication_id, location, current_stock, last_updated)
+                VALUES (gen_random_uuid()::text, ${medId}, 'main', 100, NOW())
+              `);
+              console.log(`[STARTUP FIX] Created medication ${med.ndc} with 100 units stock`);
+            }
+          }
+        }
       } catch (err) {
-        console.error('Failed to fix order statuses:', err);
+        console.error('Failed to fix order statuses or medications:', err);
       }
       
       // Start background services
