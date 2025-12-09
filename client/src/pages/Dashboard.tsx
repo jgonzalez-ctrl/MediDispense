@@ -1109,7 +1109,10 @@ export default function Dashboard({ medicationFilter, statusFilter }: DashboardP
         isOpen={isDetailsModalOpen}
         onClose={() => { setIsDetailsModalOpen(false); setSelectedOrder(null); }}
         onScan={(id: string) => handleScan(id)}
-        // Si tu modal permite marcar “preparada”, podrías mapearlo a IN_PROCESS cuando tenga NDC.
+        onDispense={(orderId: string) => {
+          const order = orders.find(o => o.id === orderId);
+          if (order) handleDispense(order);
+        }}
       />
 
       {ndcCaptureOrder && (
