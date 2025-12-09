@@ -156,24 +156,54 @@ app.use((req, res, next) => {
         ];
         
         for (const med of commonNdcs) {
-          // Check if medication exists
-          const existingMed = await db.execute(sql`SELECT id FROM medications WHERE ndc = ${med.ndc}`);
-          if ((existingMed as any).rows?.length === 0 || (existingMed as any).length === 0) {
-            // Create medication
-            const medResult = await db.execute(sql`
-              INSERT INTO medications (id, name, ndc, category, manufacturer, strength)
-              VALUES (gen_random_uuid()::text, ${med.name}, ${med.ndc}, ${med.category}, ${med.manufacturer}, ${med.strength})
-              RETURNING id
-            `);
-            const medId = (medResult as any).rows?.[0]?.id;
-            if (medId) {
-              // Create inventory with stock
-              await db.execute(sql`
-                INSERT INTO inventory (id, medication_id, location, current_stock, last_updated)
-                VALUES (gen_random_uuid()::text, ${medId}, 'main', 100, NOW())
+          try {
+            // Check if medication exists
+            const existingMedResult = await db.execute(sql`SELECT id FROM medications WHERE ndc = ${med.ndc}`);
+            const existingMedRows = (existingMedResult as any).rows || existingMedResult;
+            
+            let medId: string | null = null;
+            
+            if (!existingMedRows || existingMedRows.length === 0) {
+              // Create medication
+              console.log(`[STARTUP FIX] Creating medication ${med.ndc}...`);
+              const medResult = await db.execute(sql`
+                INSERT INTO medications (id, name, ndc, category, manufacturer, strength)
+                VALUES (gen_random_uuid()::text, ${med.name}, ${med.ndc}, ${med.category}, ${med.manufacturer}, ${med.strength})
+                RETURNING id
               `);
-              console.log(`[STARTUP FIX] Created medication ${med.ndc} with 100 units stock`);
+              const rows = (medResult as any).rows || medResult;
+              medId = rows?.[0]?.id;
+              console.log(`[STARTUP FIX] Created medication ${med.ndc}, id: ${medId}`);
+            } else {
+              medId = existingMedRows[0]?.id;
+              console.log(`[STARTUP FIX] Medication ${med.ndc} already exists with id: ${medId}`);
             }
+            
+            if (medId) {
+              // Check if inventory exists for this medication
+              const existingInvResult = await db.execute(sql`SELECT id, current_stock FROM inventory WHERE medication_id = ${medId}`);
+              const existingInvRows = (existingInvResult as any).rows || existingInvResult;
+              
+              if (!existingInvRows || existingInvRows.length === 0) {
+                // Create inventory with stock
+                await db.execute(sql`
+                  INSERT INTO inventory (id, medication_id, location, current_stock, last_updated)
+                  VALUES (gen_random_uuid()::text, ${medId}, 'main', 100, NOW())
+                `);
+                console.log(`[STARTUP FIX] Created inventory for ${med.ndc} with 100 units stock`);
+              } else if ((existingInvRows[0]?.current_stock || 0) === 0) {
+                // Update stock if it's zero
+                await db.execute(sql`
+                  UPDATE inventory SET current_stock = 100, last_updated = NOW() 
+                  WHERE medication_id = ${medId}
+                `);
+                console.log(`[STARTUP FIX] Updated inventory for ${med.ndc} to 100 units stock`);
+              } else {
+                console.log(`[STARTUP FIX] Inventory for ${med.ndc} already has ${existingInvRows[0]?.current_stock} units`);
+              }
+            }
+          } catch (medErr) {
+            console.error(`[STARTUP FIX] Error processing medication ${med.ndc}:`, medErr);
           }
         }
       } catch (err) {
