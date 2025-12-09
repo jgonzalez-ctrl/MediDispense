@@ -2842,6 +2842,49 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Assign a Snowflake claim to a cash-pay record (manual assignment from monthly claims list)
+  app.post("/api/billing/cash-pay/:id/assign-claim", requireAuth, async (req, res) => {
+    try {
+      const user = req.user;
+      if (!user || (user.role !== USER_ROLE.FRONT_DESK && user.role !== USER_ROLE.ADMIN && user.role !== USER_ROLE.MANAGER)) {
+        return res.status(403).json({ error: "Forbidden: Insufficient permissions" });
+      }
+      
+      const { claimId, claimServiceDate, copay, deductible, coinsurance, amount } = req.body;
+      
+      if (!claimId) {
+        return res.status(400).json({ error: "claimId is required" });
+      }
+      
+      console.log(`[ASSIGN CLAIM] User ${user.username} assigning claim ${claimId} to record ${req.params.id}`);
+      
+      const updatedRecord = await storage.assignClaimToCashPay(
+        req.params.id,
+        {
+          claimId,
+          claimServiceDate: claimServiceDate || '',
+          copay: copay ?? null,
+          deductible: deductible ?? null,
+          coinsurance: coinsurance ?? null,
+          amount: amount ?? null,
+        },
+        user.id
+      );
+      
+      // Recalculate flags after claim assignment
+      await recalculateCashPayFlags(req.params.id, user.id);
+      
+      res.json({ 
+        success: true, 
+        message: "Claim assigned successfully",
+        record: updatedRecord
+      });
+    } catch (error) {
+      console.error("Error assigning claim:", error);
+      res.status(500).json({ error: error instanceof Error ? error.message : "Failed to assign claim" });
+    }
+  });
+
   // Update a cash-pay record
   app.put("/api/billing/cash-pay/:id", requireAuth, async (req, res) => {
     try {
