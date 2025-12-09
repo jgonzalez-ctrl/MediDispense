@@ -130,6 +130,29 @@ app.use((req, res, next) => {
         console.error('Failed to seed translations:', err);
       }
       
+      // Fix orders with NDC that are incorrectly in 'in_process' status
+      // They should be 'prepared' (Ready to Schedule)
+      try {
+        const { db } = await import('./db');
+        const { orders } = await import('@shared/schema');
+        const { eq, and, isNotNull, ne, sql } = await import('drizzle-orm');
+        
+        const result = await db.execute(sql`
+          UPDATE orders 
+          SET status = 'prepared' 
+          WHERE ndc IS NOT NULL 
+            AND ndc != '' 
+            AND status = 'in_process'
+        `);
+        
+        const rowCount = (result as any).rowCount || 0;
+        if (rowCount > 0) {
+          console.log(`[STARTUP FIX] Updated ${rowCount} orders with NDC from 'in_process' to 'prepared'`);
+        }
+      } catch (err) {
+        console.error('Failed to fix order statuses:', err);
+      }
+      
       // Start background services
       injectionNotificationService.start(60 * 60 * 1000);
       careManagerSyncService.start(60 * 60 * 1000);
