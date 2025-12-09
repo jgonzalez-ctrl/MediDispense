@@ -1042,9 +1042,11 @@ export class DatabaseStorage implements IStorage {
             target: orders.id,
             set: {
               // Preserve advanced statuses (dispensed, administered, cancelled, completed)
-              // Only update if local is pending/in_process and Snowflake has in_process
+              // If order has NDC assigned, it should be 'prepared' (Ready to Schedule)
+              // Otherwise, pending orders become 'in_process'
               status: sql`CASE 
                 WHEN ${orders.status} IN ('dispensed', 'administered', 'cancelled', 'completed') THEN ${orders.status}
+                WHEN ${orders.ndc} IS NOT NULL AND ${orders.ndc} != '' THEN 'prepared'
                 WHEN EXCLUDED.status = 'pending' THEN 'in_process'
                 ELSE EXCLUDED.status 
               END`,
