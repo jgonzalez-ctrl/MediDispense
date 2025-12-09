@@ -1044,9 +1044,10 @@ export class DatabaseStorage implements IStorage {
               // Preserve advanced statuses (dispensed, administered, cancelled, completed)
               // If order has NDC assigned, it should be 'prepared' (Ready to Schedule)
               // Otherwise, pending orders become 'in_process'
+              // NOTE: Use "orders"."ndc" to reference the existing row's NDC value
               status: sql`CASE 
-                WHEN ${orders.status} IN ('dispensed', 'administered', 'cancelled', 'completed') THEN ${orders.status}
-                WHEN ${orders.ndc} IS NOT NULL AND ${orders.ndc} != '' THEN 'prepared'
+                WHEN "orders"."status" IN ('dispensed', 'administered', 'cancelled', 'completed') THEN "orders"."status"
+                WHEN "orders"."ndc" IS NOT NULL AND "orders"."ndc" != '' THEN 'prepared'
                 WHEN EXCLUDED.status = 'pending' THEN 'in_process'
                 ELSE EXCLUDED.status 
               END`,
