@@ -183,12 +183,16 @@ export default function Dashboard({ medicationFilter, statusFilter }: DashboardP
   });
 
   const dispenseMutation = useMutation({
-    mutationFn: (vars: { id: string; ndc: string }) => dispense(vars.id, vars.ndc),
+    mutationFn: (vars: { id: string; ndc: string }) => {
+      console.log('[DISPENSE] Attempting dispense:', { orderId: vars.id, ndc: vars.ndc, userRole: user?.role });
+      return dispense(vars.id, vars.ndc);
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['orders'] });
       toast({ title: "Dispensed", description: `Order has been marked as ${ORDER_STATUS.DISPENSED}.` });
     },
     onError: (e: any) => {
+      console.error('[DISPENSE ERROR]', { error: e.message, userRole: user?.role });
       toast({ title: "Dispensing error", description: e.message, variant: "destructive" });
     },
   });
@@ -481,7 +485,10 @@ export default function Dashboard({ medicationFilter, statusFilter }: DashboardP
   };
 
   const handleDispense = (order: ApiOrder) => {
+    console.log('[DISPENSE] handleDispense called:', { orderId: order.id, ndc: order.ndc, status: order.status, userRole: user?.role });
+    
     if (!order.ndc) {
+      console.log('[DISPENSE] Blocked - no NDC assigned');
       toast({ 
         title: "NDC Required", 
         description: "This order needs an NDC code assigned before dispensing. Please assign an NDC first.",
@@ -489,6 +496,17 @@ export default function Dashboard({ medicationFilter, statusFilter }: DashboardP
       });
       return;
     }
+    
+    if (order.status !== 'prepared') {
+      console.log('[DISPENSE] Warning - order not in prepared status:', order.status);
+      toast({ 
+        title: "Order Not Ready", 
+        description: `Order must be in 'prepared' status to dispense. Current status: ${order.status}`,
+        variant: "destructive" 
+      });
+      return;
+    }
+    
     dispenseMutation.mutate({ id: order.id, ndc: order.ndc });
   };
 
