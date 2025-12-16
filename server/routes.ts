@@ -962,6 +962,36 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Get patient medication administration history (last 12 months) - for dispense warnings
+  app.get("/api/patients/:patientId/medication-history", requireAuth, requireCapability('dispense'), async (req, res) => {
+    try {
+      const { patientId } = req.params;
+      
+      if (!patientId) {
+        return res.status(400).json({ error: "Patient ID is required" });
+      }
+      
+      console.log(`[MEDICATION-HISTORY] Fetching recent administrations for patient ${patientId}`);
+      
+      const administrations = await snowflakeClient.fetchPatientRecentAdministrations(patientId);
+      
+      console.log(`[MEDICATION-HISTORY] Found ${administrations.length} administrations for patient ${patientId}`);
+      
+      res.json({
+        success: true,
+        patientId,
+        administrations,
+        count: administrations.length
+      });
+    } catch (error) {
+      console.error("Error fetching patient medication history:", error);
+      res.status(500).json({ 
+        success: false,
+        error: error instanceof Error ? error.message : "Failed to fetch medication history"
+      });
+    }
+  });
+
   // Update appointment date for an order
   app.patch("/api/orders/:id/appointment", requireAuth, requireCapability('setAppointment'), async (req, res) => {
     try {
