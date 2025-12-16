@@ -27,6 +27,8 @@ import {
   Syringe
 } from "lucide-react";
 import type { Order, MedicationAdministration } from "@shared/schema";
+import { useAuth } from "@/hooks/useAuth";
+import { hasCapability } from "@/lib/capabilities";
 
 interface OrderDetailsModalProps {
   order: Order | null;
@@ -60,8 +62,16 @@ export default function OrderDetailsModal({
   onDispense 
 }: OrderDetailsModalProps) {
   const { toast } = useToast();
+  const { user } = useAuth();
   const [isEditing, setIsEditing] = useState(false);
   const [editedFields, setEditedFields] = useState<Partial<Order>>({});
+  const [quickNdc, setQuickNdc] = useState('');
+  const [isAssigningAndDispensing, setIsAssigningAndDispensing] = useState(false);
+
+  // Check if user has capabilities for assign and dispense
+  const canAssignNdc = hasCapability(user?.role, 'addNdc');
+  const canDispense = hasCapability(user?.role, 'dispense');
+  const canAssignAndDispense = canAssignNdc && canDispense;
 
   // Fetch Care Manager actions for this patient
   const { data: careManagerActions = [] } = useQuery<any[]>({
@@ -159,6 +169,79 @@ export default function OrderDetailsModal({
     if (!order) return;
     console.log('Dispense action triggered for order:', order.id);
     onDispense?.(order.id);
+  };
+
+  // Handle quick assign NDC and dispense in one action (for prior administration cases)
+  const handleAssignAndDispense = async () => {
+    if (!order || !quickNdc.trim()) {
+      toast({
+        title: "NDC Required",
+        description: "Please enter an NDC code to assign",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    if (!canAssignAndDispense) {
+      toast({
+        title: "Permission Denied",
+        description: "You don't have permission to assign NDC and dispense",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setIsAssigningAndDispensing(true);
+    
+    try {
+      // Step 1: Assign NDC using manual-ndc endpoint
+      console.log('[ASSIGN-AND-DISPENSE] Step 1: Assigning NDC', { orderId: order.id, ndc: quickNdc, userId: user?.id });
+      const assignResponse = await apiRequest('POST', `/api/orders/${order.id}/manual-ndc`, {
+        ndc: quickNdc.trim(),
+        pharmacistId: user?.id || user?.username || 'unknown',
+        overrideReason: 'Prior administration reviewed - assigned via quick dispense'
+      });
+      
+      if (!assignResponse.ok) {
+        const errorData = await assignResponse.json().catch(() => ({}));
+        throw new Error(errorData.error || 'Failed to assign NDC');
+      }
+      
+      console.log('[ASSIGN-AND-DISPENSE] Step 1 complete: NDC assigned');
+      
+      // Step 2: Dispense using dispense-reviewed endpoint
+      console.log('[ASSIGN-AND-DISPENSE] Step 2: Dispensing', { orderId: order.id, ndc: quickNdc });
+      const dispenseResponse = await apiRequest('POST', `/api/orders/${order.id}/dispense-reviewed`, {
+        ndc: quickNdc.trim(),
+        reviewApproved: true
+      });
+      
+      if (!dispenseResponse.ok) {
+        const errorData = await dispenseResponse.json().catch(() => ({}));
+        throw new Error(errorData.error || 'Failed to dispense medication');
+      }
+      
+      console.log('[ASSIGN-AND-DISPENSE] Step 2 complete: Dispensed');
+      
+      // Success - refresh data and close
+      queryClient.invalidateQueries({ queryKey: ['/api/orders'] });
+      toast({
+        title: "Medication Dispensed",
+        description: `NDC ${quickNdc} assigned and medication dispensed successfully`,
+      });
+      setQuickNdc('');
+      onClose();
+      
+    } catch (error: any) {
+      console.error('[ASSIGN-AND-DISPENSE] Error:', error);
+      toast({
+        title: "Error",
+        description: error.message || "Failed to assign and dispense",
+        variant: "destructive",
+      });
+    } finally {
+      setIsAssigningAndDispensing(false);
+    }
   };
 
   const handleSave = () => {
@@ -366,6 +449,43 @@ export default function OrderDetailsModal({
                         </div>
                       ))}
                     </div>
+                    
+                    {/* Quick Assign and Dispense Section - Only for users with both addNdc and dispense capabilities */}
+                    {canAssignAndDispense && (
+                      <div className="mt-4 pt-4 border-t border-red-200 dark:border-red-800">
+                        <p className="text-sm font-medium mb-2">
+                          After reviewing the history, you can assign an NDC and dispense:
+                        </p>
+                        <div className="flex gap-2">
+                          <Input
+                            placeholder="Enter NDC code"
+                            value={quickNdc}
+                            onChange={(e) => setQuickNdc(e.target.value)}
+                            disabled={isAssigningAndDispensing}
+                            className="flex-1 bg-white dark:bg-gray-800"
+                            data-testid="input-quick-ndc"
+                          />
+                          <Button
+                            onClick={handleAssignAndDispense}
+                            disabled={isAssigningAndDispensing || !quickNdc.trim()}
+                            className="bg-green-600 hover:bg-green-700 text-white"
+                            data-testid="button-assign-and-dispense"
+                          >
+                            {isAssigningAndDispensing ? (
+                              <>
+                                <div className="animate-spin h-4 w-4 border-2 border-white border-t-transparent rounded-full mr-2" />
+                                Processing...
+                              </>
+                            ) : (
+                              <>
+                                <Syringe className="h-4 w-4 mr-2" />
+                                Assign & Dispense
+                              </>
+                            )}
+                          </Button>
+                        </div>
+                      </div>
+                    )}
                   </AlertDescription>
                 </Alert>
               ) : medicationHistory?.count === 0 ? (
