@@ -875,3 +875,15 @@ export type Module = typeof modules.$inferSelect;
 export type InsertModule = z.infer<typeof insertModuleSchema>;
 export type UserModule = typeof userModules.$inferSelect;
 export type InsertUserModule = z.infer<typeof insertUserModuleSchema>;
+
+// Medication Administration History (from Snowflake) - for dispense warnings
+export const medicationAdministrationSchema = z.object({
+  patientId: z.string(),
+  createdBy: z.string().nullable(),
+  prescriber: z.string().nullable(),
+  medicationName: z.string(),
+  administeredExpirationDate: z.string().nullable(),
+  createdDatetime: z.string(),
+});
+
+export type MedicationAdministration = z.infer<typeof medicationAdministrationSchema>;
