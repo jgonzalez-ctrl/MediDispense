@@ -135,6 +135,29 @@ WHERE rn = 1
 ORDER BY med_group, admin_createddatetime DESC
 `;
 
+// SQL query for patient medication administration history (last 12 months) - for dispense warnings
+// Returns most recent administration for each patient for injectable medications
+const SQL_PATIENT_RECENT_ADMINISTRATIONS = `
+SELECT
+  pm.patientid                  AS patient_id,
+  pm.createdby                  AS created_by,
+  pm.prescriber                 AS prescriber,
+  pm.medicationname             AS medication_name,
+  pm.administeredexpirationdate AS administered_expiration_date,
+  pm.createddatetime            AS created_datetime
+FROM patientmedication pm
+WHERE (
+  pm.medicationname ILIKE '%Apretude%' OR
+  pm.medicationname ILIKE '%Cabenuva%' OR
+  pm.medicationname ILIKE '%Yeztugo%'  OR
+  pm.medicationname ILIKE '%Sunlenca%'
+)
+AND pm.ADMINISTEREDYN IS NOT NULL
+AND pm.createddatetime >= DATEADD(month, -12, CURRENT_TIMESTAMP())
+AND pm.patientid = ?
+ORDER BY pm.createddatetime DESC
+`;
+
 // SQL query for pending orders from doctors
 const SQL_PENDING = `
 WITH meds AS (
@@ -1042,6 +1065,54 @@ export class SnowflakeClient {
       });
     } catch (error) {
       console.error('Error fetching patient medication history:', error);
+      throw error;
+    }
+  }
+
+  // Fetch patient recent administrations (last 12 months) for injectable medications
+  // Used to show warnings when dispensing to patients who already received the medication
+  async fetchPatientRecentAdministrations(patientId: string): Promise<Array<{
+    patientId: string;
+    createdBy: string | null;
+    prescriber: string | null;
+    medicationName: string;
+    administeredExpirationDate: string | null;
+    createdDatetime: string;
+  }>> {
+    try {
+      const connection = await this.getConnection();
+      
+      return new Promise((resolve, reject) => {
+        connection.execute({
+          sqlText: SQL_PATIENT_RECENT_ADMINISTRATIONS,
+          binds: [patientId],
+          complete: (err, stmt, rows) => {
+            if (err) {
+              console.error('Error fetching patient recent administrations:', err);
+              reject(err);
+            } else {
+              console.log(`Fetched ${rows?.length || 0} recent administration records for patient ${patientId}`);
+              
+              const mappedRows = (rows || []).map((row: any) => ({
+                patientId: String(row.PATIENT_ID || row.patient_id || ''),
+                createdBy: row.CREATED_BY || row.created_by || null,
+                prescriber: row.PRESCRIBER || row.prescriber || null,
+                medicationName: String(row.MEDICATION_NAME || row.medication_name || ''),
+                administeredExpirationDate: row.ADMINISTERED_EXPIRATION_DATE || row.administered_expiration_date 
+                  ? new Date(row.ADMINISTERED_EXPIRATION_DATE || row.administered_expiration_date).toISOString()
+                  : null,
+                createdDatetime: row.CREATED_DATETIME || row.created_datetime 
+                  ? new Date(row.CREATED_DATETIME || row.created_datetime).toISOString()
+                  : new Date().toISOString(),
+              }));
+              
+              resolve(mappedRows);
+            }
+          }
+        });
+      });
+    } catch (error) {
+      console.error('Error fetching patient recent administrations:', error);
       throw error;
     }
   }
