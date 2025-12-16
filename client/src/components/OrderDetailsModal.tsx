@@ -8,6 +8,7 @@ import { Separator } from "@/components/ui/separator";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { useToast } from "@/hooks/use-toast";
 import { 
   X, 
@@ -21,9 +22,11 @@ import {
   CheckCircle,
   Edit,
   Save,
-  MessageSquare
+  MessageSquare,
+  History,
+  Syringe
 } from "lucide-react";
-import type { Order } from "@shared/schema";
+import type { Order, MedicationAdministration } from "@shared/schema";
 
 interface OrderDetailsModalProps {
   order: Order | null;
@@ -65,6 +68,31 @@ export default function OrderDetailsModal({
     queryKey: ['/api/care-manager/actions', order?.patientId],
     enabled: isOpen && !!order?.patientId,
   });
+
+  // Fetch medication administration history for dispense warnings
+  interface MedicationHistoryResponse {
+    success: boolean;
+    patientId: string;
+    administrations: MedicationAdministration[];
+    count: number;
+  }
+  
+  const { data: medicationHistory, isLoading: isLoadingHistory, isError: isHistoryError, error: historyError } = useQuery<MedicationHistoryResponse>({
+    queryKey: ['/api/patients', order?.patientId, 'medication-history'],
+    enabled: isOpen && !!order?.patientId && order?.status !== 'dispensed',
+    retry: 2, // Retry twice on failure
+  });
+
+  // Check if there are prior administrations that should trigger a warning
+  const priorAdministrations = medicationHistory?.administrations?.filter(admin => {
+    if (!order?.orderDate) return false;
+    const adminDate = new Date(admin.createdDatetime);
+    const orderDate = new Date(order.orderDate);
+    // Show warning if administration was BEFORE the current order date
+    return adminDate < orderDate;
+  }) || [];
+
+  const hasAdministrationWarning = priorAdministrations.length > 0;
 
   // Reset edit state when order changes or modal closes
   useEffect(() => {
@@ -270,6 +298,87 @@ export default function OrderDetailsModal({
               </Badge>
             )}
           </div>
+
+          {/* Medication Administration History Warning */}
+          {!isEditing && order.status !== 'dispensed' && (
+            <>
+              {isLoadingHistory ? (
+                <div className="flex items-center justify-center p-4">
+                  <div className="animate-spin h-5 w-5 border-2 border-primary border-t-transparent rounded-full mr-2" />
+                  <span className="text-sm text-muted-foreground">Checking medication history...</span>
+                </div>
+              ) : isHistoryError ? (
+                <Alert variant="destructive" className="border-orange-500 bg-orange-50 dark:bg-orange-900/20" data-testid="alert-history-error">
+                  <AlertTriangle className="h-5 w-5" />
+                  <AlertTitle className="font-bold">Unable to Verify Medication History</AlertTitle>
+                  <AlertDescription>
+                    <p className="mb-2">
+                      Could not retrieve patient medication history from the database. 
+                      Please verify manually before dispensing or try again later.
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      Error: {historyError instanceof Error ? historyError.message : 'Connection failed'}
+                    </p>
+                  </AlertDescription>
+                </Alert>
+              ) : hasAdministrationWarning ? (
+                <Alert variant="destructive" className="border-red-500 bg-red-50 dark:bg-red-900/20" data-testid="alert-prior-administration">
+                  <AlertTriangle className="h-5 w-5" />
+                  <AlertTitle className="font-bold">Prior Administration Detected</AlertTitle>
+                  <AlertDescription>
+                    <p className="mb-3">
+                      This patient has been previously administered injectable medications. 
+                      Review the history below before proceeding with dispensing.
+                    </p>
+                    <div className="space-y-2 mt-3">
+                      {priorAdministrations.map((admin, idx) => (
+                        <div 
+                          key={idx} 
+                          className="bg-white dark:bg-gray-800 rounded-md p-3 border border-red-200 dark:border-red-800"
+                          data-testid={`admin-history-${idx}`}
+                        >
+                          <div className="flex items-center gap-2 mb-1">
+                            <Syringe className="h-4 w-4 text-red-600" />
+                            <span className="font-semibold">{admin.medicationName}</span>
+                          </div>
+                          <div className="text-sm text-muted-foreground grid grid-cols-2 gap-2">
+                            <div>
+                              <span className="text-xs uppercase">Administered:</span>
+                              <p className="font-medium">{new Date(admin.createdDatetime).toLocaleDateString()}</p>
+                            </div>
+                            <div>
+                              <span className="text-xs uppercase">By:</span>
+                              <p className="font-medium">{admin.createdBy || 'Unknown'}</p>
+                            </div>
+                            {admin.prescriber && (
+                              <div>
+                                <span className="text-xs uppercase">Prescriber:</span>
+                                <p className="font-medium">{admin.prescriber}</p>
+                              </div>
+                            )}
+                            {admin.administeredExpirationDate && (
+                              <div>
+                                <span className="text-xs uppercase">Expiration:</span>
+                                <p className="font-medium">{new Date(admin.administeredExpirationDate).toLocaleDateString()}</p>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </AlertDescription>
+                </Alert>
+              ) : medicationHistory?.count === 0 ? (
+                <Alert className="border-green-500 bg-green-50 dark:bg-green-900/20" data-testid="alert-no-prior-administration">
+                  <CheckCircle className="h-5 w-5 text-green-600" />
+                  <AlertTitle className="font-medium text-green-700 dark:text-green-400">No Prior Administrations</AlertTitle>
+                  <AlertDescription className="text-green-600 dark:text-green-400">
+                    No previous injectable medication administrations found for this patient in the last 12 months.
+                  </AlertDescription>
+                </Alert>
+              ) : null}
+            </>
+          )}
 
           <Separator />
 
