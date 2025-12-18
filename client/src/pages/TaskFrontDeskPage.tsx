@@ -673,9 +673,20 @@ export default function TaskFrontDeskPage() {
             {t("frontDesk.weekOf")} {format(weekStart, "MMM dd")} - {format(weekEnd, "MMM dd, yyyy")}
           </p>
         </div>
-        <Badge variant="outline" className="text-base py-2 px-3">
-          {filteredTasks.length} {t("frontDesk.tasks")}
-        </Badge>
+        <div className="flex items-center gap-3">
+          <Button
+            variant="outline"
+            onClick={handleExportDailyReport}
+            disabled={selectedDate === "all"}
+            data-testid="button-export-daily-report-header"
+          >
+            <Download className="h-4 w-4 mr-2" />
+            {t("frontDesk.exportReport") || "Export Daily Report"}
+          </Button>
+          <Badge variant="outline" className="text-base py-2 px-3">
+            {filteredTasks.length} {t("frontDesk.tasks")}
+          </Badge>
+        </div>
       </div>
 
       <Tabs defaultValue="active" className="w-full">
@@ -726,17 +737,6 @@ export default function TaskFrontDeskPage() {
                     </SelectContent>
                   </Select>
                 </div>
-              </div>
-              <div className="flex justify-end mt-4">
-                <Button
-                  variant="outline"
-                  onClick={handleExportDailyReport}
-                  disabled={selectedDate === "all"}
-                  data-testid="button-export-daily-report"
-                >
-                  <Download className="h-4 w-4 mr-2" />
-                  {t("frontDesk.exportReport") || "Export Daily Report"}
-                </Button>
               </div>
             </CardContent>
           </Card>
