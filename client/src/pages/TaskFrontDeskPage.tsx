@@ -33,7 +33,7 @@ import {
 } from "@/components/ui/table";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { useToast } from "@/hooks/use-toast";
-import { Loader2, Calendar, Filter, CheckCircle, AlertTriangle, DollarSign } from "lucide-react";
+import { Loader2, Calendar, Filter, CheckCircle, AlertTriangle, DollarSign, Download } from "lucide-react";
 import { format, startOfWeek, endOfWeek, parseISO, isAfter, startOfDay } from "date-fns";
 import { useT } from "@/i18n/I18nContext";
 import { queryClient, apiRequest } from "@/lib/queryClient";
@@ -565,6 +565,93 @@ export default function TaskFrontDeskPage() {
     }, {} as Record<string, CompletedTask[]>);
   };
 
+  // Export daily report as CSV
+  const handleExportDailyReport = () => {
+    if (selectedDate === "all") {
+      toast({
+        title: t("frontDesk.selectDateFirst") || "Select a Date",
+        description: t("frontDesk.selectDateFirstDesc") || "Please select a specific date to export the report",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    const tasksToExport = filteredTasks;
+    
+    if (tasksToExport.length === 0) {
+      toast({
+        title: t("frontDesk.noDataToExport") || "No Data",
+        description: t("frontDesk.noDataToExportDesc") || "No tasks found for the selected date",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    // CSV headers
+    const headers = [
+      "Date",
+      "Patient ID",
+      "First Name",
+      "Last Name",
+      "Insurance",
+      "Appointment Type",
+      "Provider",
+      "Copay",
+      "Deductible",
+      "Coinsurance",
+      "Allowance",
+      "Balance",
+      "Signature Expiration",
+      "No Show",
+      "Check-In Time",
+      "Insurance Verified",
+      "Notes"
+    ];
+
+    // CSV rows
+    const rows = tasksToExport.map(task => [
+      formatDateLocal(task.appointmentDate),
+      task.patientId,
+      task.firstName,
+      task.lastName,
+      task.insurance || "",
+      task.appointmentType || "",
+      task.provider || "",
+      task.copay || "0",
+      task.deductible || "0",
+      task.coinsurance || "0",
+      task.allowance || "0",
+      task.balance || "0",
+      formatDateLocal(task.sigExpirationDate),
+      isNoShow(task) ? "Yes" : "No",
+      task.appointmentCheckInDateTime || "",
+      task.insuranceVerified ? "Yes" : "No",
+      task.notes || ""
+    ]);
+
+    // Build CSV content
+    const csvContent = [
+      headers.join(","),
+      ...rows.map(row => row.map(cell => `"${String(cell).replace(/"/g, '""')}"`).join(","))
+    ].join("\n");
+
+    // Create and download file
+    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.setAttribute("href", url);
+    link.setAttribute("download", `frontdesk_report_${selectedDate.replace(/\//g, "-")}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+
+    toast({
+      title: t("frontDesk.reportExported") || "Report Exported",
+      description: `${tasksToExport.length} ${t("frontDesk.tasksExported") || "tasks exported successfully"}`,
+    });
+  };
+
   if (isLoading) {
     return (
       <div className="flex items-center justify-center py-12">
@@ -639,6 +726,17 @@ export default function TaskFrontDeskPage() {
                     </SelectContent>
                   </Select>
                 </div>
+              </div>
+              <div className="flex justify-end mt-4">
+                <Button
+                  variant="outline"
+                  onClick={handleExportDailyReport}
+                  disabled={selectedDate === "all"}
+                  data-testid="button-export-daily-report"
+                >
+                  <Download className="h-4 w-4 mr-2" />
+                  {t("frontDesk.exportReport") || "Export Daily Report"}
+                </Button>
               </div>
             </CardContent>
           </Card>
