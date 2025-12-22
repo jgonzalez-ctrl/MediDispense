@@ -556,19 +556,36 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getOrdersNeedingReschedule(): Promise<Order[]> {
-    // Get orders that have appointmentDate set but status is NOT 'dispensed'
-    // These are patients who had appointments but weren't dispensed
+    // Get orders that have:
+    // 1. appointmentDate set (patient had a scheduled appointment)
+    // 2. appointmentDate is in the PAST (overdue - they missed their appointment)
+    // 3. status is in a reschedulable state (prepared, in_process, ready)
+    //    - NOT 'dispensed' (completed)
+    //    - NOT 'cancelled' (cancelled)
+    //    - NOT 'pending' (not yet processed - still in queue)
+    //    - NOT 'needs_payment' (financial hold)
+    // These are patients who had appointments, were prepared/ready, but weren't dispensed
+    const today = new Date();
+    today.setHours(0, 0, 0, 0); // Start of today
+    
+    // Whitelist of statuses that indicate a patient was ready but missed their appointment
+    const reschedulableStatuses = ['prepared', 'in_process', 'ready'];
+    
     const localOrders = await db.select().from(orders).where(
       and(
         isNotNull(orders.appointmentDate),
-        not(eq(orders.status, 'dispensed'))
+        lt(orders.appointmentDate, today), // Appointment date is before today
+        inArray(orders.status, reschedulableStatuses) // Only orders in reschedulable states
       )
     );
     
     // Filter cached external orders similarly
-    const externalFiltered = this.externalOrdersCache.filter(order => 
-      order.appointmentDate !== null && order.status !== 'dispensed'
-    );
+    const externalFiltered = this.externalOrdersCache.filter(order => {
+      if (!order.appointmentDate) return false;
+      const apptDate = new Date(order.appointmentDate);
+      apptDate.setHours(0, 0, 0, 0);
+      return apptDate < today && reschedulableStatuses.includes(order.status);
+    });
     
     // Create a Set of local order IDs for efficient lookup
     const localOrderIds = new Set(localOrders.map(order => order.id));

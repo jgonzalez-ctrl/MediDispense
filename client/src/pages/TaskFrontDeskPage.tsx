@@ -33,7 +33,7 @@ import {
 } from "@/components/ui/table";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { useToast } from "@/hooks/use-toast";
-import { Loader2, Calendar, Filter, CheckCircle, AlertTriangle, DollarSign, Download } from "lucide-react";
+import { Loader2, Calendar, Filter, CheckCircle, AlertTriangle, DollarSign, Download, RefreshCw } from "lucide-react";
 import { format, startOfWeek, endOfWeek, parseISO, isAfter, startOfDay } from "date-fns";
 import { useT } from "@/i18n/I18nContext";
 import { queryClient, apiRequest } from "@/lib/queryClient";
@@ -95,6 +95,21 @@ interface CompletedTask {
   taskCompletedNotes: string | null;
   taskProvider: string | null;
   completedByFullName: string;
+}
+
+interface RescheduledOrder {
+  id: string;
+  patientId: string;
+  firstName: string | null;
+  lastName: string | null;
+  vaccineName: string | null;
+  ndc: string | null;
+  status: string;
+  appointmentDate: string | Date;
+  orderDate: string | Date;
+  provider: string | null;
+  insurancePrimary: string | null;
+  comments: string | null;
 }
 
 // Separate component for Complete Task Dialog to prevent re-renders of the main list
@@ -283,6 +298,10 @@ export default function TaskFrontDeskPage() {
 
   const { data: completedTasks = [], isLoading: isLoadingCompleted } = useQuery<CompletedTask[]>({
     queryKey: ["/api/front-desk/completed-tasks"],
+  });
+
+  const { data: rescheduledOrders = [], isLoading: isLoadingRescheduled } = useQuery<RescheduledOrder[]>({
+    queryKey: ["/api/front-desk/rescheduled"],
   });
 
   let filteredTasks = tasks;
@@ -690,9 +709,13 @@ export default function TaskFrontDeskPage() {
       </div>
 
       <Tabs defaultValue="active" className="w-full">
-        <TabsList className="grid w-full grid-cols-2">
+        <TabsList className="grid w-full grid-cols-3">
           <TabsTrigger value="active" data-testid="tab-active-tasks">
             Active Tasks ({filteredTasks.length})
+          </TabsTrigger>
+          <TabsTrigger value="rescheduled" data-testid="tab-rescheduled">
+            <RefreshCw className="h-4 w-4 mr-1" />
+            Rescheduled ({rescheduledOrders.length})
           </TabsTrigger>
           <TabsTrigger value="completed" data-testid="tab-completed-tasks">
             {t("completedTasks.title")} ({completedTasks.length})
@@ -941,6 +964,115 @@ export default function TaskFrontDeskPage() {
                   </div>
                 </div>
               )}
+            </Card>
+          )}
+        </TabsContent>
+
+        <TabsContent value="rescheduled" className="space-y-4">
+          {isLoadingRescheduled ? (
+            <div className="flex items-center justify-center py-12">
+              <Loader2 className="h-8 w-8 animate-spin" />
+              <span className="ml-2">{t("frontDesk.loading")}</span>
+            </div>
+          ) : rescheduledOrders.length === 0 ? (
+            <Card>
+              <CardContent className="pt-6 text-center text-muted-foreground">
+                {t("frontDesk.noRescheduledOrders") || "No patients need rescheduling"}
+              </CardContent>
+            </Card>
+          ) : (
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-lg flex items-center gap-2">
+                  <RefreshCw className="h-5 w-5 text-orange-600" />
+                  {t("frontDesk.rescheduledTitle") || "Patients Needing Reschedule"} - {rescheduledOrders.length} {rescheduledOrders.length === 1 ? "patient" : "patients"}
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <ScrollArea className="h-[calc(100vh-400px)]">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>{t("frontDesk.appointmentDate") || "Appointment Date"}</TableHead>
+                        <TableHead>{t("frontDesk.patientId")}</TableHead>
+                        <TableHead>{t("frontDesk.patientName") || "Patient Name"}</TableHead>
+                        <TableHead>{t("frontDesk.medication") || "Medication"}</TableHead>
+                        <TableHead>{t("frontDesk.status") || "Status"}</TableHead>
+                        <TableHead>{t("frontDesk.provider") || "Provider"}</TableHead>
+                        <TableHead>{t("frontDesk.insurance")}</TableHead>
+                        <TableHead>{t("frontDesk.comments") || "Comments"}</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {rescheduledOrders.map((order) => {
+                        const appointmentDate = order.appointmentDate ? new Date(order.appointmentDate) : null;
+                        const today = startOfDay(new Date());
+                        const isPastAppointment = appointmentDate ? startOfDay(appointmentDate) < today : false;
+                        
+                        return (
+                          <TableRow key={order.id} className={isPastAppointment ? "bg-red-50 dark:bg-red-900/20" : ""}>
+                            <TableCell className="font-medium">
+                              <div className={isPastAppointment ? "text-destructive font-bold" : ""}>
+                                {formatDateLocal(order.appointmentDate)}
+                              </div>
+                              {isPastAppointment && (
+                                <Badge variant="destructive" className="mt-1 text-xs">
+                                  <AlertTriangle className="h-3 w-3 mr-1" />
+                                  {t("frontDesk.overdue") || "Overdue"}
+                                </Badge>
+                              )}
+                            </TableCell>
+                            
+                            <TableCell>
+                              <div className="font-medium">{order.patientId}</div>
+                            </TableCell>
+                            
+                            <TableCell>
+                              <div className="text-sm">
+                                {order.firstName} {order.lastName}
+                              </div>
+                            </TableCell>
+                            
+                            <TableCell>
+                              <div className="text-sm">
+                                {order.vaccineName || "-"}
+                                {order.ndc && (
+                                  <div className="text-xs text-muted-foreground">
+                                    NDC: {order.ndc}
+                                  </div>
+                                )}
+                              </div>
+                            </TableCell>
+                            
+                            <TableCell>
+                              <Badge 
+                                variant={order.status === 'prepared' ? 'default' : 'secondary'}
+                                className="text-xs"
+                              >
+                                {order.status}
+                              </Badge>
+                            </TableCell>
+                            
+                            <TableCell>
+                              <div className="text-sm">{order.provider || "-"}</div>
+                            </TableCell>
+                            
+                            <TableCell>
+                              <div className="text-sm">{order.insurancePrimary || "-"}</div>
+                            </TableCell>
+                            
+                            <TableCell className="max-w-xs">
+                              <div className="text-sm text-muted-foreground truncate" title={order.comments || ""}>
+                                {order.comments || "-"}
+                              </div>
+                            </TableCell>
+                          </TableRow>
+                        );
+                      })}
+                    </TableBody>
+                  </Table>
+                </ScrollArea>
+              </CardContent>
             </Card>
           )}
         </TabsContent>
