@@ -89,7 +89,7 @@ export default function Dashboard({ medicationFilter, statusFilter }: DashboardP
   const [activeFilters, setActiveFilters] = useState<SearchFilters>({});
   const [dateFilter, setDateFilter] = useState<string>('all');
   const [insuranceFilter, setInsuranceFilter] = useState<string>('all');
-  const [viewScope, setViewScope] = useState<'week' | 'all'>('week'); // Default to week view
+  const [viewScope, setViewScope] = useState<'week' | 'nextMonth' | 'all'>('week'); // Default to week view
   
   // Appointment dialog state
   const [isAppointmentDialogOpen, setIsAppointmentDialogOpen] = useState(false);
@@ -840,7 +840,17 @@ export default function Dashboard({ medicationFilter, statusFilter }: DashboardP
                     data-testid="button-view-week"
                   >
                     <Calendar className="h-3 w-3 mr-1" />
-                    Esta Semana
+                    This Week
+                  </Button>
+                  <Button
+                    variant={viewScope === 'nextMonth' ? 'default' : 'ghost'}
+                    size="sm"
+                    onClick={() => setViewScope('nextMonth')}
+                    className="h-7 px-3"
+                    data-testid="button-view-next-month"
+                  >
+                    <Calendar className="h-3 w-3 mr-1" />
+                    Next Month
                   </Button>
                   <Button
                     variant={viewScope === 'all' ? 'default' : 'ghost'}
@@ -849,12 +859,12 @@ export default function Dashboard({ medicationFilter, statusFilter }: DashboardP
                     className="h-7 px-3"
                     data-testid="button-view-all"
                   >
-                    Todos
+                    All
                   </Button>
                 </div>
-                {searchQuery.trim() && viewScope === 'week' && (
+                {searchQuery.trim() && viewScope !== 'all' && (
                   <span className="text-xs text-muted-foreground italic">
-                    Buscando en todos los datos...
+                    Searching all data...
                   </span>
                 )}
               </div>
@@ -938,7 +948,7 @@ export default function Dashboard({ medicationFilter, statusFilter }: DashboardP
                   <th className="text-left p-3">Patient ID</th>
                   <th className="text-left p-3">Medication</th>
                   <th className="text-left p-3">Refills</th>
-                  {viewScope === 'week' ? (
+                  {viewScope === 'week' || viewScope === 'nextMonth' ? (
                     <th className="text-left p-3">Appointment</th>
                   ) : (
                     <th className="text-left p-3">Created</th>
@@ -980,7 +990,7 @@ export default function Dashboard({ medicationFilter, statusFilter }: DashboardP
                       <Badge variant="outline">{o.refills || 0}</Badge>
                     </td>
                     <td className="p-3">
-                      {viewScope === 'week' ? (
+                      {viewScope === 'week' || viewScope === 'nextMonth' ? (
                         o.appointmentDate ? new Date(o.appointmentDate).toLocaleDateString() : '—'
                       ) : (
                         new Date(o.orderDate).toLocaleString()

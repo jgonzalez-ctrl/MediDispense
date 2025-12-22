@@ -310,10 +310,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const { scope } = req.query;
       
-      // If scope=week, only return orders with appointments this week
+      // Filter orders based on scope
       let allOrders;
       if (scope === 'week') {
         allOrders = await storage.getOrdersForWeek();
+      } else if (scope === 'nextMonth') {
+        allOrders = await storage.getOrdersForNextMonth();
       } else {
         allOrders = await storage.getOrders();
       }

@@ -55,8 +55,8 @@ export async function jfetch<T>(url: string, init?: RequestInit): Promise<T> {
   return r.json();
 }
 
-// GET /api/orders (opcionalmente ?status=PENDING|IN_PROCESS|DISPENSED, scope=week)
-export const fetchOrders = (status?: ApiOrder['status'], scope?: 'week' | 'all') => {
+// GET /api/orders (optionally ?status=PENDING|IN_PROCESS|DISPENSED, scope=week|nextMonth|all)
+export const fetchOrders = (status?: ApiOrder['status'], scope?: 'week' | 'nextMonth' | 'all') => {
   const params = new URLSearchParams();
   if (status) params.set('status', status);
   if (scope) params.set('scope', scope);

@@ -86,6 +86,7 @@ export interface IStorage {
   // Order methods - Local + External hybrid
   getOrders(): Promise<Order[]>;
   getOrdersForWeek(): Promise<Order[]>;
+  getOrdersForNextMonth(): Promise<Order[]>;
   getLocalOrders(): Promise<Order[]>;
   getExternalOrders(): Promise<Order[]>;
   getOrder(id: string): Promise<Order | undefined>;
@@ -461,6 +462,37 @@ export class DatabaseStorage implements IStorage {
       const dateB = b.appointmentDate 
         ? new Date(b.appointmentDate).getTime() 
         : (b.orderDate ? new Date(b.orderDate).getTime() : 0);
+      return dateA - dateB;
+    });
+  }
+  
+  // Get orders for the next month
+  async getOrdersForNextMonth(): Promise<Order[]> {
+    // Calculate next month boundaries
+    const today = new Date();
+    const nextMonthStart = new Date(today.getFullYear(), today.getMonth() + 1, 1);
+    nextMonthStart.setHours(0, 0, 0, 0);
+    
+    const nextMonthEnd = new Date(today.getFullYear(), today.getMonth() + 2, 1);
+    nextMonthEnd.setHours(0, 0, 0, 0);
+    
+    // Get all orders first
+    const allOrders = await this.getOrders();
+    
+    // Filter orders with appointmentDate within next month
+    const nextMonthOrders = allOrders.filter(order => {
+      if (order.appointmentDate) {
+        const apptDate = new Date(order.appointmentDate);
+        apptDate.setHours(0, 0, 0, 0);
+        return apptDate >= nextMonthStart && apptDate < nextMonthEnd;
+      }
+      return false;
+    });
+    
+    // Sort by appointment date ascending
+    return nextMonthOrders.sort((a, b) => {
+      const dateA = a.appointmentDate ? new Date(a.appointmentDate).getTime() : 0;
+      const dateB = b.appointmentDate ? new Date(b.appointmentDate).getTime() : 0;
       return dateA - dateB;
     });
   }
