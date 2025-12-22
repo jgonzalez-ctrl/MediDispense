@@ -44,23 +44,7 @@ interface SearchFilters {
 }
 
 import type { ApiOrder } from "@/api";
-import { fetchOrders, scanNDC, dispense, syncSnowflake, fetchNdcStatistics, ORDER_STATUS, updateAppointment, updateComments, updateInsurance, getPatientInjectionStatus, uploadPatientPhoto, issueIdCard, jfetch } from "@/api";
-
-// Rescheduled order interface
-interface RescheduledOrder {
-  id: string;
-  patientId: string;
-  firstName: string | null;
-  lastName: string | null;
-  vaccineName: string | null;
-  ndc: string | null;
-  status: string;
-  appointmentDate: string | null;
-  orderDate: string;
-  provider: string | null;
-  insurancePrimary: string | null;
-  comments: string | null;
-}
+import { fetchOrders, scanNDC, dispense, syncSnowflake, fetchNdcStatistics, ORDER_STATUS, updateAppointment, updateComments, updateInsurance, getPatientInjectionStatus, uploadPatientPhoto, issueIdCard } from "@/api";
 
 type Status = ApiOrder['status'];
 
@@ -954,7 +938,11 @@ export default function Dashboard({ medicationFilter, statusFilter }: DashboardP
                   <th className="text-left p-3">Patient ID</th>
                   <th className="text-left p-3">Medication</th>
                   <th className="text-left p-3">Refills</th>
-                  <th className="text-left p-3">Created</th>
+                  {viewScope === 'week' ? (
+                    <th className="text-left p-3">Appointment</th>
+                  ) : (
+                    <th className="text-left p-3">Created</th>
+                  )}
                   <th className="text-left p-3">Prescriber</th>
                   <th className="text-left p-3">Insurance</th>
                   <th className="text-left p-3">NDC</th>
@@ -991,7 +979,13 @@ export default function Dashboard({ medicationFilter, statusFilter }: DashboardP
                     <td className="p-3">
                       <Badge variant="outline">{o.refills || 0}</Badge>
                     </td>
-                    <td className="p-3">{new Date(o.orderDate).toLocaleString()}</td>
+                    <td className="p-3">
+                      {viewScope === 'week' ? (
+                        o.appointmentDate ? new Date(o.appointmentDate).toLocaleDateString() : '—'
+                      ) : (
+                        new Date(o.orderDate).toLocaleString()
+                      )}
+                    </td>
                     <td className="p-3">{o.prescriber || ''}</td>
                     <td className="p-3">
                       {(() => {
