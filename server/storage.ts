@@ -435,17 +435,32 @@ export class DatabaseStorage implements IStorage {
     const allOrders = await this.getOrders();
     
     // Filter orders with appointmentDate within this week
+    // If no appointmentDate, use orderDate as fallback (for unscheduled orders)
     const weekOrders = allOrders.filter(order => {
-      if (!order.appointmentDate) return false;
-      const apptDate = new Date(order.appointmentDate);
-      apptDate.setHours(0, 0, 0, 0);
-      return apptDate >= weekStart && apptDate < weekEnd;
+      // Primary filter: appointmentDate within this week
+      if (order.appointmentDate) {
+        const apptDate = new Date(order.appointmentDate);
+        apptDate.setHours(0, 0, 0, 0);
+        return apptDate >= weekStart && apptDate < weekEnd;
+      }
+      // Fallback: orderDate within this week (for orders without appointment)
+      if (order.orderDate) {
+        const orderDateObj = new Date(order.orderDate);
+        orderDateObj.setHours(0, 0, 0, 0);
+        return orderDateObj >= weekStart && orderDateObj < weekEnd;
+      }
+      return false;
     });
     
     // Sort by appointment date ascending (today first, then future)
+    // Orders with appointmentDate first, then by orderDate
     return weekOrders.sort((a, b) => {
-      const dateA = a.appointmentDate ? new Date(a.appointmentDate).getTime() : 0;
-      const dateB = b.appointmentDate ? new Date(b.appointmentDate).getTime() : 0;
+      const dateA = a.appointmentDate 
+        ? new Date(a.appointmentDate).getTime() 
+        : (a.orderDate ? new Date(a.orderDate).getTime() : 0);
+      const dateB = b.appointmentDate 
+        ? new Date(b.appointmentDate).getTime() 
+        : (b.orderDate ? new Date(b.orderDate).getTime() : 0);
       return dateA - dateB;
     });
   }
