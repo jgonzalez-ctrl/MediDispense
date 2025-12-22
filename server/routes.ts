@@ -3956,6 +3956,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
   
+  // Front Desk Rescheduled endpoint - orders with appointment but not dispensed
+  app.get("/api/front-desk/rescheduled", requireAuth, async (req, res) => {
+    try {
+      const ordersNeedingReschedule = await storage.getOrdersNeedingReschedule();
+      res.json(ordersNeedingReschedule);
+    } catch (error) {
+      console.error("Error fetching rescheduled orders:", error);
+      res.status(500).json({ 
+        error: error instanceof Error ? error.message : "Failed to fetch rescheduled orders"
+      });
+    }
+  });
+
   // Front Desk Tasks manual sync endpoint
   app.post("/api/front-desk/sync", requireAuth, async (req, res) => {
     try {

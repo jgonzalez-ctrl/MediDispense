@@ -69,7 +69,7 @@ import {
   type UserModule
 } from "@shared/schema";
 import { db } from "./db";
-import { eq, like, ilike, and, desc, asc, or, sql, gte, lte, lt, count, sum, max, countDistinct, isNull, isNotNull, ne, inArray } from "drizzle-orm";
+import { eq, like, ilike, and, desc, asc, or, sql, gte, lte, lt, count, sum, max, countDistinct, isNull, isNotNull, ne, inArray, not } from "drizzle-orm";
 import bcrypt from "bcryptjs";
 import { snowflakeClient } from "./snowflake-client";
 
@@ -103,6 +103,7 @@ export interface IStorage {
   deleteScanLogsByOrderId(orderId: string): Promise<void>;
   deleteNotificationsByOrderId(orderId: string): Promise<void>;
   bulkUpdatePendingToInProcess(userId?: string): Promise<number>;
+  getOrdersNeedingReschedule(): Promise<Order[]>;
   
   // External sync methods
   syncExternalOrders(): Promise<{ newOrdersCreated: number; totalExternal: number; medicationsCreated: number; inventoryItemsCreated: number }>;
@@ -552,6 +553,36 @@ export class DatabaseStorage implements IStorage {
     return allOrders.sort((a, b) => 
       new Date(b.orderDate).getTime() - new Date(a.orderDate).getTime()
     );
+  }
+
+  async getOrdersNeedingReschedule(): Promise<Order[]> {
+    // Get orders that have appointmentDate set but status is NOT 'dispensed'
+    // These are patients who had appointments but weren't dispensed
+    const localOrders = await db.select().from(orders).where(
+      and(
+        isNotNull(orders.appointmentDate),
+        not(eq(orders.status, 'dispensed'))
+      )
+    );
+    
+    // Filter cached external orders similarly
+    const externalFiltered = this.externalOrdersCache.filter(order => 
+      order.appointmentDate !== null && order.status !== 'dispensed'
+    );
+    
+    // Create a Set of local order IDs for efficient lookup
+    const localOrderIds = new Set(localOrders.map(order => order.id));
+    
+    // Filter out external orders that exist locally (avoid duplicates)
+    const filteredExternalOrders = externalFiltered.filter(order => !localOrderIds.has(order.id));
+    
+    // Combine and sort by appointment date (oldest first for follow-up priority)
+    const allOrders = [...localOrders, ...filteredExternalOrders];
+    return allOrders.sort((a, b) => {
+      const dateA = a.appointmentDate ? new Date(a.appointmentDate).getTime() : 0;
+      const dateB = b.appointmentDate ? new Date(b.appointmentDate).getTime() : 0;
+      return dateA - dateB; // Oldest appointments first (need attention first)
+    });
   }
 
   async searchOrders(query: string): Promise<Order[]> {
