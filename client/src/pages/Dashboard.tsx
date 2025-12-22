@@ -44,7 +44,23 @@ interface SearchFilters {
 }
 
 import type { ApiOrder } from "@/api";
-import { fetchOrders, scanNDC, dispense, syncSnowflake, fetchNdcStatistics, ORDER_STATUS, updateAppointment, updateComments, updateInsurance, getPatientInjectionStatus, uploadPatientPhoto, issueIdCard } from "@/api";
+import { fetchOrders, scanNDC, dispense, syncSnowflake, fetchNdcStatistics, ORDER_STATUS, updateAppointment, updateComments, updateInsurance, getPatientInjectionStatus, uploadPatientPhoto, issueIdCard, jfetch } from "@/api";
+
+// Rescheduled order interface
+interface RescheduledOrder {
+  id: string;
+  patientId: string;
+  firstName: string | null;
+  lastName: string | null;
+  vaccineName: string | null;
+  ndc: string | null;
+  status: string;
+  appointmentDate: string | null;
+  orderDate: string;
+  provider: string | null;
+  insurancePrimary: string | null;
+  comments: string | null;
+}
 
 type Status = ApiOrder['status'];
 
