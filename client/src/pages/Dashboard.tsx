@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
+import { startOfDay } from "date-fns";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -47,6 +48,22 @@ import type { ApiOrder } from "@/api";
 import { fetchOrders, scanNDC, dispense, syncSnowflake, fetchNdcStatistics, ORDER_STATUS, updateAppointment, updateComments, updateInsurance, getPatientInjectionStatus, uploadPatientPhoto, issueIdCard } from "@/api";
 
 type Status = ApiOrder['status'];
+
+// Rescheduled order interface for Dashboard
+interface RescheduledOrder {
+  id: string;
+  patientId: string;
+  firstName: string | null;
+  lastName: string | null;
+  vaccineName: string | null;
+  ndc: string | null;
+  status: string;
+  appointmentDate: string | Date;
+  orderDate: string | Date;
+  provider: string | null;
+  insurancePrimary: string | null;
+  comments: string | null;
+}
 
 // Extract only the brand name from full medication name
 // Example: "Apretude 600 mg/3 mL (200 mg/mL) IM suspension, extended release" -> "Apretude"
@@ -172,6 +189,11 @@ export default function Dashboard({ medicationFilter, statusFilter }: DashboardP
     queryKey: ['patient-injection-status'],
     queryFn: getPatientInjectionStatus,
     refetchInterval: 60000, // Refresh every minute
+  });
+
+  // Rescheduled orders query
+  const { data: rescheduledOrders = [], isLoading: isLoadingRescheduled } = useQuery<RescheduledOrder[]>({
+    queryKey: ['/api/front-desk/rescheduled'],
   });
 
   // ---------- MUTATIONS ----------
@@ -877,6 +899,73 @@ export default function Dashboard({ medicationFilter, statusFilter }: DashboardP
           </CardContent>
         </Card>
       )}
+
+      {/* Rescheduled Orders Section */}
+      <Card className="border-orange-200 dark:border-orange-800">
+        <CardHeader className="pb-3">
+          <CardTitle className="text-lg flex items-center gap-2">
+            <RefreshCw className="h-5 w-5 text-orange-600" />
+            Patients Needing Reschedule {!isLoadingRescheduled && `(${rescheduledOrders.length})`}
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          {isLoadingRescheduled ? (
+            <div className="flex items-center justify-center py-8">
+              <RefreshCw className="h-6 w-6 animate-spin text-muted-foreground" />
+              <span className="ml-2 text-muted-foreground">Loading...</span>
+            </div>
+          ) : rescheduledOrders.length === 0 ? (
+            <div className="text-center py-6 text-muted-foreground">
+              <CheckCircle className="h-8 w-8 mx-auto mb-2 text-green-500" />
+              No patients need rescheduling
+            </div>
+          ) : (
+            <div className="overflow-x-auto max-h-64">
+              <table className="w-full text-sm">
+                <thead className="sticky top-0 bg-background border-b">
+                  <tr>
+                    <th className="text-left p-2">Appointment</th>
+                    <th className="text-left p-2">Patient ID</th>
+                    <th className="text-left p-2">Name</th>
+                    <th className="text-left p-2">Medication</th>
+                    <th className="text-left p-2">Status</th>
+                    <th className="text-left p-2">Provider</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rescheduledOrders.map((order) => {
+                    const apptDate = order.appointmentDate ? new Date(order.appointmentDate) : null;
+                    const today = startOfDay(new Date());
+                    const isPast = apptDate ? startOfDay(apptDate) < today : false;
+                    return (
+                      <tr key={order.id} className={isPast ? "bg-red-50 dark:bg-red-900/20" : ""}>
+                        <td className="p-2">
+                          <span className={isPast ? "text-destructive font-semibold" : ""}>
+                            {apptDate ? apptDate.toLocaleDateString() : "—"}
+                          </span>
+                          {isPast && (
+                            <Badge variant="destructive" className="ml-2 text-xs">
+                              <AlertTriangle className="h-3 w-3 mr-1" />
+                              Overdue
+                            </Badge>
+                          )}
+                        </td>
+                        <td className="p-2 font-mono">{order.patientId}</td>
+                        <td className="p-2">{order.firstName} {order.lastName}</td>
+                        <td className="p-2">{order.vaccineName ? getShortMedicationName(order.vaccineName) : "—"}</td>
+                        <td className="p-2">
+                          <Badge variant="secondary" className="text-xs">{order.status}</Badge>
+                        </td>
+                        <td className="p-2">{order.provider || "—"}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </CardContent>
+      </Card>
 
       {/* Orders List - Desktop Table / Mobile Cards */}
       {isMobile ? (
