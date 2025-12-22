@@ -308,7 +308,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Get all orders (hybrid: local + external Snowflake, filtered by role)
   app.get("/api/orders", requireAuth, async (req, res) => {
     try {
-      const allOrders = await storage.getOrders();
+      const { scope } = req.query;
+      
+      // If scope=week, only return orders with appointments this week
+      let allOrders;
+      if (scope === 'week') {
+        allOrders = await storage.getOrdersForWeek();
+      } else {
+        allOrders = await storage.getOrders();
+      }
+      
       const user = (req as any).user;
       const filteredOrders = filterOrdersByRole(allOrders, user);
       res.json(filteredOrders);

@@ -89,6 +89,7 @@ export default function Dashboard({ medicationFilter, statusFilter }: DashboardP
   const [activeFilters, setActiveFilters] = useState<SearchFilters>({});
   const [dateFilter, setDateFilter] = useState<string>('all');
   const [insuranceFilter, setInsuranceFilter] = useState<string>('all');
+  const [viewScope, setViewScope] = useState<'week' | 'all'>('week'); // Default to week view
   
   // Appointment dialog state
   const [isAppointmentDialogOpen, setIsAppointmentDialogOpen] = useState(false);
@@ -151,10 +152,13 @@ export default function Dashboard({ medicationFilter, statusFilter }: DashboardP
   };
 
   // ---------- DATA ----------
+  // Determine effective scope: use 'all' when searching, otherwise use viewScope
+  const effectiveScope = searchQuery.trim() ? 'all' : viewScope;
+  
   const { data: orders = [], isLoading, error } = useQuery<ApiOrder[]>({
-    queryKey: ['orders', activeFilters.status as Status | undefined],
-    // si pones un filtro de estado, la query pide /orders?status=...
-    queryFn: () => fetchOrders(activeFilters.status as Status | undefined),
+    queryKey: ['orders', activeFilters.status as Status | undefined, effectiveScope],
+    // When searching, fetch all orders; otherwise fetch week-scoped
+    queryFn: () => fetchOrders(activeFilters.status as Status | undefined, effectiveScope),
     refetchInterval: 60000, // Reduced frequency to prevent excessive re-renders
   });
 
@@ -822,10 +826,38 @@ export default function Dashboard({ medicationFilter, statusFilter }: DashboardP
                 </Select>
               </div>
             </div>
-            <div className="flex items-center justify-between">
-              <p className="text-sm text-muted-foreground">
-                Showing {filteredOrders.length} of {orders.length} orders
-              </p>
+            <div className="flex items-center justify-between flex-wrap gap-2">
+              <div className="flex items-center gap-4">
+                <p className="text-sm text-muted-foreground">
+                  Showing {filteredOrders.length} of {orders.length} orders
+                </p>
+                <div className="flex items-center gap-2 border rounded-md p-1 bg-muted/50">
+                  <Button
+                    variant={viewScope === 'week' ? 'default' : 'ghost'}
+                    size="sm"
+                    onClick={() => setViewScope('week')}
+                    className="h-7 px-3"
+                    data-testid="button-view-week"
+                  >
+                    <Calendar className="h-3 w-3 mr-1" />
+                    Esta Semana
+                  </Button>
+                  <Button
+                    variant={viewScope === 'all' ? 'default' : 'ghost'}
+                    size="sm"
+                    onClick={() => setViewScope('all')}
+                    className="h-7 px-3"
+                    data-testid="button-view-all"
+                  >
+                    Todos
+                  </Button>
+                </div>
+                {searchQuery.trim() && viewScope === 'week' && (
+                  <span className="text-xs text-muted-foreground italic">
+                    Buscando en todos los datos...
+                  </span>
+                )}
+              </div>
               <div className="flex gap-2">
                 <Badge variant="secondary">PENDING: {filteredOrders.filter(o => o.status === ORDER_STATUS.PENDING).length}</Badge>
                 <Badge variant="secondary">IN_PROCESS: {filteredOrders.filter(o => o.status === ORDER_STATUS.IN_PROCESS).length}</Badge>

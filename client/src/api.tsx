@@ -55,9 +55,14 @@ export async function jfetch<T>(url: string, init?: RequestInit): Promise<T> {
   return r.json();
 }
 
-// GET /api/orders (opcionalmente ?status=PENDING|IN_PROCESS|DISPENSED)
-export const fetchOrders = (status?: ApiOrder['status']) =>
-  jfetch<ApiOrder[]>(status ? `/api/orders?status=${status}` : '/api/orders');
+// GET /api/orders (opcionalmente ?status=PENDING|IN_PROCESS|DISPENSED, scope=week)
+export const fetchOrders = (status?: ApiOrder['status'], scope?: 'week' | 'all') => {
+  const params = new URLSearchParams();
+  if (status) params.set('status', status);
+  if (scope) params.set('scope', scope);
+  const queryString = params.toString();
+  return jfetch<ApiOrder[]>(queryString ? `/api/orders?${queryString}` : '/api/orders');
+};
 
 // POST /api/sync/external - sync external orders from Snowflake
 export async function syncSnowflake(): Promise<{ synced: number; medicationsCreated: number; inventoryItemsCreated: number }> {

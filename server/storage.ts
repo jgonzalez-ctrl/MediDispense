@@ -85,6 +85,7 @@ export interface IStorage {
   
   // Order methods - Local + External hybrid
   getOrders(): Promise<Order[]>;
+  getOrdersForWeek(): Promise<Order[]>;
   getLocalOrders(): Promise<Order[]>;
   getExternalOrders(): Promise<Order[]>;
   getOrder(id: string): Promise<Order | undefined>;
@@ -413,6 +414,40 @@ export class DatabaseStorage implements IStorage {
     
     // Enrich with Care Manager comments
     return await this.enrichOrdersWithCareManagerComments(sorted);
+  }
+  
+  // Get orders for the current week (Monday to Sunday)
+  async getOrdersForWeek(): Promise<Order[]> {
+    // Calculate week boundaries (Monday to Sunday)
+    const today = new Date();
+    const dayOfWeek = today.getDay(); // 0 = Sunday, 1 = Monday, ...
+    const daysToMonday = dayOfWeek === 0 ? 6 : dayOfWeek - 1; // Sunday = 6 days back to Monday
+    
+    const weekStart = new Date(today);
+    weekStart.setDate(today.getDate() - daysToMonday);
+    weekStart.setHours(0, 0, 0, 0);
+    
+    const weekEnd = new Date(weekStart);
+    weekEnd.setDate(weekStart.getDate() + 7);
+    weekEnd.setHours(0, 0, 0, 0);
+    
+    // Get all orders first
+    const allOrders = await this.getOrders();
+    
+    // Filter orders with appointmentDate within this week
+    const weekOrders = allOrders.filter(order => {
+      if (!order.appointmentDate) return false;
+      const apptDate = new Date(order.appointmentDate);
+      apptDate.setHours(0, 0, 0, 0);
+      return apptDate >= weekStart && apptDate < weekEnd;
+    });
+    
+    // Sort by appointment date ascending (today first, then future)
+    return weekOrders.sort((a, b) => {
+      const dateA = a.appointmentDate ? new Date(a.appointmentDate).getTime() : 0;
+      const dateB = b.appointmentDate ? new Date(b.appointmentDate).getTime() : 0;
+      return dateA - dateB;
+    });
   }
   
   // Enrich orders with latest Care Manager comments
