@@ -4088,6 +4088,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         appointmentType: string | null;
         provider: string | null;
         checkInDateTime: string | null;
+        appointmentStatus: string | null;
       }> = [];
       
       try {
@@ -4221,6 +4222,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         appointmentType: string | null;
         provider: string | null;
         checkInDateTime: string | null;
+        appointmentStatus: string | null;
       }> = [];
       
       try {

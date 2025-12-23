@@ -14,6 +14,7 @@ type Appointment = {
   appointmentType: string | null;
   provider: string | null;
   checkInDateTime: string | null;
+  appointmentStatus: string | null;
 };
 
 export default function ReschedulePage() {
@@ -141,7 +142,8 @@ export default function ReschedulePage() {
                     <th className="text-left p-3 font-medium">Patient ID</th>
                     <th className="text-left p-3 font-medium">Appointment Type</th>
                     <th className="text-left p-3 font-medium">Provider</th>
-                    <th className="text-left p-3 font-medium">Status</th>
+                    <th className="text-left p-3 font-medium">Appt Status</th>
+                    <th className="text-left p-3 font-medium">Action Needed</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -173,6 +175,14 @@ export default function ReschedulePage() {
                         <td className="p-3 font-mono">{appt.patientId}</td>
                         <td className="p-3">{appt.appointmentType || '—'}</td>
                         <td className="p-3">{appt.provider || '—'}</td>
+                        <td className="p-3">
+                          <Badge 
+                            variant="outline"
+                            className="text-xs"
+                          >
+                            {appt.appointmentStatus || '—'}
+                          </Badge>
+                        </td>
                         <td className="p-3">
                           <Badge 
                             variant={isPast ? 'destructive' : 'secondary'}

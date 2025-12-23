@@ -254,4 +254,5 @@ export const getRescheduleAppointments = () =>
     appointmentType: string | null;
     provider: string | null;
     checkInDateTime: string | null;
+    appointmentStatus: string | null;
   }>>('/api/reschedule/appointments');

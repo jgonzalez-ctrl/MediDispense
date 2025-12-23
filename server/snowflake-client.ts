@@ -2469,6 +2469,7 @@ ORDER BY "DATE" DESC, "PATIENT_ID"
     appointmentType: string | null;
     provider: string | null;
     checkInDateTime: string | null;
+    appointmentStatus: string | null;
   }>> {
     const query = `
     WITH appt AS (
@@ -2484,6 +2485,7 @@ ORDER BY "DATE" DESC, "PATIENT_ID"
           a.APPOINTMENTSTARTTIME,
           a.STARTCHECKINDATETIME,
           a.APPOINTMENTCHECKINDATETIME,
+          a.APPOINTMENTSTATUS,
           ROW_NUMBER() OVER (
             PARTITION BY a.PATIENTID, DATE(a.APPOINTMENTDATE)
             ORDER BY a.APPOINTMENTSTARTTIME
@@ -2505,7 +2507,8 @@ ORDER BY "DATE" DESC, "PATIENT_ID"
       ap.APPOINTMENTDATE                                 AS "APPOINTMENT_DATE",
       atp.APPOINTMENTTYPENAME                            AS "APPOINTMENT_TYPE",
       COALESCE(pr.schedulingname, ap.SCHEDULINGPROVIDER) AS "PROVIDER",
-      ap.APPOINTMENTCHECKINDATETIME                      AS "CHECK_IN_DATETIME"
+      ap.APPOINTMENTCHECKINDATETIME                      AS "CHECK_IN_DATETIME",
+      ap.APPOINTMENTSTATUS                               AS "APPOINTMENT_STATUS"
     FROM appt ap
     LEFT JOIN APPOINTMENTTYPE atp
       ON atp.APPOINTMENTTYPEID = ap.APPOINTMENTTYPEID
@@ -2527,6 +2530,7 @@ ORDER BY "DATE" DESC, "PATIENT_ID"
         appointmentType: row.APPOINTMENT_TYPE ? String(row.APPOINTMENT_TYPE) : null,
         provider: row.PROVIDER ? String(row.PROVIDER) : null,
         checkInDateTime: row.CHECK_IN_DATETIME ? this.normalizeDateString(row.CHECK_IN_DATETIME) : null,
+        appointmentStatus: row.APPOINTMENT_STATUS ? String(row.APPOINTMENT_STATUS) : null,
       }));
     } catch (error) {
       console.error('[APPOINTMENTS] Error fetching scheduled appointments:', error);
