@@ -246,13 +246,14 @@ export const syncAppointments = () =>
     headers: { 'Content-Type': 'application/json' },
   });
 
-// Get appointments without orders (for Reschedule module)
-export const getRescheduleAppointments = () =>
-  jfetch<Array<{
-    patientId: string;
-    appointmentDate: string;
-    appointmentType: string | null;
-    provider: string | null;
-    checkInDateTime: string | null;
-    appointmentStatus: string | null;
-  }>>('/api/reschedule/appointments');
+// Get prepared orders for Reschedule module
+export const getRescheduleOrders = () =>
+  jfetch<Array<any>>('/api/reschedule/orders');
+
+// Update appointment date for an order (reschedule)
+export const updateOrderAppointmentDate = (orderId: string, appointmentDate: string) =>
+  jfetch<any>(`/api/reschedule/orders/${orderId}/appointment`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ appointmentDate }),
+  });
