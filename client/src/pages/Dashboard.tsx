@@ -61,6 +61,7 @@ interface RescheduledOrder {
   appointmentDate: string | Date;
   orderDate: string | Date;
   provider: string | null;
+  appointmentType: string | null;
   insurancePrimary: string | null;
   comments: string | null;
 }
@@ -973,8 +974,9 @@ export default function Dashboard({ medicationFilter, statusFilter }: DashboardP
                     <th className="text-left p-2">Patient ID</th>
                     <th className="text-left p-2">Name</th>
                     <th className="text-left p-2">Medication</th>
-                    <th className="text-left p-2">Status</th>
+                    <th className="text-left p-2">Appt Type</th>
                     <th className="text-left p-2">Provider</th>
+                    <th className="text-left p-2">Status</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -998,10 +1000,11 @@ export default function Dashboard({ medicationFilter, statusFilter }: DashboardP
                         <td className="p-2 font-mono">{order.patientId}</td>
                         <td className="p-2">{order.firstName} {order.lastName}</td>
                         <td className="p-2">{order.vaccineName ? getShortMedicationName(order.vaccineName) : "—"}</td>
+                        <td className="p-2">{order.appointmentType || "—"}</td>
+                        <td className="p-2">{order.provider || "—"}</td>
                         <td className="p-2">
                           <Badge variant="secondary" className="text-xs">{order.status}</Badge>
                         </td>
-                        <td className="p-2">{order.provider || "—"}</td>
                       </tr>
                     );
                   })}

@@ -2461,6 +2461,78 @@ ORDER BY "DATE" DESC, "PATIENT_ID"
       throw error;
     }
   }
+  // Fetch scheduled appointments from Snowflake for patients with orders
+  // This returns appointments for the current week and next months
+  async getScheduledAppointments(): Promise<Array<{
+    patientId: string;
+    appointmentDate: string;
+    appointmentType: string | null;
+    provider: string | null;
+    checkInDateTime: string | null;
+  }>> {
+    const query = `
+    WITH appt AS (
+      SELECT *
+      FROM (
+        SELECT
+          a.APPOINTMENTID,
+          a.PATIENTID,
+          a.APPOINTMENTTYPEID,
+          a.SCHEDULINGPROVIDER,
+          a.SCHEDULINGPROVIDERID,
+          a.APPOINTMENTDATE,
+          a.APPOINTMENTSTARTTIME,
+          a.STARTCHECKINDATETIME,
+          a.APPOINTMENTCHECKINDATETIME,
+          ROW_NUMBER() OVER (
+            PARTITION BY a.PATIENTID, DATE(a.APPOINTMENTDATE)
+            ORDER BY a.APPOINTMENTSTARTTIME
+          ) AS rn
+        FROM APPOINTMENT a
+        WHERE a.SCHEDULINGPROVIDER IN (
+          'efoster24','wnunez1','~LAB','Luz_Acosta','ORTIZ_R',
+          '~NURSE_VISITS','Jean_Torres_Davila','SEAN_MARCHE','mrestrepo10'
+        )
+        -- All appointments from today forward (no limit)
+        AND DATE(a.APPOINTMENTDATE) >= CURRENT_DATE
+        AND a.PATIENTID IS NOT NULL
+        AND a.APPOINTMENTCANCELLEDDATETIME IS NULL
+      )
+      WHERE rn = 1
+    )
+    SELECT
+      ap.PATIENTID                                       AS "PATIENT_ID",
+      ap.APPOINTMENTDATE                                 AS "APPOINTMENT_DATE",
+      atp.APPOINTMENTTYPENAME                            AS "APPOINTMENT_TYPE",
+      COALESCE(pr.schedulingname, ap.SCHEDULINGPROVIDER) AS "PROVIDER",
+      ap.APPOINTMENTCHECKINDATETIME                      AS "CHECK_IN_DATETIME"
+    FROM appt ap
+    LEFT JOIN APPOINTMENTTYPE atp
+      ON atp.APPOINTMENTTYPEID = ap.APPOINTMENTTYPEID
+    LEFT JOIN provider pr
+      ON pr.providerid = ap.SCHEDULINGPROVIDERID
+    ORDER BY
+      ap.APPOINTMENTDATE ASC,
+      ap.PATIENTID
+    `;
+
+    try {
+      console.log('[APPOINTMENTS] Fetching scheduled appointments from Snowflake');
+      const rows = await this.executeQuery(query);
+      console.log(`[APPOINTMENTS] Found ${rows.length} scheduled appointments`);
+
+      return rows.map((row: any) => ({
+        patientId: String(row.PATIENT_ID || ''),
+        appointmentDate: this.normalizeDateString(row.APPOINTMENT_DATE),
+        appointmentType: row.APPOINTMENT_TYPE ? String(row.APPOINTMENT_TYPE) : null,
+        provider: row.PROVIDER ? String(row.PROVIDER) : null,
+        checkInDateTime: row.CHECK_IN_DATETIME ? this.normalizeDateString(row.CHECK_IN_DATETIME) : null,
+      }));
+    } catch (error) {
+      console.error('[APPOINTMENTS] Error fetching scheduled appointments:', error);
+      throw error;
+    }
+  }
 }
 
 export const snowflakeClient = new SnowflakeClient();

@@ -3968,10 +3968,82 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
   
   // Front Desk Rescheduled endpoint - orders with appointment but not dispensed
+  // Now fetches appointments from Snowflake and matches with local orders
   app.get("/api/front-desk/rescheduled", requireAuth, async (req, res) => {
     try {
-      const ordersNeedingReschedule = await storage.getOrdersNeedingReschedule();
-      res.json(ordersNeedingReschedule);
+      // Get all undispensed orders from local database
+      const allOrders = await storage.getOrders();
+      const undispensedStatuses = ['pending', 'in_process', 'prepared', 'ready', 'needs_payment'];
+      const undispensedOrders = allOrders.filter(order => undispensedStatuses.includes(order.status));
+      
+      // Create a map of patient IDs to their orders (for quick lookup)
+      const ordersByPatient = new Map<string, typeof undispensedOrders>();
+      for (const order of undispensedOrders) {
+        const patientId = order.patientId;
+        if (!ordersByPatient.has(patientId)) {
+          ordersByPatient.set(patientId, []);
+        }
+        ordersByPatient.get(patientId)!.push(order);
+      }
+      
+      // Get appointments from Snowflake
+      let snowflakeAppointments: Array<{
+        patientId: string;
+        appointmentDate: string;
+        appointmentType: string | null;
+        provider: string | null;
+        checkInDateTime: string | null;
+      }> = [];
+      
+      try {
+        snowflakeAppointments = await snowflakeClient.getScheduledAppointments();
+        console.log(`[RESCHEDULED] Got ${snowflakeAppointments.length} appointments from Snowflake`);
+      } catch (sfError) {
+        console.error('[RESCHEDULED] Error fetching from Snowflake:', sfError);
+        // Continue with local data only if Snowflake fails
+      }
+      
+      // Match appointments with orders
+      const matchedOrders: any[] = [];
+      const seenPatientDates = new Set<string>(); // To avoid duplicates
+      
+      for (const appt of snowflakeAppointments) {
+        const patientOrders = ordersByPatient.get(appt.patientId);
+        if (patientOrders && patientOrders.length > 0) {
+          // Use the first order for this patient (most recent)
+          const order = patientOrders[0];
+          const key = `${appt.patientId}-${appt.appointmentDate}`;
+          
+          if (!seenPatientDates.has(key)) {
+            seenPatientDates.add(key);
+            matchedOrders.push({
+              id: order.id,
+              patientId: order.patientId,
+              firstName: order.firstName,
+              lastName: order.lastName,
+              vaccineName: order.vaccineName,
+              ndc: order.ndc,
+              status: order.status,
+              appointmentDate: appt.appointmentDate,
+              orderDate: order.orderDate,
+              provider: appt.provider,
+              appointmentType: appt.appointmentType,
+              insurancePrimary: order.insurancePrimary,
+              comments: order.comments,
+            });
+          }
+        }
+      }
+      
+      // Sort by appointment date (earliest first)
+      matchedOrders.sort((a, b) => {
+        const dateA = a.appointmentDate ? new Date(a.appointmentDate).getTime() : 0;
+        const dateB = b.appointmentDate ? new Date(b.appointmentDate).getTime() : 0;
+        return dateA - dateB;
+      });
+      
+      console.log(`[RESCHEDULED] Returning ${matchedOrders.length} matched orders with appointments`);
+      res.json(matchedOrders);
     } catch (error) {
       console.error("Error fetching rescheduled orders:", error);
       res.status(500).json({ 
