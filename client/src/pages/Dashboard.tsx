@@ -900,12 +900,12 @@ export default function Dashboard({ medicationFilter, statusFilter }: DashboardP
         </Card>
       )}
 
-      {/* Rescheduled Orders Section */}
+      {/* Patients with Appointments Not Dispensed Section */}
       <Card className="border-orange-200 dark:border-orange-800">
         <CardHeader className="pb-3">
           <CardTitle className="text-lg flex items-center gap-2">
-            <RefreshCw className="h-5 w-5 text-orange-600" />
-            Patients Needing Reschedule {!isLoadingRescheduled && `(${rescheduledOrders.length})`}
+            <Clock className="h-5 w-5 text-orange-600" />
+            Pending Dispense - Scheduled Appointments {!isLoadingRescheduled && `(${rescheduledOrders.length})`}
           </CardTitle>
         </CardHeader>
         <CardContent>
@@ -917,7 +917,7 @@ export default function Dashboard({ medicationFilter, statusFilter }: DashboardP
           ) : rescheduledOrders.length === 0 ? (
             <div className="text-center py-6 text-muted-foreground">
               <CheckCircle className="h-8 w-8 mx-auto mb-2 text-green-500" />
-              No patients need rescheduling
+              All scheduled patients have been dispensed
             </div>
           ) : (
             <div className="overflow-x-auto max-h-64">

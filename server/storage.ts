@@ -639,34 +639,24 @@ export class DatabaseStorage implements IStorage {
 
   async getOrdersNeedingReschedule(): Promise<Order[]> {
     // Get orders that have:
-    // 1. appointmentDate set (patient had a scheduled appointment)
-    // 2. appointmentDate is in the PAST (overdue - they missed their appointment)
-    // 3. status is in a reschedulable state (prepared, in_process, ready)
-    //    - NOT 'dispensed' (completed)
-    //    - NOT 'cancelled' (cancelled)
-    //    - NOT 'pending' (not yet processed - still in queue)
-    //    - NOT 'needs_payment' (financial hold)
-    // These are patients who had appointments, were prepared/ready, but weren't dispensed
-    const today = new Date();
-    today.setHours(0, 0, 0, 0); // Start of today
+    // 1. appointmentDate set (patient has a scheduled appointment)
+    // 2. status is NOT 'dispensed' (they haven't been dispensed yet)
+    // These are patients with appointments who still need to be dispensed
     
-    // Whitelist of statuses that indicate a patient was ready but missed their appointment
-    const reschedulableStatuses = ['prepared', 'in_process', 'ready'];
+    // Statuses that mean the order is NOT yet dispensed
+    const undispensedStatuses = ['pending', 'in_process', 'prepared', 'ready', 'needs_payment'];
     
     const localOrders = await db.select().from(orders).where(
       and(
         isNotNull(orders.appointmentDate),
-        lt(orders.appointmentDate, today), // Appointment date is before today
-        inArray(orders.status, reschedulableStatuses) // Only orders in reschedulable states
+        inArray(orders.status, undispensedStatuses) // Not yet dispensed
       )
     );
     
     // Filter cached external orders similarly
     const externalFiltered = this.externalOrdersCache.filter(order => {
       if (!order.appointmentDate) return false;
-      const apptDate = new Date(order.appointmentDate);
-      apptDate.setHours(0, 0, 0, 0);
-      return apptDate < today && reschedulableStatuses.includes(order.status);
+      return undispensedStatuses.includes(order.status);
     });
     
     // Create a Set of local order IDs for efficient lookup
@@ -675,12 +665,12 @@ export class DatabaseStorage implements IStorage {
     // Filter out external orders that exist locally (avoid duplicates)
     const filteredExternalOrders = externalFiltered.filter(order => !localOrderIds.has(order.id));
     
-    // Combine and sort by appointment date (oldest first for follow-up priority)
+    // Combine and sort by appointment date (earliest first)
     const allOrders = [...localOrders, ...filteredExternalOrders];
     return allOrders.sort((a, b) => {
       const dateA = a.appointmentDate ? new Date(a.appointmentDate).getTime() : 0;
       const dateB = b.appointmentDate ? new Date(b.appointmentDate).getTime() : 0;
-      return dateA - dateB; // Oldest appointments first (need attention first)
+      return dateA - dateB; // Earliest appointments first
     });
   }
 
