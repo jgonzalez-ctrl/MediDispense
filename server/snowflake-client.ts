@@ -2495,8 +2495,9 @@ ORDER BY "DATE" DESC, "PATIENT_ID"
           'efoster24','wnunez1','~LAB','Luz_Acosta','ORTIZ_R',
           '~NURSE_VISITS','Jean_Torres_Davila','SEAN_MARCHE','mrestrepo10'
         )
-        -- All appointments from today forward (no limit)
-        AND DATE(a.APPOINTMENTDATE) >= CURRENT_DATE
+        -- All appointments from start of current week through end of next month
+        AND DATE(a.APPOINTMENTDATE) >= DATE_TRUNC('WEEK', CURRENT_DATE)
+        AND DATE(a.APPOINTMENTDATE) <= LAST_DAY(DATEADD('MONTH', 1, CURRENT_DATE))
         AND a.PATIENTID IS NOT NULL
         AND a.APPOINTMENTCANCELLEDDATETIME IS NULL
       )

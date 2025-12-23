@@ -1,0 +1,171 @@
+WITH appt AS (
+  SELECT *
+  FROM (
+    SELECT
+      a.APPOINTMENTID,
+      a.PATIENTID,
+      a.APPOINTMENTTYPEID,
+      a.SCHEDULINGPROVIDER,
+      a.SCHEDULINGPROVIDERID,
+      a.APPOINTMENTDATE,
+      a.APPOINTMENTSTARTTIME,
+      a.STARTCHECKINDATETIME,
+      a.APPOINTMENTCHECKINDATETIME,
+      ROW_NUMBER() OVER (
+        PARTITION BY a.PATIENTID, DATE(a.APPOINTMENTDATE)
+        ORDER BY a.APPOINTMENTSTARTTIME
+      ) AS rn
+    FROM APPOINTMENT a
+    WHERE a.SCHEDULINGPROVIDER IN (
+      'efoster24','wnunez1','~LAB','Luz_Acosta','ORTIZ_R',
+      '~NURSE_VISITS','Jean_Torres_Davila','SEAN_MARCHE','mrestrepo10'
+    )
+    -- ✅ SOLO APPTS DE LA SEMANA ACTUAL (lunes a domingo en Snowflake)
+    AND DATE(a.APPOINTMENTDATE) >= DATE_TRUNC('WEEK', CURRENT_DATE)
+    AND DATE(a.APPOINTMENTDATE) <  DATEADD('DAY', 64, DATE_TRUNC('WEEK', CURRENT_DATE))
+    AND a.PATIENTID IS NOT NULL
+  )
+  WHERE rn = 1
+),
+
+ins_ranked AS (
+  SELECT
+    pi.patientid,
+    ip.name AS insurance_name,
+    pi.COPAY AS copay,   -- <-- si este campo no existe, cambia por el nombre real
+    ROW_NUMBER() OVER (
+      PARTITION BY pi.patientid
+      ORDER BY COALESCE(pi.eligibilityservicedate, pi.issuedate, TO_DATE('1900-01-01')) DESC,
+               pi.insurancepackageid
+    ) AS rn
+  FROM PATIENTINSURANCE pi
+  LEFT JOIN INSURANCEPACKAGE ip
+    ON ip.insurancepackageid = pi.insurancepackageid
+  WHERE pi.cancellationdate IS NULL
+     OR pi.SLIDINGFEEPROGRAMID = '41'
+),
+
+ins_pivot AS (
+  SELECT
+    patientid,
+
+    MAX(CASE WHEN rn = 1 THEN insurance_name END) AS insurance_1,
+    MAX(CASE WHEN rn = 1 THEN copay END)          AS copay_1,
+
+    MAX(CASE WHEN rn = 2 THEN insurance_name END) AS insurance_2,
+    MAX(CASE WHEN rn = 2 THEN copay END)          AS copay_2,
+
+    MAX(CASE WHEN rn = 3 THEN insurance_name END) AS insurance_3,
+    MAX(CASE WHEN rn = 3 THEN copay END)          AS copay_3,
+
+    MAX(CASE WHEN rn = 4 THEN insurance_name END) AS insurance_4,
+    MAX(CASE WHEN rn = 4 THEN copay END)          AS copay_4,
+
+    MAX(CASE WHEN rn = 5 THEN insurance_name END) AS insurance_5,
+    MAX(CASE WHEN rn = 5 THEN copay END)          AS copay_5
+  FROM ins_ranked
+  GROUP BY patientid
+),
+
+patient_chartalert AS (
+  SELECT
+    patientid,
+    note,
+    createddatetime
+  FROM (
+    SELECT
+      p.patientid,
+      ca.note,
+      ca.createddatetime,
+      ROW_NUMBER() OVER (
+        PARTITION BY p.patientid
+        ORDER BY ca.createddatetime DESC
+      ) AS rn
+    FROM PATIENT p
+    JOIN CLINICALENCOUNTER ce
+      ON ce.patientid = p.patientid
+    JOIN CHARTALERT ca
+      ON ca.chartid = ce.chartid
+  )
+  WHERE rn = 1
+),
+
+transfers_by_appt AS (
+  SELECT
+    c.patientid,
+    c.claimservicedate,
+    MIN(c.claimid) AS claimid_representative,
+
+    MAX(CASE WHEN t.amount >= 0 THEN t.amount END) AS amount_positive,
+    MIN(CASE WHEN t.amount <  0 THEN t.amount END) AS amount_negative,
+
+    MAX(CASE WHEN t.amount >= 0 THEN t.transactiontype   END) AS type_positive,
+    MAX(CASE WHEN t.amount >= 0 THEN t.transactionreason END) AS reason_positive,
+
+    MAX(CASE WHEN t.amount <  0 THEN t.transactiontype   END) AS type_negative,
+    MAX(CASE WHEN t.amount <  0 THEN t.transactionreason END) AS reason_negative
+  FROM claim c
+  JOIN transaction t
+    ON t.claimid = c.claimid
+  GROUP BY
+    c.patientid,
+    c.claimservicedate
+)
+
+SELECT
+  ap.APPOINTMENTDATE                                  AS "DATE",
+  ap.APPOINTMENTCHECKINDATETIME                       AS "CHECK-IN DATETIME",
+  ap.PATIENTID                                        AS "PATIENT ID",
+  atp.APPOINTMENTTYPENAME                             AS "APPT TYPE",
+  COALESCE(pr.schedulingname, ap.SCHEDULINGPROVIDER)  AS "PROVIDER",
+
+  ip.insurance_1                                      AS "INSURANCE 1",
+  ip.copay_1                                          AS "COPAY 1",
+  ip.insurance_2                                      AS "INSURANCE 2",
+  ip.copay_2                                          AS "COPAY 2",
+  ip.insurance_3                                      AS "INSURANCE 3",
+  ip.copay_3                                          AS "COPAY 3",
+  ip.insurance_4                                      AS "INSURANCE 4",
+  ip.copay_4                                          AS "COPAY 4",
+  ip.insurance_5                                      AS "INSURANCE 5",
+  ip.copay_5                                          AS "COPAY 5",
+
+  p.patientsigeffectivedate                           AS "SIG EFFECTIVE DATE",
+  p.patientsigexpirationdate                          AS "SIG EXPIRATION DATE",
+
+  pca.note                                            AS "NOTES",
+
+  ta.claimid_representative                           AS "Fee Schedule Claim #",
+
+  CASE
+    WHEN ta.amount_positive IS NOT NULL THEN ta.amount_positive
+    ELSE ta.amount_negative
+  END                                                 AS "Amount",
+
+  COALESCE(ta.reason_positive, ta.reason_negative)    AS "Type duplicated",
+
+  CASE
+    WHEN ta.amount_positive IS NOT NULL
+     AND ta.amount_negative IS NOT NULL
+    THEN ta.amount_negative
+    ELSE NULL
+  END                                                 AS "Amount duplicated"
+
+FROM appt ap
+LEFT JOIN APPOINTMENTTYPE atp
+  ON atp.APPOINTMENTTYPEID = ap.APPOINTMENTTYPEID
+LEFT JOIN provider pr
+  ON pr.providerid = ap.SCHEDULINGPROVIDERID
+LEFT JOIN ins_pivot ip
+  ON ip.patientid = ap.PATIENTID
+LEFT JOIN PATIENT p
+  ON p.patientid = ap.PATIENTID
+LEFT JOIN patient_chartalert pca
+  ON pca.patientid = ap.PATIENTID
+LEFT JOIN transfers_by_appt ta
+  ON ta.patientid        = ap.PATIENTID
+ AND ta.claimservicedate = DATE(ap.APPOINTMENTDATE)
+
+ORDER BY
+  ap.APPOINTMENTDATE DESC,
+  ap.PATIENTID;
