@@ -38,6 +38,7 @@ import BillingImportPage from "@/pages/BillingImportPage";
 import DebtCollectionPage from "@/pages/DebtCollectionPage";
 import TaskFrontDeskPage from "@/pages/TaskFrontDeskPage";
 import TasksCompletadosPage from "@/pages/TasksCompletadosPage";
+import ReschedulePage from "@/pages/ReschedulePage";
 import { NotificationCenter, NotificationBadge } from "@/components/NotificationCenter";
 import { Loader2 } from "lucide-react";
 
@@ -85,6 +86,7 @@ function ProtectedRouter() {
       <Route path="/debt-collection" component={DebtCollectionPage} />
       <Route path="/front-desk/completed" component={TasksCompletadosPage} />
       <Route path="/front-desk" component={TaskFrontDeskPage} />
+      <Route path="/reschedule" component={ReschedulePage} />
       <Route path="/care-manager" component={CareManagerDashboard} />
       <Route path="/role-manual" component={RoleManual} />
       <Route path="/audit-logs" component={AuditLogs} />

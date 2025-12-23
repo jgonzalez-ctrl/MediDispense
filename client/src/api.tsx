@@ -232,3 +232,26 @@ export const issueIdCard = (orderId: string) =>
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
   });
+
+// Sync appointments from Snowflake to orders
+export const syncAppointments = () =>
+  jfetch<{
+    success: boolean;
+    message: string;
+    snowflakeAppointments: number;
+    ordersChecked: number;
+    ordersUpdated: number;
+  }>('/api/orders/sync-appointments', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+  });
+
+// Get appointments without orders (for Reschedule module)
+export const getRescheduleAppointments = () =>
+  jfetch<Array<{
+    patientId: string;
+    appointmentDate: string;
+    appointmentType: string | null;
+    provider: string | null;
+    checkInDateTime: string | null;
+  }>>('/api/reschedule/appointments');

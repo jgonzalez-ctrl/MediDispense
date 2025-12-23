@@ -232,18 +232,32 @@ export function AppSidebar() {
               
               {/* Front Desk Tasks - Module: front_desk */}
               {hasModuleAccess('front_desk') && (
-                <SidebarMenuItem>
-                  <SidebarMenuButton 
-                    asChild 
-                    className={location === "/front-desk" ? "bg-sidebar-accent" : ""}
-                    data-testid="nav-front-desk"
-                  >
-                    <Link href="/front-desk">
-                      <CheckSquare className="h-4 w-4" />
-                      <span>{t("nav.frontDeskTasks")}</span>
-                    </Link>
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
+                <>
+                  <SidebarMenuItem>
+                    <SidebarMenuButton 
+                      asChild 
+                      className={location === "/front-desk" ? "bg-sidebar-accent" : ""}
+                      data-testid="nav-front-desk"
+                    >
+                      <Link href="/front-desk">
+                        <CheckSquare className="h-4 w-4" />
+                        <span>{t("nav.frontDeskTasks")}</span>
+                      </Link>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                  <SidebarMenuItem>
+                    <SidebarMenuButton 
+                      asChild 
+                      className={location === "/reschedule" ? "bg-sidebar-accent" : ""}
+                      data-testid="nav-reschedule"
+                    >
+                      <Link href="/reschedule">
+                        <Calendar className="h-4 w-4" />
+                        <span>Reschedule</span>
+                      </Link>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                </>
               )}
               
               {/* Billing - Module: billing */}

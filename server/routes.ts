@@ -4065,6 +4065,216 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Sync appointments from Snowflake to orders
+  // Matches Snowflake appointments with local orders by patientId and updates appointmentDate
+  app.post("/api/orders/sync-appointments", requireAuth, async (req, res) => {
+    try {
+      const user = req.user as User;
+      console.log('[APPOINTMENT SYNC] Starting appointment sync from Snowflake');
+      
+      // Get all local orders (not just those without appointment)
+      const allOrders = await storage.getOrders();
+      // Filter to only non-dispensed orders that might need appointment updates
+      const eligibleOrders = allOrders.filter(order => 
+        order.status !== 'dispensed' && order.status !== 'cancelled'
+      );
+      
+      console.log(`[APPOINTMENT SYNC] Found ${eligibleOrders.length} eligible orders to check`);
+      
+      // Get appointments from Snowflake
+      let snowflakeAppointments: Array<{
+        patientId: string;
+        appointmentDate: string;
+        appointmentType: string | null;
+        provider: string | null;
+        checkInDateTime: string | null;
+      }> = [];
+      
+      try {
+        snowflakeAppointments = await snowflakeClient.getScheduledAppointments();
+        console.log(`[APPOINTMENT SYNC] Got ${snowflakeAppointments.length} appointments from Snowflake`);
+      } catch (sfError) {
+        console.error('[APPOINTMENT SYNC] Error fetching from Snowflake:', sfError);
+        return res.status(500).json({ 
+          error: 'Failed to fetch appointments from Snowflake',
+          details: sfError instanceof Error ? sfError.message : 'Unknown error'
+        });
+      }
+      
+      // Sort appointments by date (earliest first) to ensure deterministic selection
+      const sortedAppointments = [...snowflakeAppointments].sort((a, b) => {
+        const dateA = new Date(a.appointmentDate).getTime();
+        const dateB = new Date(b.appointmentDate).getTime();
+        return dateA - dateB;
+      });
+      
+      // Create a map of patientId to the earliest upcoming appointment
+      const appointmentsByPatient = new Map<string, typeof snowflakeAppointments[0]>();
+      for (const appt of sortedAppointments) {
+        // Keep only the earliest (first) appointment per patient
+        if (!appointmentsByPatient.has(appt.patientId)) {
+          appointmentsByPatient.set(appt.patientId, appt);
+        }
+      }
+      
+      // Helper to normalize date to YYYY-MM-DD format consistently
+      const normalizeDateToYYYYMMDD = (date: Date | string | null): string | null => {
+        if (!date) return null;
+        const d = typeof date === 'string' ? new Date(date) : date;
+        if (isNaN(d.getTime())) return null;
+        // Use UTC to avoid timezone shifts
+        const year = d.getUTCFullYear();
+        const month = String(d.getUTCMonth() + 1).padStart(2, '0');
+        const day = String(d.getUTCDate()).padStart(2, '0');
+        return `${year}-${month}-${day}`;
+      };
+      
+      // Match and update orders
+      let updatedCount = 0;
+      const updates: Array<{ orderId: string; patientId: string; appointmentDate: string; previousDate: string | null }> = [];
+      
+      for (const order of eligibleOrders) {
+        const appt = appointmentsByPatient.get(order.patientId);
+        if (appt) {
+          const currentDate = normalizeDateToYYYYMMDD(order.appointmentDate);
+          const newDate = normalizeDateToYYYYMMDD(appt.appointmentDate);
+          
+          // Update only if not set or if dates are actually different
+          if (!currentDate || currentDate !== newDate) {
+            try {
+              await storage.updateOrderAppointment(order.id, appt.appointmentDate, user.id);
+              updatedCount++;
+              updates.push({
+                orderId: order.id,
+                patientId: order.patientId,
+                appointmentDate: appt.appointmentDate,
+                previousDate: currentDate
+              });
+            } catch (updateError) {
+              console.error(`[APPOINTMENT SYNC] Error updating order ${order.id}:`, updateError);
+            }
+          }
+        }
+      }
+      
+      console.log(`[APPOINTMENT SYNC] Updated ${updatedCount} orders with appointment dates`);
+      
+      res.json({
+        success: true,
+        message: `Synchronized ${updatedCount} appointments`,
+        snowflakeAppointments: snowflakeAppointments.length,
+        ordersChecked: eligibleOrders.length,
+        ordersUpdated: updatedCount,
+        updates
+      });
+    } catch (error) {
+      console.error("Error syncing appointments:", error);
+      res.status(500).json({ 
+        error: error instanceof Error ? error.message : "Failed to sync appointments"
+      });
+    }
+  });
+
+  // Get appointments from Snowflake that don't have corresponding orders (for Reschedule module)
+  // A patient needs rescheduling if they have a Snowflake appointment but no local order with that same appointment date
+  app.get("/api/reschedule/appointments", requireAuth, async (req, res) => {
+    try {
+      console.log('[RESCHEDULE] Fetching appointments without matching orders');
+      
+      // Get all local orders
+      const allOrders = await storage.getOrders();
+      
+      // Create a set of patientId+appointmentDate combinations that have orders
+      const ordersWithAppointments = new Set<string>();
+      const patientIdsWithActiveOrders = new Set<string>();
+      
+      // Helper to normalize date to YYYY-MM-DD format consistently (UTC)
+      const normalizeDateToYYYYMMDD = (date: Date | string | null): string | null => {
+        if (!date) return null;
+        const d = typeof date === 'string' ? new Date(date) : date;
+        if (isNaN(d.getTime())) return null;
+        const year = d.getUTCFullYear();
+        const month = String(d.getUTCMonth() + 1).padStart(2, '0');
+        const day = String(d.getUTCDate()).padStart(2, '0');
+        return `${year}-${month}-${day}`;
+      };
+      
+      for (const order of allOrders) {
+        // Track patients with any non-dispensed order
+        if (order.status !== 'dispensed' && order.status !== 'cancelled') {
+          patientIdsWithActiveOrders.add(order.patientId);
+        }
+        
+        // Track specific patientId + appointmentDate combinations
+        if (order.appointmentDate) {
+          const dateStr = normalizeDateToYYYYMMDD(order.appointmentDate);
+          if (dateStr) {
+            ordersWithAppointments.add(`${order.patientId}|${dateStr}`);
+          }
+        }
+      }
+      
+      // Get appointments from Snowflake
+      let snowflakeAppointments: Array<{
+        patientId: string;
+        appointmentDate: string;
+        appointmentType: string | null;
+        provider: string | null;
+        checkInDateTime: string | null;
+      }> = [];
+      
+      try {
+        snowflakeAppointments = await snowflakeClient.getScheduledAppointments();
+        console.log(`[RESCHEDULE] Got ${snowflakeAppointments.length} appointments from Snowflake`);
+      } catch (sfError) {
+        console.error('[RESCHEDULE] Error fetching from Snowflake:', sfError);
+        return res.status(500).json({ 
+          error: 'Failed to fetch appointments from Snowflake',
+          details: sfError instanceof Error ? sfError.message : 'Unknown error'
+        });
+      }
+      
+      // Filter to appointments that need rescheduling:
+      // - Patient has NO active orders at all, OR
+      // - Patient has orders but the specific appointment date is not in any order
+      const appointmentsNeedingReschedule = snowflakeAppointments.filter(appt => {
+        const apptDateStr = normalizeDateToYYYYMMDD(appt.appointmentDate);
+        if (!apptDateStr) return false; // Invalid date
+        
+        const key = `${appt.patientId}|${apptDateStr}`;
+        
+        // If patient has no active orders at all, they need rescheduling
+        if (!patientIdsWithActiveOrders.has(appt.patientId)) {
+          return true;
+        }
+        
+        // If patient has active orders but none with this specific appointment date,
+        // they might still need attention (the appointment is not connected to any order)
+        if (!ordersWithAppointments.has(key)) {
+          return true;
+        }
+        
+        return false;
+      });
+      
+      console.log(`[RESCHEDULE] Found ${appointmentsNeedingReschedule.length} appointments needing reschedule`);
+      
+      // Sort by appointment date (earliest first)
+      appointmentsNeedingReschedule.sort((a, b) => {
+        const dateA = new Date(a.appointmentDate).getTime();
+        const dateB = new Date(b.appointmentDate).getTime();
+        return dateA - dateB;
+      });
+      
+      res.json(appointmentsNeedingReschedule);
+    } catch (error) {
+      console.error("Error fetching reschedule appointments:", error);
+      res.status(500).json({ 
+        error: error instanceof Error ? error.message : "Failed to fetch reschedule appointments"
+      });
+    }
+  });
+
   // Front Desk: Update insurance verification status - uses front_desk_tasks table
   const insuranceVerificationSchema = z.object({
     verified: z.boolean(),

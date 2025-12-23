@@ -45,7 +45,7 @@ interface SearchFilters {
 }
 
 import type { ApiOrder } from "@/api";
-import { fetchOrders, scanNDC, dispense, syncSnowflake, fetchNdcStatistics, ORDER_STATUS, updateAppointment, updateComments, updateInsurance, getPatientInjectionStatus, uploadPatientPhoto, issueIdCard } from "@/api";
+import { fetchOrders, scanNDC, dispense, syncSnowflake, syncAppointments, fetchNdcStatistics, ORDER_STATUS, updateAppointment, updateComments, updateInsurance, getPatientInjectionStatus, uploadPatientPhoto, issueIdCard } from "@/api";
 
 type Status = ApiOrder['status'];
 
@@ -217,6 +217,20 @@ export default function Dashboard({ medicationFilter, statusFilter }: DashboardP
     },
     onError: (e: any) => {
       toast({ title: "Synchronization error", description: e.message ?? "Could not synchronize", variant: "destructive" });
+    },
+  });
+
+  const syncAppointmentsMutation = useMutation({
+    mutationFn: () => syncAppointments(),
+    onSuccess: (res) => {
+      queryClient.invalidateQueries({ queryKey: ['orders'] });
+      toast({ 
+        title: "Appointments synchronized", 
+        description: `${res.ordersUpdated} orders updated with appointment dates from Snowflake` 
+      });
+    },
+    onError: (e: any) => {
+      toast({ title: "Appointment sync error", description: e.message ?? "Could not synchronize appointments", variant: "destructive" });
     },
   });
 
@@ -732,16 +746,28 @@ export default function Dashboard({ medicationFilter, statusFilter }: DashboardP
               </>
             )}
             {canSyncSnowflake(user?.role) && (
-              <Button
-                onClick={() => syncMutation.mutate()}
-                variant="outline"
-                disabled={syncMutation.isPending}
-                className="flex items-center gap-2"
-                data-testid="button-sync-snowflake"
-              >
-                {syncMutation.isPending ? <RefreshCw className="h-4 w-4 animate-spin" /> : <Database className="h-4 w-4" />}
-                Synchronize
-              </Button>
+              <>
+                <Button
+                  onClick={() => syncMutation.mutate()}
+                  variant="outline"
+                  disabled={syncMutation.isPending}
+                  className="flex items-center gap-2"
+                  data-testid="button-sync-snowflake"
+                >
+                  {syncMutation.isPending ? <RefreshCw className="h-4 w-4 animate-spin" /> : <Database className="h-4 w-4" />}
+                  Sync Orders
+                </Button>
+                <Button
+                  onClick={() => syncAppointmentsMutation.mutate()}
+                  variant="outline"
+                  disabled={syncAppointmentsMutation.isPending}
+                  className="flex items-center gap-2"
+                  data-testid="button-sync-appointments"
+                >
+                  {syncAppointmentsMutation.isPending ? <RefreshCw className="h-4 w-4 animate-spin" /> : <Calendar className="h-4 w-4" />}
+                  Sync Appts
+                </Button>
+              </>
             )}
           </div>
         )}
