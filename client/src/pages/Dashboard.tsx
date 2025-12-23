@@ -49,22 +49,6 @@ import { fetchOrders, scanNDC, dispense, syncSnowflake, fetchNdcStatistics, ORDE
 
 type Status = ApiOrder['status'];
 
-// Rescheduled order interface for Dashboard
-interface RescheduledOrder {
-  id: string;
-  patientId: string;
-  firstName: string | null;
-  lastName: string | null;
-  vaccineName: string | null;
-  ndc: string | null;
-  status: string;
-  appointmentDate: string | Date;
-  orderDate: string | Date;
-  provider: string | null;
-  appointmentType: string | null;
-  insurancePrimary: string | null;
-  comments: string | null;
-}
 
 // Extract only the brand name from full medication name
 // Example: "Apretude 600 mg/3 mL (200 mg/mL) IM suspension, extended release" -> "Apretude"
@@ -192,55 +176,6 @@ export default function Dashboard({ medicationFilter, statusFilter }: DashboardP
     refetchInterval: 60000, // Refresh every minute
   });
 
-  // Rescheduled orders query
-  const { data: allRescheduledOrders = [], isLoading: isLoadingRescheduled } = useQuery<RescheduledOrder[]>({
-    queryKey: ['/api/front-desk/rescheduled'],
-  });
-
-  // Filter rescheduled orders by scope (week/nextMonth/all)
-  const rescheduledOrders = useMemo(() => {
-    if (viewScope === 'all') {
-      return allRescheduledOrders;
-    }
-    
-    const today = new Date();
-    
-    if (viewScope === 'week') {
-      // Calculate week boundaries (Monday to Sunday)
-      const dayOfWeek = today.getDay(); // 0 = Sunday, 1 = Monday, ...
-      const daysToMonday = dayOfWeek === 0 ? 6 : dayOfWeek - 1;
-      const weekStart = new Date(today);
-      weekStart.setDate(today.getDate() - daysToMonday);
-      weekStart.setHours(0, 0, 0, 0);
-      const weekEnd = new Date(weekStart);
-      weekEnd.setDate(weekStart.getDate() + 7);
-      weekEnd.setHours(0, 0, 0, 0);
-      
-      return allRescheduledOrders.filter(order => {
-        if (!order.appointmentDate) return false;
-        const apptDate = new Date(order.appointmentDate);
-        apptDate.setHours(0, 0, 0, 0);
-        return apptDate >= weekStart && apptDate < weekEnd;
-      });
-    }
-    
-    if (viewScope === 'nextMonth') {
-      // Calculate next month boundaries
-      const nextMonthStart = new Date(today.getFullYear(), today.getMonth() + 1, 1);
-      nextMonthStart.setHours(0, 0, 0, 0);
-      const nextMonthEnd = new Date(today.getFullYear(), today.getMonth() + 2, 1);
-      nextMonthEnd.setHours(0, 0, 0, 0);
-      
-      return allRescheduledOrders.filter(order => {
-        if (!order.appointmentDate) return false;
-        const apptDate = new Date(order.appointmentDate);
-        apptDate.setHours(0, 0, 0, 0);
-        return apptDate >= nextMonthStart && apptDate < nextMonthEnd;
-      });
-    }
-    
-    return allRescheduledOrders;
-  }, [allRescheduledOrders, viewScope]);
 
   // ---------- MUTATIONS ----------
   const scanMutation = useMutation({
@@ -945,75 +880,6 @@ export default function Dashboard({ medicationFilter, statusFilter }: DashboardP
           </CardContent>
         </Card>
       )}
-
-      {/* Patients with Appointments Not Dispensed Section */}
-      <Card className="border-orange-200 dark:border-orange-800">
-        <CardHeader className="pb-3">
-          <CardTitle className="text-lg flex items-center gap-2">
-            <Clock className="h-5 w-5 text-orange-600" />
-            Pending Dispense - {viewScope === 'week' ? 'This Week' : viewScope === 'nextMonth' ? 'Next Month' : 'All'} {!isLoadingRescheduled && `(${rescheduledOrders.length})`}
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          {isLoadingRescheduled ? (
-            <div className="flex items-center justify-center py-8">
-              <RefreshCw className="h-6 w-6 animate-spin text-muted-foreground" />
-              <span className="ml-2 text-muted-foreground">Loading...</span>
-            </div>
-          ) : rescheduledOrders.length === 0 ? (
-            <div className="text-center py-6 text-muted-foreground">
-              <CheckCircle className="h-8 w-8 mx-auto mb-2 text-green-500" />
-              All scheduled patients have been dispensed
-            </div>
-          ) : (
-            <div className="overflow-x-auto max-h-64">
-              <table className="w-full text-sm">
-                <thead className="sticky top-0 bg-background border-b">
-                  <tr>
-                    <th className="text-left p-2">Appointment</th>
-                    <th className="text-left p-2">Patient ID</th>
-                    <th className="text-left p-2">Name</th>
-                    <th className="text-left p-2">Medication</th>
-                    <th className="text-left p-2">Appt Type</th>
-                    <th className="text-left p-2">Provider</th>
-                    <th className="text-left p-2">Status</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {rescheduledOrders.map((order) => {
-                    const apptDate = order.appointmentDate ? new Date(order.appointmentDate) : null;
-                    const today = startOfDay(new Date());
-                    const isPast = apptDate ? startOfDay(apptDate) < today : false;
-                    return (
-                      <tr key={order.id} className={isPast ? "bg-red-50 dark:bg-red-900/20" : ""}>
-                        <td className="p-2">
-                          <span className={isPast ? "text-destructive font-semibold" : ""}>
-                            {apptDate ? apptDate.toLocaleDateString() : "—"}
-                          </span>
-                          {isPast && (
-                            <Badge variant="destructive" className="ml-2 text-xs">
-                              <AlertTriangle className="h-3 w-3 mr-1" />
-                              Overdue
-                            </Badge>
-                          )}
-                        </td>
-                        <td className="p-2 font-mono">{order.patientId}</td>
-                        <td className="p-2">{order.firstName} {order.lastName}</td>
-                        <td className="p-2">{order.vaccineName ? getShortMedicationName(order.vaccineName) : "—"}</td>
-                        <td className="p-2">{order.appointmentType || "—"}</td>
-                        <td className="p-2">{order.provider || "—"}</td>
-                        <td className="p-2">
-                          <Badge variant="secondary" className="text-xs">{order.status}</Badge>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </CardContent>
-      </Card>
 
       {/* Orders List - Desktop Table / Mobile Cards */}
       {isMobile ? (
