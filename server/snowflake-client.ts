@@ -2492,8 +2492,8 @@ ORDER BY "DATE" DESC, "PATIENT_ID"
           ) AS rn
         FROM APPOINTMENT a
         WHERE a.SCHEDULINGPROVIDER IN (
-          'efoster24','wnunez1','~LAB','Luz_Acosta','ORTIZ_R',
-          '~NURSE_VISITS','Jean_Torres_Davila','SEAN_MARCHE','mrestrepo10'
+          'efoster24','wnunez1','Luz_Acosta','ORTIZ_R',
+          'Jean_Torres_Davila','SEAN_MARCHE','mrestrepo10'
         )
         -- All appointments from start of current week through end of next month
         AND DATE(a.APPOINTMENTDATE) >= DATE_TRUNC('WEEK', CURRENT_DATE)
