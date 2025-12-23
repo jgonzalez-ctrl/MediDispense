@@ -4176,103 +4176,70 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Get appointments from Snowflake that don't have corresponding orders (for Reschedule module)
-  // A patient needs rescheduling if they have a Snowflake appointment but no local order with that same appointment date
-  app.get("/api/reschedule/appointments", requireAuth, async (req, res) => {
+  // Get local orders with status "prepared" that need appointment reassignment
+  app.get("/api/reschedule/orders", requireAuth, async (req, res) => {
     try {
-      console.log('[RESCHEDULE] Fetching appointments without matching orders');
+      console.log('[RESCHEDULE] Fetching prepared orders for reschedule');
       
-      // Get all local orders
+      // Get all local orders with status "prepared"
       const allOrders = await storage.getOrders();
+      const preparedOrders = allOrders.filter(order => order.status === 'prepared');
       
-      // Create a set of patientId+appointmentDate combinations that have orders
-      const ordersWithAppointments = new Set<string>();
-      const patientIdsWithActiveOrders = new Set<string>();
+      console.log(`[RESCHEDULE] Found ${preparedOrders.length} prepared orders`);
       
-      // Helper to normalize date to YYYY-MM-DD format consistently (UTC)
-      const normalizeDateToYYYYMMDD = (date: Date | string | null): string | null => {
-        if (!date) return null;
-        const d = typeof date === 'string' ? new Date(date) : date;
-        if (isNaN(d.getTime())) return null;
-        const year = d.getUTCFullYear();
-        const month = String(d.getUTCMonth() + 1).padStart(2, '0');
-        const day = String(d.getUTCDate()).padStart(2, '0');
-        return `${year}-${month}-${day}`;
-      };
-      
-      for (const order of allOrders) {
-        // Track patients with any non-dispensed order
-        if (order.status !== 'dispensed' && order.status !== 'cancelled') {
-          patientIdsWithActiveOrders.add(order.patientId);
+      // Sort by appointment date (earliest first), then by patient ID
+      preparedOrders.sort((a, b) => {
+        if (a.appointmentDate && b.appointmentDate) {
+          const dateA = new Date(a.appointmentDate).getTime();
+          const dateB = new Date(b.appointmentDate).getTime();
+          if (dateA !== dateB) return dateA - dateB;
+        } else if (a.appointmentDate) {
+          return -1;
+        } else if (b.appointmentDate) {
+          return 1;
         }
-        
-        // Track specific patientId + appointmentDate combinations
-        if (order.appointmentDate) {
-          const dateStr = normalizeDateToYYYYMMDD(order.appointmentDate);
-          if (dateStr) {
-            ordersWithAppointments.add(`${order.patientId}|${dateStr}`);
-          }
-        }
-      }
-      
-      // Get appointments from Snowflake
-      let snowflakeAppointments: Array<{
-        patientId: string;
-        appointmentDate: string;
-        appointmentType: string | null;
-        provider: string | null;
-        checkInDateTime: string | null;
-        appointmentStatus: string | null;
-      }> = [];
-      
-      try {
-        snowflakeAppointments = await snowflakeClient.getScheduledAppointments();
-        console.log(`[RESCHEDULE] Got ${snowflakeAppointments.length} appointments from Snowflake`);
-      } catch (sfError) {
-        console.error('[RESCHEDULE] Error fetching from Snowflake:', sfError);
-        return res.status(500).json({ 
-          error: 'Failed to fetch appointments from Snowflake',
-          details: sfError instanceof Error ? sfError.message : 'Unknown error'
-        });
-      }
-      
-      // Filter to appointments that need rescheduling:
-      // - Patient has NO active orders at all, OR
-      // - Patient has orders but the specific appointment date is not in any order
-      const appointmentsNeedingReschedule = snowflakeAppointments.filter(appt => {
-        const apptDateStr = normalizeDateToYYYYMMDD(appt.appointmentDate);
-        if (!apptDateStr) return false; // Invalid date
-        
-        const key = `${appt.patientId}|${apptDateStr}`;
-        
-        // If patient has no active orders at all, they need rescheduling
-        if (!patientIdsWithActiveOrders.has(appt.patientId)) {
-          return true;
-        }
-        
-        // If patient has active orders but none with this specific appointment date,
-        // they might still need attention (the appointment is not connected to any order)
-        if (!ordersWithAppointments.has(key)) {
-          return true;
-        }
-        
-        return false;
+        return a.patientId.localeCompare(b.patientId);
       });
       
-      console.log(`[RESCHEDULE] Found ${appointmentsNeedingReschedule.length} appointments needing reschedule`);
-      
-      // Sort by appointment date (earliest first)
-      appointmentsNeedingReschedule.sort((a, b) => {
-        const dateA = new Date(a.appointmentDate).getTime();
-        const dateB = new Date(b.appointmentDate).getTime();
-        return dateA - dateB;
-      });
-      
-      res.json(appointmentsNeedingReschedule);
+      res.json(preparedOrders);
     } catch (error) {
-      console.error("Error fetching reschedule appointments:", error);
+      console.error("Error fetching reschedule orders:", error);
       res.status(500).json({ 
-        error: error instanceof Error ? error.message : "Failed to fetch reschedule appointments"
+        error: error instanceof Error ? error.message : "Failed to fetch reschedule orders"
+      });
+    }
+  });
+
+  // Update appointment date for an order (reschedule)
+  app.patch("/api/reschedule/orders/:orderId/appointment", requireAuth, async (req, res) => {
+    try {
+      const { orderId } = req.params;
+      const { appointmentDate } = req.body;
+      const user = req.user as User;
+      
+      if (!appointmentDate) {
+        return res.status(400).json({ error: 'Appointment date is required' });
+      }
+      
+      console.log(`[RESCHEDULE] Updating appointment for order ${orderId} to ${appointmentDate}`);
+      
+      await storage.updateOrderAppointment(orderId, appointmentDate, user.id);
+      
+      // Log the action
+      await storage.createAuditLog({
+        userId: user.id,
+        action: 'reschedule_appointment',
+        resourceType: 'order',
+        resourceId: orderId,
+        details: { appointmentDate, updatedBy: user.username },
+      });
+      
+      const updatedOrder = await storage.getOrder(orderId);
+      res.json(updatedOrder);
+    } catch (error) {
+      console.error("Error updating appointment:", error);
+      res.status(500).json({ 
+        error: error instanceof Error ? error.message : "Failed to update appointment"
       });
     }
   });
