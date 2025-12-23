@@ -192,9 +192,54 @@ export default function Dashboard({ medicationFilter, statusFilter }: DashboardP
   });
 
   // Rescheduled orders query
-  const { data: rescheduledOrders = [], isLoading: isLoadingRescheduled } = useQuery<RescheduledOrder[]>({
+  const { data: allRescheduledOrders = [], isLoading: isLoadingRescheduled } = useQuery<RescheduledOrder[]>({
     queryKey: ['/api/front-desk/rescheduled'],
   });
+
+  // Filter rescheduled orders by scope (week/nextMonth/all)
+  const rescheduledOrders = useMemo(() => {
+    if (viewScope === 'all') {
+      return allRescheduledOrders;
+    }
+    
+    const today = new Date();
+    
+    if (viewScope === 'week') {
+      // Calculate week boundaries (Monday to Sunday)
+      const dayOfWeek = today.getDay(); // 0 = Sunday, 1 = Monday, ...
+      const daysToMonday = dayOfWeek === 0 ? 6 : dayOfWeek - 1;
+      const weekStart = new Date(today);
+      weekStart.setDate(today.getDate() - daysToMonday);
+      weekStart.setHours(0, 0, 0, 0);
+      const weekEnd = new Date(weekStart);
+      weekEnd.setDate(weekStart.getDate() + 7);
+      weekEnd.setHours(0, 0, 0, 0);
+      
+      return allRescheduledOrders.filter(order => {
+        if (!order.appointmentDate) return false;
+        const apptDate = new Date(order.appointmentDate);
+        apptDate.setHours(0, 0, 0, 0);
+        return apptDate >= weekStart && apptDate < weekEnd;
+      });
+    }
+    
+    if (viewScope === 'nextMonth') {
+      // Calculate next month boundaries
+      const nextMonthStart = new Date(today.getFullYear(), today.getMonth() + 1, 1);
+      nextMonthStart.setHours(0, 0, 0, 0);
+      const nextMonthEnd = new Date(today.getFullYear(), today.getMonth() + 2, 1);
+      nextMonthEnd.setHours(0, 0, 0, 0);
+      
+      return allRescheduledOrders.filter(order => {
+        if (!order.appointmentDate) return false;
+        const apptDate = new Date(order.appointmentDate);
+        apptDate.setHours(0, 0, 0, 0);
+        return apptDate >= nextMonthStart && apptDate < nextMonthEnd;
+      });
+    }
+    
+    return allRescheduledOrders;
+  }, [allRescheduledOrders, viewScope]);
 
   // ---------- MUTATIONS ----------
   const scanMutation = useMutation({
@@ -905,7 +950,7 @@ export default function Dashboard({ medicationFilter, statusFilter }: DashboardP
         <CardHeader className="pb-3">
           <CardTitle className="text-lg flex items-center gap-2">
             <Clock className="h-5 w-5 text-orange-600" />
-            Pending Dispense - Scheduled Appointments {!isLoadingRescheduled && `(${rescheduledOrders.length})`}
+            Pending Dispense - {viewScope === 'week' ? 'This Week' : viewScope === 'nextMonth' ? 'Next Month' : 'All'} {!isLoadingRescheduled && `(${rescheduledOrders.length})`}
           </CardTitle>
         </CardHeader>
         <CardContent>
