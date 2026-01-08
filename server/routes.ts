@@ -4201,7 +4201,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return a.patientId.localeCompare(b.patientId);
       });
       
-      res.json(preparedOrders);
+      // Map to expected frontend format
+      const mappedOrders = preparedOrders.map(order => ({
+        id: order.id,
+        patientId: order.patientId,
+        patientName: [order.firstName, order.lastName].filter(Boolean).join(' ') || null,
+        medicationName: order.vaccineName,
+        appointmentDate: order.appointmentDate,
+        status: order.status,
+        ndcCode: order.ndc,
+        provider: order.prescriber,
+      }));
+      
+      res.json(mappedOrders);
     } catch (error) {
       console.error("Error fetching reschedule orders:", error);
       res.status(500).json({ 
