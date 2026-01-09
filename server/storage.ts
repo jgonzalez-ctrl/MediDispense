@@ -86,6 +86,8 @@ export interface IStorage {
   // Order methods - Local + External hybrid
   getOrders(): Promise<Order[]>;
   getOrdersForWeek(): Promise<Order[]>;
+  getOrdersForNextWeek(): Promise<Order[]>;
+  getOrdersForThisMonth(): Promise<Order[]>;
   getOrdersForNextMonth(): Promise<Order[]>;
   getLocalOrders(): Promise<Order[]>;
   getExternalOrders(): Promise<Order[]>;
@@ -466,6 +468,66 @@ export class DatabaseStorage implements IStorage {
     });
   }
   
+  // Get orders for next week
+  async getOrdersForNextWeek(): Promise<Order[]> {
+    const today = new Date();
+    const dayOfWeek = today.getDay();
+    const daysToMonday = dayOfWeek === 0 ? 6 : dayOfWeek - 1;
+    
+    // Next week starts next Monday
+    const nextWeekStart = new Date(today);
+    nextWeekStart.setDate(today.getDate() - daysToMonday + 7);
+    nextWeekStart.setHours(0, 0, 0, 0);
+    
+    const nextWeekEnd = new Date(nextWeekStart);
+    nextWeekEnd.setDate(nextWeekStart.getDate() + 7);
+    nextWeekEnd.setHours(0, 0, 0, 0);
+    
+    const allOrders = await this.getOrders();
+    
+    const nextWeekOrders = allOrders.filter(order => {
+      if (order.appointmentDate) {
+        const apptDate = new Date(order.appointmentDate);
+        apptDate.setHours(0, 0, 0, 0);
+        return apptDate >= nextWeekStart && apptDate < nextWeekEnd;
+      }
+      return false;
+    });
+    
+    return nextWeekOrders.sort((a, b) => {
+      const dateA = a.appointmentDate ? new Date(a.appointmentDate).getTime() : 0;
+      const dateB = b.appointmentDate ? new Date(b.appointmentDate).getTime() : 0;
+      return dateA - dateB;
+    });
+  }
+
+  // Get orders for this month
+  async getOrdersForThisMonth(): Promise<Order[]> {
+    const today = new Date();
+    const thisMonthStart = new Date(today.getFullYear(), today.getMonth(), 1);
+    thisMonthStart.setHours(0, 0, 0, 0);
+    
+    const thisMonthEnd = new Date(today.getFullYear(), today.getMonth() + 1, 1);
+    thisMonthEnd.setHours(0, 0, 0, 0);
+    
+    const allOrders = await this.getOrders();
+    
+    const thisMonthOrders = allOrders.filter(order => {
+      if (order.appointmentDate) {
+        const apptDate = new Date(order.appointmentDate);
+        apptDate.setHours(0, 0, 0, 0);
+        return apptDate >= thisMonthStart && apptDate < thisMonthEnd;
+      }
+      return false;
+    });
+    
+    return thisMonthOrders.sort((a, b) => {
+      const dateA = a.appointmentDate ? new Date(a.appointmentDate).getTime() : 0;
+      const dateB = b.appointmentDate ? new Date(b.appointmentDate).getTime() : 0;
+      return dateA - dateB;
+    });
+  }
+
   // Get orders for the next month
   async getOrdersForNextMonth(): Promise<Order[]> {
     // Calculate next month boundaries

@@ -78,7 +78,6 @@ export default function ReschedulePage() {
     return !isBefore(apptDate, today);
   });
 
-  const ordersWithoutAppt = orders.filter(order => !order.appointmentDate);
 
   const handleRefresh = () => {
     refetch();
@@ -132,10 +131,10 @@ export default function ReschedulePage() {
         <div>
           <h1 className="text-3xl font-bold flex items-center gap-2">
             <Calendar className="h-8 w-8" />
-            Reschedule - Prepared Orders
+            Reschedule - Órdenes con Cita
           </h1>
           <p className="text-muted-foreground">
-            Órdenes con status "prepared" para reasignar citas
+            Órdenes con cita asignada pendientes de dispensar (ordenadas por fecha más reciente)
           </p>
         </div>
         <Button
@@ -150,7 +149,7 @@ export default function ReschedulePage() {
         </Button>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <Card>
           <CardHeader className="pb-2">
             <CardTitle className="text-sm font-medium flex items-center gap-2">
@@ -176,19 +175,8 @@ export default function ReschedulePage() {
         <Card>
           <CardHeader className="pb-2">
             <CardTitle className="text-sm font-medium flex items-center gap-2">
-              <User className="h-4 w-4 text-yellow-500" />
-              Sin Cita
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold text-yellow-600">{ordersWithoutAppt.length}</div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium flex items-center gap-2">
               <Package className="h-4 w-4 text-gray-500" />
-              Total Prepared
+              Total Órdenes
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -201,8 +189,8 @@ export default function ReschedulePage() {
         <Card>
           <CardContent className="py-8 text-center text-muted-foreground">
             <Package className="h-12 w-12 mx-auto mb-4 text-green-500" />
-            <p className="text-lg">No hay órdenes con status "prepared"</p>
-            <p className="text-sm mt-2">Todas las órdenes han sido procesadas</p>
+            <p className="text-lg">No hay órdenes con cita asignada</p>
+            <p className="text-sm mt-2">Todas las órdenes han sido dispensadas o no tienen cita</p>
           </CardContent>
         </Card>
       ) : (
@@ -210,7 +198,7 @@ export default function ReschedulePage() {
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <Package className="h-5 w-5" />
-              Órdenes Prepared ({orders.length})
+              Órdenes con Cita ({orders.length})
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -245,25 +233,77 @@ export default function ReschedulePage() {
                         <td className="p-3">{order.medicationName || '—'}</td>
                         <td className="p-3 font-mono text-xs">{order.ndcCode || '—'}</td>
                         <td className="p-3">
-                          {isEditing ? (
-                            <div className="space-y-2">
-                              {!useManualDate && (
-                                <Select
+                          <div className="flex items-center gap-2">
+                            <span className={`${isPast ? 'text-red-600 font-semibold' : isToday ? 'text-yellow-700 font-semibold' : ''}`}>
+                              {apptDate ? format(apptDate, 'MM/dd/yyyy') : '—'}
+                            </span>
+                            {isPast && apptDate && (
+                              <Badge variant="destructive" className="text-xs">
+                                Vencida
+                              </Badge>
+                            )}
+                            {isToday && (
+                              <Badge variant="secondary" className="text-xs bg-yellow-500 text-white">
+                                Hoy
+                              </Badge>
+                            )}
+                          </div>
+                        </td>
+                        <td className="p-3">
+                          <Badge variant="secondary" className="text-xs">
+                            {order.status}
+                          </Badge>
+                        </td>
+                        <td className="p-3 min-w-[280px]">
+                          <div className="flex items-center gap-2">
+                            {isEditing && useManualDate ? (
+                              <>
+                                <Input
+                                  type="date"
                                   value={newDate}
-                                  onValueChange={(value) => handleSelectAppointment(order.id, value)}
+                                  onChange={(e) => setNewDate(e.target.value)}
+                                  className="w-36"
+                                  data-testid={`input-date-${order.id}`}
+                                />
+                                <Button
+                                  size="sm"
+                                  onClick={() => handleSaveDate(order.id)}
+                                  disabled={!newDate || updateMutation.isPending}
+                                  data-testid={`button-save-${order.id}`}
                                 >
-                                  <SelectTrigger className="w-56" data-testid={`select-date-${order.id}`}>
-                                    <SelectValue placeholder="Seleccionar cita..." />
+                                  {updateMutation.isPending ? <RefreshCw className="h-3 w-3 animate-spin" /> : <Check className="h-3 w-3" />}
+                                </Button>
+                                <Button size="sm" variant="outline" onClick={handleCancelEdit}>
+                                  X
+                                </Button>
+                              </>
+                            ) : (
+                              <>
+                                <Select
+                                  value=""
+                                  onValueChange={(value) => {
+                                    if (value === "manual") {
+                                      setEditingOrderId(order.id);
+                                      setUseManualDate(true);
+                                      setNewDate("");
+                                    } else if (value && value !== "no-options") {
+                                      updateMutation.mutate({ orderId: order.id, appointmentDate: value });
+                                    }
+                                  }}
+                                >
+                                  <SelectTrigger className="w-48" data-testid={`select-date-${order.id}`}>
+                                    <SelectValue placeholder="Cambiar cita..." />
                                   </SelectTrigger>
                                   <SelectContent>
-                                    {getPatientAppointmentsOptions(order.patientId).map((appt, idx) => (
-                                      <SelectItem key={idx} value={appt.appointmentDate}>
-                                        {format(new Date(appt.appointmentDate), 'MM/dd/yyyy')} - {appt.provider || 'Sin provider'}
-                                      </SelectItem>
-                                    ))}
-                                    {getPatientAppointmentsOptions(order.patientId).length === 0 && (
+                                    {getPatientAppointmentsOptions(order.patientId).length > 0 ? (
+                                      getPatientAppointmentsOptions(order.patientId).map((appt, idx) => (
+                                        <SelectItem key={idx} value={appt.appointmentDate}>
+                                          {format(new Date(appt.appointmentDate), 'MM/dd/yyyy')} - {appt.provider || 'Sin provider'}
+                                        </SelectItem>
+                                      ))
+                                    ) : (
                                       <SelectItem value="no-options" disabled>
-                                        No hay citas disponibles
+                                        No hay citas en Snowflake
                                       </SelectItem>
                                     )}
                                     <SelectItem value="manual">
@@ -273,80 +313,9 @@ export default function ReschedulePage() {
                                     </SelectItem>
                                   </SelectContent>
                                 </Select>
-                              )}
-                              {useManualDate && (
-                                <Input
-                                  type="date"
-                                  value={newDate}
-                                  onChange={(e) => setNewDate(e.target.value)}
-                                  className="w-40"
-                                  data-testid={`input-date-${order.id}`}
-                                />
-                              )}
-                            </div>
-                          ) : (
-                            <>
-                              <span className={isPast ? 'text-red-600 font-semibold' : isToday ? 'text-yellow-700 font-semibold' : ''}>
-                                {apptDate ? format(apptDate, 'MM/dd/yyyy') : '—'}
-                              </span>
-                              {isPast && apptDate && (
-                                <Badge variant="destructive" className="ml-2 text-xs">
-                                  Vencida
-                                </Badge>
-                              )}
-                              {isToday && (
-                                <Badge variant="secondary" className="ml-2 text-xs bg-yellow-500 text-white">
-                                  Hoy
-                                </Badge>
-                              )}
-                              {!apptDate && (
-                                <Badge variant="outline" className="ml-2 text-xs">
-                                  Sin cita
-                                </Badge>
-                              )}
-                            </>
-                          )}
-                        </td>
-                        <td className="p-3">
-                          <Badge variant="secondary" className="text-xs">
-                            {order.status}
-                          </Badge>
-                        </td>
-                        <td className="p-3">
-                          {isEditing ? (
-                            <div className="flex gap-2">
-                              <Button
-                                size="sm"
-                                onClick={() => handleSaveDate(order.id)}
-                                disabled={!newDate || updateMutation.isPending}
-                                data-testid={`button-save-${order.id}`}
-                              >
-                                {updateMutation.isPending ? (
-                                  <RefreshCw className="h-3 w-3 animate-spin" />
-                                ) : (
-                                  <Check className="h-3 w-3" />
-                                )}
-                              </Button>
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                onClick={handleCancelEdit}
-                                data-testid={`button-cancel-${order.id}`}
-                              >
-                                Cancel
-                              </Button>
-                            </div>
-                          ) : (
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              onClick={() => handleEditClick(order.id, order.appointmentDate)}
-                              data-testid={`button-edit-${order.id}`}
-                            >
-                              <Calendar className="h-3 w-3 mr-1" />
-                              {order.appointmentDate ? 'Cambiar' : 'Asignar'}
-                            </Button>
-                          )}
+                              </>
+                            )}
+                          </div>
                         </td>
                       </tr>
                     );

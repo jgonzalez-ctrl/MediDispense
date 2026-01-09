@@ -91,7 +91,7 @@ export default function Dashboard({ medicationFilter, statusFilter }: DashboardP
   const [activeFilters, setActiveFilters] = useState<SearchFilters>({});
   const [dateFilter, setDateFilter] = useState<string>('all');
   const [insuranceFilter, setInsuranceFilter] = useState<string>('all');
-  const [viewScope, setViewScope] = useState<'week' | 'nextMonth' | 'all'>('week'); // Default to week view
+  const [viewScope, setViewScope] = useState<'week' | 'nextWeek' | 'thisMonth' | 'nextMonth' | 'all'>('week'); // Default to week view
   
   // Appointment dialog state
   const [isAppointmentDialogOpen, setIsAppointmentDialogOpen] = useState(false);
@@ -860,32 +860,48 @@ export default function Dashboard({ medicationFilter, statusFilter }: DashboardP
                 <p className="text-sm text-muted-foreground">
                   Showing {filteredOrders.length} of {orders.length} orders
                 </p>
-                <div className="flex items-center gap-2 border rounded-md p-1 bg-muted/50">
+                <div className="flex items-center gap-1 border rounded-md p-1 bg-muted/50 flex-wrap">
                   <Button
                     variant={viewScope === 'week' ? 'default' : 'ghost'}
                     size="sm"
                     onClick={() => setViewScope('week')}
-                    className="h-7 px-3"
+                    className="h-7 px-2"
                     data-testid="button-view-week"
                   >
-                    <Calendar className="h-3 w-3 mr-1" />
                     This Week
+                  </Button>
+                  <Button
+                    variant={viewScope === 'nextWeek' ? 'default' : 'ghost'}
+                    size="sm"
+                    onClick={() => setViewScope('nextWeek')}
+                    className="h-7 px-2"
+                    data-testid="button-view-next-week"
+                  >
+                    Next Week
+                  </Button>
+                  <Button
+                    variant={viewScope === 'thisMonth' ? 'default' : 'ghost'}
+                    size="sm"
+                    onClick={() => setViewScope('thisMonth')}
+                    className="h-7 px-2"
+                    data-testid="button-view-this-month"
+                  >
+                    This Month
                   </Button>
                   <Button
                     variant={viewScope === 'nextMonth' ? 'default' : 'ghost'}
                     size="sm"
                     onClick={() => setViewScope('nextMonth')}
-                    className="h-7 px-3"
+                    className="h-7 px-2"
                     data-testid="button-view-next-month"
                   >
-                    <Calendar className="h-3 w-3 mr-1" />
                     Next Month
                   </Button>
                   <Button
                     variant={viewScope === 'all' ? 'default' : 'ghost'}
                     size="sm"
                     onClick={() => setViewScope('all')}
-                    className="h-7 px-3"
+                    className="h-7 px-2"
                     data-testid="button-view-all"
                   >
                     All

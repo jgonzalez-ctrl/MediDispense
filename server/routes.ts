@@ -314,6 +314,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
       let allOrders;
       if (scope === 'week') {
         allOrders = await storage.getOrdersForWeek();
+      } else if (scope === 'nextWeek') {
+        allOrders = await storage.getOrdersForNextWeek();
+      } else if (scope === 'thisMonth') {
+        allOrders = await storage.getOrdersForThisMonth();
       } else if (scope === 'nextMonth') {
         allOrders = await storage.getOrdersForNextMonth();
       } else {
@@ -4176,33 +4180,30 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Get local orders with status "prepared" that need appointment reassignment
+  // Get orders with appointments that have NOT been dispensed for rescheduling
   app.get("/api/reschedule/orders", requireAuth, async (req, res) => {
     try {
-      console.log('[RESCHEDULE] Fetching prepared orders for reschedule');
+      console.log('[RESCHEDULE] Fetching orders with appointments for reschedule');
       
-      // Get all local orders with status "prepared"
+      // Get all local orders
       const allOrders = await storage.getOrders();
-      const preparedOrders = allOrders.filter(order => order.status === 'prepared');
       
-      console.log(`[RESCHEDULE] Found ${preparedOrders.length} prepared orders`);
+      // Filter: has appointment AND status is NOT dispensed
+      const reschedulableOrders = allOrders.filter(order => 
+        order.appointmentDate && order.status !== 'dispensed'
+      );
       
-      // Sort by appointment date (earliest first), then by patient ID
-      preparedOrders.sort((a, b) => {
-        if (a.appointmentDate && b.appointmentDate) {
-          const dateA = new Date(a.appointmentDate).getTime();
-          const dateB = new Date(b.appointmentDate).getTime();
-          if (dateA !== dateB) return dateA - dateB;
-        } else if (a.appointmentDate) {
-          return -1;
-        } else if (b.appointmentDate) {
-          return 1;
-        }
-        return a.patientId.localeCompare(b.patientId);
+      console.log(`[RESCHEDULE] Found ${reschedulableOrders.length} reschedulable orders`);
+      
+      // Sort by appointment date (most recent first - descending)
+      reschedulableOrders.sort((a, b) => {
+        const dateA = new Date(a.appointmentDate!).getTime();
+        const dateB = new Date(b.appointmentDate!).getTime();
+        return dateB - dateA; // Descending (most recent first)
       });
       
       // Map to expected frontend format
-      const mappedOrders = preparedOrders.map(order => ({
+      const mappedOrders = reschedulableOrders.map(order => ({
         id: order.id,
         patientId: order.patientId,
         patientName: [order.firstName, order.lastName].filter(Boolean).join(' ') || null,
