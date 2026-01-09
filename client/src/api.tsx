@@ -257,3 +257,16 @@ export const updateOrderAppointmentDate = (orderId: string, appointmentDate: str
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ appointmentDate }),
   });
+
+// Get available appointments from Snowflake grouped by patient
+export type SnowflakeAppointment = {
+  patientId: string;
+  appointmentDate: string;
+  appointmentType: string | null;
+  provider: string | null;
+  checkInDateTime: string | null;
+  appointmentStatus: string | null;
+};
+
+export const getAvailableAppointments = () =>
+  jfetch<Record<string, SnowflakeAppointment[]>>('/api/reschedule/available-appointments');

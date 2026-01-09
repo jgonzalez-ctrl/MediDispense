@@ -4,8 +4,9 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Calendar, RefreshCw, Package, User, Clock, Check } from "lucide-react";
-import { getRescheduleOrders, updateOrderAppointmentDate } from "@/api";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Calendar, RefreshCw, Package, User, Clock, Check, Edit2 } from "lucide-react";
+import { getRescheduleOrders, updateOrderAppointmentDate, getAvailableAppointments, SnowflakeAppointment } from "@/api";
 import { useT } from "@/i18n/I18nContext";
 import { queryClient } from "@/lib/queryClient";
 import { format, startOfDay, isBefore } from "date-fns";
@@ -27,11 +28,18 @@ export default function ReschedulePage() {
   const { toast } = useToast();
   const [editingOrderId, setEditingOrderId] = useState<string | null>(null);
   const [newDate, setNewDate] = useState<string>("");
+  const [useManualDate, setUseManualDate] = useState<boolean>(false);
   
   const { data: orders = [], isLoading, refetch, isFetching } = useQuery<Order[]>({
     queryKey: ['/api/reschedule/orders'],
     queryFn: getRescheduleOrders,
     refetchInterval: 60000,
+  });
+
+  const { data: availableAppointments = {}, isLoading: isLoadingAppts } = useQuery<Record<string, SnowflakeAppointment[]>>({
+    queryKey: ['/api/reschedule/available-appointments'],
+    queryFn: getAvailableAppointments,
+    staleTime: 5 * 60 * 1000,
   });
 
   const updateMutation = useMutation({
@@ -44,6 +52,7 @@ export default function ReschedulePage() {
       });
       setEditingOrderId(null);
       setNewDate("");
+      setUseManualDate(false);
       queryClient.invalidateQueries({ queryKey: ['/api/reschedule/orders'] });
     },
     onError: (error) => {
@@ -73,11 +82,23 @@ export default function ReschedulePage() {
 
   const handleRefresh = () => {
     refetch();
+    queryClient.invalidateQueries({ queryKey: ['/api/reschedule/available-appointments'] });
   };
 
   const handleEditClick = (orderId: string, currentDate: string | null) => {
     setEditingOrderId(orderId);
     setNewDate(currentDate ? format(new Date(currentDate), 'yyyy-MM-dd') : "");
+    setUseManualDate(false);
+  };
+
+  const handleSelectAppointment = (orderId: string, dateValue: string) => {
+    if (dateValue === "manual") {
+      setUseManualDate(true);
+      setNewDate("");
+    } else {
+      setNewDate(dateValue);
+      setUseManualDate(false);
+    }
   };
 
   const handleSaveDate = (orderId: string) => {
@@ -89,6 +110,11 @@ export default function ReschedulePage() {
   const handleCancelEdit = () => {
     setEditingOrderId(null);
     setNewDate("");
+    setUseManualDate(false);
+  };
+
+  const getPatientAppointmentsOptions = (patientId: string) => {
+    return availableAppointments[patientId] || [];
   };
 
   if (isLoading) {
@@ -220,13 +246,44 @@ export default function ReschedulePage() {
                         <td className="p-3 font-mono text-xs">{order.ndcCode || '—'}</td>
                         <td className="p-3">
                           {isEditing ? (
-                            <Input
-                              type="date"
-                              value={newDate}
-                              onChange={(e) => setNewDate(e.target.value)}
-                              className="w-40"
-                              data-testid={`input-date-${order.id}`}
-                            />
+                            <div className="space-y-2">
+                              {!useManualDate && (
+                                <Select
+                                  value={newDate}
+                                  onValueChange={(value) => handleSelectAppointment(order.id, value)}
+                                >
+                                  <SelectTrigger className="w-56" data-testid={`select-date-${order.id}`}>
+                                    <SelectValue placeholder="Seleccionar cita..." />
+                                  </SelectTrigger>
+                                  <SelectContent>
+                                    {getPatientAppointmentsOptions(order.patientId).map((appt, idx) => (
+                                      <SelectItem key={idx} value={appt.appointmentDate}>
+                                        {format(new Date(appt.appointmentDate), 'MM/dd/yyyy')} - {appt.provider || 'Sin provider'}
+                                      </SelectItem>
+                                    ))}
+                                    {getPatientAppointmentsOptions(order.patientId).length === 0 && (
+                                      <SelectItem value="no-options" disabled>
+                                        No hay citas disponibles
+                                      </SelectItem>
+                                    )}
+                                    <SelectItem value="manual">
+                                      <span className="flex items-center gap-1">
+                                        <Edit2 className="h-3 w-3" /> Fecha manual
+                                      </span>
+                                    </SelectItem>
+                                  </SelectContent>
+                                </Select>
+                              )}
+                              {useManualDate && (
+                                <Input
+                                  type="date"
+                                  value={newDate}
+                                  onChange={(e) => setNewDate(e.target.value)}
+                                  className="w-40"
+                                  data-testid={`input-date-${order.id}`}
+                                />
+                              )}
+                            </div>
                           ) : (
                             <>
                               <span className={isPast ? 'text-red-600 font-semibold' : isToday ? 'text-yellow-700 font-semibold' : ''}>

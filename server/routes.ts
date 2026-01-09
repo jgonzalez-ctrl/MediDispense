@@ -4222,6 +4222,34 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Get all available appointments from Snowflake (cached for dropdown selection)
+  app.get("/api/reschedule/available-appointments", requireAuth, async (req, res) => {
+    try {
+      console.log('[RESCHEDULE] Fetching all available appointments from Snowflake');
+      
+      // Get all scheduled appointments from Snowflake
+      const allAppointments = await snowflakeClient.getScheduledAppointments();
+      
+      console.log(`[RESCHEDULE] Found ${allAppointments.length} total appointments`);
+      
+      // Group by patient ID for easier frontend lookup
+      const appointmentsByPatient: Record<string, typeof allAppointments> = {};
+      for (const appt of allAppointments) {
+        if (!appointmentsByPatient[appt.patientId]) {
+          appointmentsByPatient[appt.patientId] = [];
+        }
+        appointmentsByPatient[appt.patientId].push(appt);
+      }
+      
+      res.json(appointmentsByPatient);
+    } catch (error) {
+      console.error("Error fetching available appointments:", error);
+      res.status(500).json({ 
+        error: error instanceof Error ? error.message : "Failed to fetch appointments"
+      });
+    }
+  });
+
   // Update appointment date for an order (reschedule)
   app.patch("/api/reschedule/orders/:orderId/appointment", requireAuth, async (req, res) => {
     try {
